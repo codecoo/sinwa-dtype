@@ -58,3 +58,5 @@ python tests/smoke.py
 2. สร้าง token แบบ **Read** ที่ [Access Tokens](https://huggingface.co/settings/tokens) ด้วยบัญชีเดียวกัน หากใช้ **Fine-grained** ให้เปิดสิทธิ์ **Read access to contents of all public gated repos you can access** จากนั้นรัน `hf auth login` ใน virtual environment และวาง token ที่ prompt ของเทอร์มินัล
 3. รัน `hf auth whoami` เพื่อยืนยันบัญชี แล้วรัน `python -m sinwa.models --meetings` เพื่อตรวจสิทธิ์ทั้งสองโมเดล ตัด `--meetings` ออกหากใช้เฉพาะ Paxa คำสั่งตรวจสิทธิ์ผ่านข้อมูลกำกับของไฟล์ config โดยไม่ดาวน์โหลด weights
 4. หากยังได้ 401/403 ให้ตรวจว่ามีตัวแปร `HF_TOKEN` เก่าหรือไม่ เพราะมีลำดับก่อน token ที่บันทึกจาก CLI หากไม่ได้ตั้งใจใช้ตัวแปรนี้ ให้ลบด้วย `Remove-Item Env:HF_TOKEN` ใน PowerShell หรือ `unset HF_TOKEN` ใน Bash แล้วตรวจอีกครั้ง เปิดแอปจาก environment เดียวกันและลองไฟล์สั้นเพื่อดาวน์โหลด weights และยืนยันการถอดจริง
+
+สำหรับ Cloud ที่เขียนใน home directory ไม่ได้ ให้ตั้ง `HF_HOME` และ `PYTHAINLP_DATA` เป็นไดเรกทอรีที่เขียนได้ภายนอกรีโปก่อนเริ่มแอป ใช้ค่า `HF_HOME` เดียวกับตอนล็อกอิน ส่วน Hugging Face CLI รุ่นที่มี **Log in with your browser** รองรับการยืนยันผ่านเบราว์เซอร์โดยใช้ device code
