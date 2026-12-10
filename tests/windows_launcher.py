@@ -1,4 +1,5 @@
 """Start the installed Windows launcher and check its embedded loopback UI."""
+import ctypes
 import os
 import socket
 import subprocess
@@ -28,6 +29,16 @@ with subprocess.Popen([sys.executable, "-m", "sinwa.windows"],
         time.sleep(3)
         if app.poll() is not None:
             raise RuntimeError(f"Desktop initialization failed with code {app.returncode}")
-        print("Windows desktop launcher served its installed UI and stayed running")
+        from ctypes import wintypes
+        user = ctypes.windll.user32
+        user.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+        user.FindWindowW.restype = wintypes.HWND
+        for _ in range(60):
+            if user.FindWindowW(None, "Sinwa Dtype"):
+                break
+            time.sleep(0.25)
+        else:
+            raise RuntimeError("The Sinwa WebView2 window did not open")
+        print("Windows desktop launcher opened the installed Sinwa WebView2 window")
     finally:
         app.terminate()

@@ -1,13 +1,16 @@
 """Windows global dictation with a local Paxa stream and a copy fallback."""
 
 import ctypes
+import json
 import math
 import os
 import queue
 import sqlite3
 import threading
 import time
-import webbrowser
+import subprocess
+import sys
+from io import BytesIO
 from ctypes import wintypes
 from pathlib import Path
 
@@ -159,7 +162,6 @@ def main():
 
     check_dependencies(require_bundle=bool(os.environ.get("PYTHONHOME")))
     import tkinter as tk
-    from tkinter import ttk
     from http.server import ThreadingHTTPServer
     import sounddevice
     import pystray
@@ -177,36 +179,73 @@ def main():
     def remember(name, value):
         database.execute("INSERT OR REPLACE INTO preferences VALUES (?, ?)", (name, str(value)))
         database.commit()
-    # The fixed port preserves the browser origin used for saved transcripts.
-    server = ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("SINWA_PORT", "8765"))), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-
-    root = tk.Tk()
-    root.title("Sinwa Dtype · Windows Preview")
-    root.geometry("600x480")
-    root.minsize(490, 430)
-    root.configure(bg="#151515")
-    panel = ttk.Frame(root, padding=18)
-    panel.pack(fill="both", expand=True)
-    state = tk.StringVar(value="Ready — press Ctrl+Alt+D from a text editor")
-    ttk.Label(panel, text="Sinwa Dtype", font=("Segoe UI", 19, "bold")).pack(anchor="w")
-    ttk.Label(panel, textvariable=state, wraplength=510).pack(anchor="w", pady=8)
-    source_devices = [("System default", None)] + [
+    devices = [("System default", None)] + [
         (f"{index}: {device['name']}", index)
         for index, device in enumerate(sounddevice.query_devices()) if device["max_input_channels"] > 0
     ]
-    device_select = ttk.Combobox(panel, state="readonly", values=[name for name, _ in source_devices])
-    device_select.current(next((i for i, (name, _) in enumerate(source_devices)
-                                if name == preferences.get("device")), 0))
-    device_select.bind("<<ComboboxSelected>>", lambda _: remember("device", device_select.get()))
-    device_select.pack(fill="x", pady=3)
-    ttk.Label(panel, text="Word boost · names or phrases separated by commas").pack(anchor="w")
-    vocabulary = ttk.Entry(panel)
-    vocabulary.pack(fill="x")
-    vocabulary.insert(0, preferences.get("vocabulary", ""))
-    vocabulary.bind("<FocusOut>", lambda _: remember("vocabulary", vocabulary.get()))
-    text_box = tk.Text(panel, wrap="word", height=7, font=("Segoe UI", 12))
-    text_box.pack(fill="both", expand=True, pady=8)
+    snapshot = {"message": "", "text": "", "revision": 0, "active": False,
+                "hotkey": preferences.get("hotkey", "D"), "devices": devices,
+                "device": preferences.get("device", "System default"),
+                "vocabulary": preferences.get("vocabulary", "").replace(",", "\n")}
+    snapshot_lock = threading.Lock()
+    events = queue.Queue()
+
+    def update(**values):
+        with snapshot_lock:
+            snapshot.update(values)
+
+    class DesktopHandler(Handler):
+        desktop = True
+
+        def desktop_command(self, action):
+            if action == "state":
+                with snapshot_lock:
+                    return self.respond(200, dict(snapshot))
+            if action == "settings":
+                buffer = BytesIO()
+                self.read_body(buffer, 16000)
+                values = json.loads(buffer.getvalue())
+                if not isinstance(values, dict):
+                    raise ValueError("Invalid settings")
+                permitted = {"device", "vocabulary", "hotkey"}
+                if not values or not values.keys() <= permitted or any(
+                    not isinstance(value, str) or len(value) > 6000 for value in values.values()
+                ):
+                    raise ValueError("Invalid settings")
+                key = values.get("hotkey", "D").upper()
+                if len(key) != 1 or not "A" <= key <= "Z":
+                    raise ValueError("Choose a single letter A–Z")
+                if "device" in values and values["device"] not in dict(devices):
+                    raise ValueError("Unknown microphone")
+                events.put(("settings", values))
+            elif action in {"record", "discard"}:
+                events.put((action, None))
+            else:
+                return self.respond(404, {"error": "Unknown desktop command"})
+            return self.respond(200, {})
+
+    server = ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("SINWA_PORT", "8765"))), DesktopHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    root = tk.Tk()
+    root.withdraw()
+    url = f"http://127.0.0.1:{server.server_port}/"
+    window = None
+
+    def show():
+        nonlocal window
+        if window is not None and window.poll() is None:
+            user = ctypes.windll.user32
+            user.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+            user.FindWindowW.restype = wintypes.HWND
+            handle = user.FindWindowW(None, "Sinwa Dtype")
+            if handle:
+                user.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+                user.SetForegroundWindow.argtypes = [wintypes.HWND]
+                user.ShowWindow(handle, 9)
+                user.SetForegroundWindow(handle)
+            return
+        window = subprocess.Popen([sys.executable, "-m", "sinwa.desktop_view",
+                                   url, str(storage / "webview")])
 
     overlay = tk.Toplevel(root)
     overlay.withdraw()
@@ -227,14 +266,12 @@ def main():
         style = user.GetWindowLongW(overlay_window, -20)
         user.SetWindowLongW(overlay_window, -20, style | 0x08000000 | 0x00000080)
 
-    events = queue.Queue()
     shutdown = threading.Event()
     stop = threading.Event()
     cancel = threading.Event()
     active = False
     hotkey_thread = None
     hotkey_stop = threading.Event()
-    key = tk.StringVar(value=preferences.get("hotkey", "D"))
     icon = Image.new("RGBA", (64, 64))
     draw = ImageDraw.Draw(icon)
     draw.rounded_rectangle((0, 0, 63, 63), radius=14, fill="#151515")
@@ -252,15 +289,15 @@ def main():
 
     def assign():
         nonlocal hotkey_thread, hotkey_stop
-        selected = key.get().strip().upper()
+        selected = snapshot["hotkey"].strip().upper()
         if len(selected) != 1 or not "A" <= selected <= "Z":
-            state.set("Choose a single letter A–Z")
+            set_message("Choose a single letter A–Z")
             return
         if hotkey_thread:
             hotkey_stop.set()
             hotkey_thread.join()
         hotkey_stop = threading.Event()
-        state.set(f"Ready — Ctrl+Alt+{selected}")
+        set_message(f"Ready — Ctrl+Alt+{selected}")
         remember("hotkey", selected)
         hotkey_thread = threading.Thread(target=hotkeys, args=(selected, events, hotkey_stop), daemon=True)
         hotkey_thread.start()
@@ -269,15 +306,16 @@ def main():
         nonlocal active
         if active:
             stop.set()
-            state.set("Finishing…")
+            set_message("Finishing…")
             indicator.configure(text="● Finishing…")
             return
         active = True
         stop.clear()
         cancel.clear()
         set_result("")
-        boost = [term.strip() for term in vocabulary.get().split(",") if term.strip()]
-        device = source_devices[device_select.current()][1]
+        update(active=True)
+        boost = [term.strip() for term in snapshot["vocabulary"].splitlines() if term.strip()]
+        device = dict(devices).get(snapshot["device"])
         indicator.configure(text="● Loading Paxa…")
         if overlay_window:
             overlay.deiconify()
@@ -285,19 +323,16 @@ def main():
                          daemon=True).start()
 
     def set_result(value):
-        text_box.delete("1.0", tk.END)
-        text_box.insert("1.0", value)
+        update(text=value, revision=snapshot["revision"] + 1)
 
-    def copy():
-        root.clipboard_clear()
-        root.clipboard_append(text_box.get("1.0", "end-1c"))
-        state.set("Copied to clipboard")
+    def set_message(value):
+        update(message=value)
 
     def discard():
         if active:
             cancel.set()
             stop.set()
-            state.set("Cancelling…")
+            set_message("Cancelling…")
 
     def deliver(target, value, retries=10):
         nonlocal active
@@ -305,12 +340,13 @@ def main():
             root.after(40, lambda: deliver(target, value, retries - 1))
             return
         active = False
+        update(active=False)
         if cancel.is_set():
             set_result("")
-            state.set("Cancelled")
+            set_message("Cancelled")
             return
         inserted = insert_unicode(target, value) if value else False
-        state.set("Sent to the original window" if inserted else
+        set_message("Sent to the original window" if inserted else
                   "Text ready. Use Copy if the target did not accept dictation." if value else
                   "No speech detected")
 
@@ -322,23 +358,33 @@ def main():
                 toggle(foreground())
             elif action == "partial":
                 set_result(payload)
-                text_box.see("end")
             elif action == "show":
-                root.deiconify()
-                root.lift()
+                show()
+            elif action == "record":
+                toggle(None)
+            elif action == "settings":
+                values = dict(payload)
+                if "hotkey" in values:
+                    values["hotkey"] = values["hotkey"].upper()
+                update(**values)
+                for name, value in values.items():
+                    remember(name, value)
+                if "hotkey" in values:
+                    assign()
             elif action == "discard":
                 discard()
             elif action == "close":
                 close()
                 return
             elif action == "status":
-                state.set(payload)
+                set_message(payload)
                 if active:
                     indicator.configure(text="● " + payload.split(" ·")[0])
             elif action == "error":
                 active = False
+                update(active=False)
                 overlay.withdraw()
-                state.set(payload)
+                set_message(payload)
             elif action == "result":
                 overlay.withdraw()
                 target, value = payload
@@ -347,29 +393,18 @@ def main():
         if not shutdown.is_set():
             root.after(40, dispatch)
 
-    bar = ttk.Frame(panel)
-    bar.pack(fill="x")
-    ttk.Button(bar, text="Record / Stop", command=lambda: toggle(None)).pack(side="left")
-    ttk.Button(bar, text="Cancel", command=discard).pack(side="left")
-    ttk.Button(bar, text="Copy", command=copy).pack(side="left")
-    ttk.Button(bar, text="Meetings", command=lambda: webbrowser.open(
-        f"http://127.0.0.1:{server.server_port}/")).pack(side="left")
-    hotkey_bar = ttk.Frame(panel)
-    hotkey_bar.pack(fill="x", pady=5)
-    ttk.Label(hotkey_bar, text="Ctrl+Alt+").pack(side="left")
-    ttk.Entry(hotkey_bar, textvariable=key, width=4).pack(side="left")
-    ttk.Button(hotkey_bar, text="Assign hotkey", command=assign).pack(side="left")
-
     def close():
         shutdown.set()
         hotkey_stop.set()
         discard()
+        if window is not None and window.poll() is None:
+            window.terminate()
         tray.stop()
         database.close()
         root.destroy()
 
-    root.protocol("WM_DELETE_WINDOW", root.withdraw)
     assign()
+    show()
     dispatch()
     try:
         root.mainloop()

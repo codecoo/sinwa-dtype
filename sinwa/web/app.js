@@ -5,6 +5,10 @@ const session = fetch('/api/session').then(async response => {
 });
 let browserModel;
 let browserASR = false;
+let native = false;
+let nativeActive = false;
+let nativeRevision = -1;
+let recordingFile;
 let job = null;
 let capture = null;
 let requestingMic = false;
@@ -81,21 +85,44 @@ function showDictation(data) {
   $('dictated').value = data.text;
   $('translation').hidden = $('translation-label').hidden = true;
   $('translation').value = '';
+  $('polished').hidden = $('polished-label').hidden = true;
+  $('polished').value = '';
 }
 
-async function toggleMic() {
+async function toggleMic(meeting = false) {
   if (capture) return finishMic(false);
-  if (job || requestingMic) return;
+  if (job || requestingMic || (nativeActive && meeting)) return;
+  if (native && !meeting) return desktopCommand('record');
   requestingMic = true;
-  let stream;
+  let stream, shared, mixer;
   try {
     if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
       throw new Error('เบราว์เซอร์นี้ไม่รองรับการอัดเสียง');
     }
-    const deviceId = $('device').value;
+    if (meeting && $('include-system').checked) {
+      if (!navigator.mediaDevices.getDisplayMedia) throw new Error('หน้าต่างนี้ไม่รองรับการแชร์เสียงระบบ');
+      shared = await navigator.mediaDevices.getDisplayMedia({video: true, audio: true});
+      if (!shared.getAudioTracks().length) throw new Error('กรุณาเลือกแชร์เสียงของแท็บหรือหน้าจอด้วย');
+    }
+    const deviceId = native ? '' : $('device').value;
     stream = await navigator.mediaDevices.getUserMedia({audio: deviceId ? {deviceId: {exact: deviceId}} : true});
-    const recorder = new MediaRecorder(stream);
-    const entry = {recorder, stream, chunks: [], started: Date.now(), discard: false};
+    let input = stream;
+    if (shared) {
+      mixer = new AudioContext();
+      await mixer.resume();
+      const output = mixer.createMediaStreamDestination();
+      for (const source of [stream, shared]) {
+        const gain = mixer.createGain();
+        gain.gain.value = 0.5;
+        mixer.createMediaStreamSource(source).connect(gain).connect(output);
+      }
+      input = output.stream;
+    }
+    const recorder = new MediaRecorder(input);
+    const entry = {recorder, stream, shared, mixer, input, chunks: [], started: Date.now(), discard: false};
+    for (const track of [...stream.getTracks(), ...(shared?.getTracks() || [])]) {
+      track.addEventListener('ended', () => { if (capture === entry) finishMic(false); });
+    }
     recorder.ondataavailable = ({data}) => {
       if (data.size) entry.chunks.push(data);
     };
@@ -107,7 +134,16 @@ async function toggleMic() {
     recorder.onstop = () => {
       releaseMic(entry);
       if (!entry.discard && entry.chunks.length) {
-        transcribe(new Blob(entry.chunks, {type: recorder.mimeType}), false, showDictation);
+        if (meeting) {
+          const extension = recorder.mimeType.includes('mp4') ? 'm4a' : 'webm';
+          recordingFile = new File(entry.chunks, `meeting-${new Date().toISOString().replaceAll(':', '-') }.${extension}`,
+            {type: recorder.mimeType});
+          $('meeting-file').value = '';
+          $('save-recording').hidden = false;
+          status('อัดเสียงเสร็จแล้ว กดถอดเสียงประชุมหรือบันทึกไฟล์เสียง');
+        } else {
+          transcribe(new Blob(entry.chunks, {type: recorder.mimeType}), false, showDictation);
+        }
       }
     };
     recorder.start(500);
@@ -121,9 +157,11 @@ async function toggleMic() {
     $('mic-state').textContent = 'กำลังอัดเสียง';
     $('mic').setAttribute('aria-label', 'หยุดอัดเสียง');
     $('mic').querySelector('use').setAttribute('href', '#i-stop');
+    if (meeting) $('record-meeting').textContent = 'หยุดอัดเสียงประชุม';
     status('');
   } catch (error) {
-    stream?.getTracks().forEach(track => track.stop());
+    for (const source of [stream, shared]) source?.getTracks().forEach(track => track.stop());
+    if (mixer) void mixer.close();
     status(error.message, true);
   } finally {
     requestingMic = false;
@@ -132,8 +170,12 @@ async function toggleMic() {
 
 function releaseMic(entry) {
   clearInterval(entry.timer);
-  entry.stream.getTracks().forEach(track => track.stop());
   if (capture !== entry) return;
+  for (const source of new Set([entry.stream, entry.shared, entry.input])) {
+    source?.getTracks().forEach(track => track.stop());
+  }
+  if (entry.mixer) void entry.mixer.close();
+  $('record-meeting').textContent = 'อัดเสียงประชุม';
   capture = null;
   $('recording-bar').hidden = true;
   $('mic-state').textContent = 'พร้อมรับเสียง';
@@ -253,16 +295,26 @@ for (const field of ['vocabulary', 'model']) {
   $(field).oninput = () => localStorage.setItem('sinwa-' + field, $(field).value);
 }
 
-$('mic').onclick = toggleMic;
-$('stop').onclick = () => finishMic(false);
-$('discard').onclick = () => finishMic(true);
+$('mic').onclick = () => toggleMic();
+$('record-meeting').onclick = () => toggleMic(true);
+$('save-recording').onclick = () => {
+  if (!recordingFile) return;
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(recordingFile);
+  link.href = url;
+  link.download = recordingFile.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('stop').onclick = () => capture ? finishMic(false) : nativeActive && desktopCommand('record');
+$('discard').onclick = () => capture ? finishMic(true) : nativeActive && desktopCommand('discard');
 $('mic-import').onclick = () => $('mic-file').click();
 $('mic-file').onchange = () => {
   if ($('mic-file').files[0]) transcribe($('mic-file').files[0], false, showDictation);
   $('mic-file').value = '';
 };
 $('process-meeting').onclick = () => {
-  const file = $('meeting-file').files[0];
+  const file = $('meeting-file').files[0] || recordingFile;
   if (!file) return status('กรุณาเลือกไฟล์ประชุม', true);
   transcribe(file, $('separate').checked, data => showMeeting(data, file));
 };
@@ -293,6 +345,7 @@ $('copy').onclick = async () => {
     status('เลือกข้อความแล้ว กด Ctrl+C เพื่อคัดลอก', true);
   }
 };
+$('polish').onclick = () => textTask($('polish'), 'polish', $('dictated').value, 'polished');
 $('translate').onclick = () => textTask($('translate'), $('language').value, $('dictated').value, 'translation');
 $('summarize').onclick = async () => {
   const snapshot = rows;
@@ -367,7 +420,7 @@ $('devices').onclick = async () => {
 };
 
 document.addEventListener('keydown', event => {
-  if (!event.repeat && event.altKey && event.shiftKey && event.code === 'KeyD') {
+  if (!native && !event.repeat && event.altKey && event.shiftKey && event.code === 'KeyD') {
     event.preventDefault();
     openPanel('dictation');
     toggleMic();
@@ -417,7 +470,50 @@ $('delete-saved').onclick = () => {
 
 renderHistory();
 
-session.then(({browserASR: enabled}) => {
+async function desktopCommand(action, data) {
+  try {
+    return await api('/api/desktop/' + action, data && JSON.stringify(data),
+      {'Content-Type': 'application/json'});
+  } catch (error) {
+    status(error.message, true);
+    return null;
+  }
+}
+
+async function pollDesktop(initial = false) {
+  const state = await desktopCommand('state');
+  if (state) {
+    nativeActive = state.active;
+    $('shortcut').textContent = 'Ctrl + Alt + ' + state.hotkey;
+    if (initial) {
+      $('desktop-hotkey').hidden = false;
+      $('hotkey').value = state.hotkey;
+      $('vocabulary').value = state.vocabulary;
+      $('devices').hidden = true;
+      $('device').replaceChildren(...state.devices.map(([name]) => new Option(name, name)));
+      $('device').value = state.device;
+      for (const field of ['hotkey', 'vocabulary', 'device']) {
+        $(field).addEventListener('change', () => desktopCommand('settings', {[field]: $(field).value}));
+      }
+    }
+    if (state.revision !== nativeRevision) {
+      nativeRevision = state.revision;
+      if (state.text || state.active) showDictation(state);
+    }
+    if (!capture) {
+      $('mic-state').textContent = state.message;
+      $('mic').setAttribute('aria-label', state.active ? 'หยุดอัดเสียง' : 'เริ่มอัดเสียง');
+      $('mic').querySelector('use').setAttribute('href', state.active ? '#i-stop' : '#i-mic');
+      $('recording-bar').hidden = !state.active;
+      $('elapsed').textContent = state.active ? 'กำลังถอดสด' : '';
+    }
+  }
+  setTimeout(pollDesktop, 220);
+}
+
+session.then(({browserASR: enabled, desktop}) => {
+  native = Boolean(desktop);
+  if (native) void pollDesktop(true);
   browserASR = enabled;
   if (!enabled) return;
   for (const control of document.querySelectorAll('[data-desktop-only]')) control.hidden = true;

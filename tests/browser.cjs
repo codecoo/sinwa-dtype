@@ -30,6 +30,14 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await waitStatus('ยกเลิกการอัดเสียงแล้ว');
     console.log('PASS fake microphone, shortcut, stop, copy, discard');
     await page.locator('[data-panel=meetings]').click();
+    await page.locator('#record-meeting').click();
+    await page.locator('#recording-bar').waitFor();
+    await page.waitForTimeout(550);
+    await page.locator('#stop').click();
+    await page.locator('#save-recording').waitFor();
+    await page.locator('#process-meeting').click();
+    await waitStatus('ถอดเสียงเสร็จแล้ว');
+    console.log('PASS recorded meeting can be transcribed');
     for (const suffix of ['wav', 'm4a', 'mp4']) {
       await page.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.' + suffix));
       await page.locator('#process-meeting').click();

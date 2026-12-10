@@ -26,6 +26,7 @@ OLLAMA = "http://127.0.0.1:11434/api/generate"
 
 class Handler(BaseHTTPRequestHandler):
     browser_asr = False
+    desktop = False
     content_policy = "default-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'"
     def allowed_host(self):
         return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
@@ -57,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed_host():
             return self.respond(403, {"error": "Invalid host"})
         if self.path == "/api/session":
-            return self.respond(200, {"token": TOKEN, "browserASR": self.browser_asr})
+            return self.respond(200, {"token": TOKEN, "browserASR": self.browser_asr, "desktop": self.desktop})
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
             "/icon.svg": ("icon.svg", "image/svg+xml"),
@@ -85,6 +86,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(403, {"error": "Invalid session"})
         try:
             path = urlsplit(self.path).path
+            if self.desktop and path.startswith("/api/desktop/"):
+                return self.desktop_command(path.rsplit("/", 1)[-1])
             if path == "/api/transcribe":
                 return self.transcribe()
             if path.startswith("/api/cancel/"):
@@ -167,6 +170,7 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(request, dict):
             raise ValueError("รูปแบบคำขอไม่ถูกต้อง")
         instructions = {
+            "polish": "Polish wording in its original language. Keep the meaning, names, quantities, dates and deadlines exactly as stated. Return only the revised text.",
             "th": "Translate to Thai. Preserve names, numbers and meaning. Return only the translation.",
             "en": "Translate to English. Preserve names, numbers and meaning. Return only the translation.",
         }
@@ -201,7 +205,7 @@ class Handler(BaseHTTPRequestHandler):
                         seen.add(key)
             return self.respond(200, {"items": items, "rejected": rejected})
         text = request.get("text")
-        if task not in ("th", "en") or not isinstance(text, str) or not text.strip():
+        if task not in ("th", "en", "polish") or not isinstance(text, str) or not text.strip():
             raise ValueError("กรุณาระบุภาษาปลายทางและข้อความ")
         self.respond(200, {"text": self.generate_text({
             "model": model, "system": instructions[task], "prompt": text, "stream": False,
