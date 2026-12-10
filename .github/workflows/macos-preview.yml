@@ -1,0 +1,35 @@
+name: macOS source preview
+on:
+  push:
+    paths:
+      - 'sinwa/desktop_view.py'
+      - '.github/workflows/macos-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-launcher:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pywebview==5.4
+      - name: Start the desktop shell and verify localhost
+        run: |
+          python -m sinwa.desktop_view > "$RUNNER_TEMP/sinwa.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/sinwa.log"' EXIT
+          for ((attempt=0; attempt<40; attempt++)); do
+            kill -0 "$pid"
+            if curl -fsS http://127.0.0.1:8765/api/session >/dev/null; then
+              sleep 4
+              kill -0 "$pid"
+              grep '"GET /app.js HTTP/1.1" 200' "$RUNNER_TEMP/sinwa.log"
+              exit
+            fi
+            sleep 0.5
+          done
+          exit 1
