@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "PYTHONUTF8=1"
 cd /d "%~dp0.."
 set "PYTHONHOME=%~dp0runtime-x64"
 set "PYTHONNOUSERSITE=1"

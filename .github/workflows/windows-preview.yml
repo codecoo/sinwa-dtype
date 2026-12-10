@@ -88,6 +88,7 @@ jobs:
             if ($Process.ExitCode -ne 0) { throw "Setup exited with $($Process.ExitCode)" }
             Push-Location $Target
             try {
+              $env:PYTHONUTF8 = '1'
               $env:HF_HUB_OFFLINE = '1'
               $env:HF_HOME = Join-Path $Target 'empty-hf'
               python $BrowserSmoke

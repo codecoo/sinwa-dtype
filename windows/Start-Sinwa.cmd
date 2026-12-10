@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "PYTHONUTF8=1"
 cd /d "%~dp0.."
 if exist "%~dp0runtime-x64\python.exe" (
     set "PYTHONHOME=%~dp0runtime-x64"
