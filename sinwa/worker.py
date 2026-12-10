@@ -6,6 +6,7 @@ import os
 import sys
 from pathlib import Path
 
+from .models import PYANNOTE_REPO, access_help
 from .transcript import make_rows
 
 
@@ -21,9 +22,15 @@ def speaker_model():
     os.environ.setdefault("PYANNOTE_METRICS_ENABLED", "0")
     from pyannote.audio import Pipeline
 
-    return Pipeline.from_pretrained(
-        "pyannote/speaker-diarization-community-1", token=os.environ.get("HF_TOKEN")
-    )
+    try:
+        return Pipeline.from_pretrained(PYANNOTE_REPO, token=os.environ.get("HF_TOKEN"))
+    except Exception as error:
+        # Import only on failure so mock and cached inference paths stay lightweight.
+        from huggingface_hub.errors import GatedRepoError
+
+        if isinstance(error, GatedRepoError):
+            raise RuntimeError(access_help(PYANNOTE_REPO)) from error
+        raise
 
 
 def load_waveform(source):

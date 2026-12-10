@@ -51,3 +51,10 @@ python tests/smoke.py
 หากใช้ Chromium ที่ติดตั้งไว้แล้ว ให้ตั้ง `CHROMIUM_PATH` ให้ชี้ไปยัง executable ชุดทดสอบเบราว์เซอร์ใช้ FFmpeg จริงและผลถอดเสียงจำลองเพื่อให้รันได้โดยไม่ต้องดาวน์โหลดโมเดล
 
 ถอดเสียงด้วย [Paxa PoopeyASR by Paxa Labs](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) โค้ด Paxa ใช้ Apache 2.0 และน้ำหนักโมเดลใช้ CC BY-SA 4.0 ดาวน์โหลดโมเดลตามเงื่อนไขของผู้ให้บริการแต่ละราย
+
+## แก้ข้อผิดพลาดสิทธิ์ Hugging Face
+
+1. ลงชื่อเข้าใช้ Hugging Face แล้วกดยอมรับเงื่อนไขบน [หน้า Paxa](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) และ [หน้า pyannote Community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) หากต้องการแยกผู้พูด ตรวจว่าหน้าระบุว่าบัญชีของคุณเข้าถึงได้ สิทธิ์ผูกกับบัญชีผู้ใช้แต่ละคน
+2. สร้าง token แบบ **Read** ที่ [Access Tokens](https://huggingface.co/settings/tokens) ด้วยบัญชีเดียวกัน หากใช้ **Fine-grained** ให้เปิดสิทธิ์ **Read access to contents of all public gated repos you can access** จากนั้นรัน `hf auth login` ใน virtual environment และวาง token ที่ prompt ของเทอร์มินัล
+3. รัน `hf auth whoami` เพื่อยืนยันบัญชี แล้วรัน `python -m sinwa.models --meetings` เพื่อตรวจสิทธิ์ทั้งสองโมเดล ตัด `--meetings` ออกหากใช้เฉพาะ Paxa คำสั่งตรวจสิทธิ์ผ่านข้อมูลกำกับของไฟล์ config โดยไม่ดาวน์โหลด weights
+4. หากยังได้ 401/403 ให้ตรวจว่ามีตัวแปร `HF_TOKEN` เก่าหรือไม่ เพราะมีลำดับก่อน token ที่บันทึกจาก CLI หากไม่ได้ตั้งใจใช้ตัวแปรนี้ ให้ลบด้วย `Remove-Item Env:HF_TOKEN` ใน PowerShell หรือ `unset HF_TOKEN` ใน Bash แล้วตรวจอีกครั้ง เปิดแอปจาก environment เดียวกันและลองไฟล์สั้นเพื่อดาวน์โหลด weights และยืนยันการถอดจริง
