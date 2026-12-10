@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sinwa Dtype</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="i-brand" viewBox="0 0 24 24"><circle cx="4" cy="18" r="1.6" fill="white" stroke="none"/><path d="M9 18v-4m5 4v-8m5 8V4m-3 3 3-3 3 3"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2zm15-15a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v1"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="9" cy="18" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></symbol>
+  </svg>
+  <aside class="sidebar">
+    <div class="brand"><svg><use href="#i-brand"/></svg> <span>Sinwa Dtype</span></div>
+    <nav aria-label="หน้าหลัก">
+      <button type="button" data-panel="dictation" aria-current="page"><svg><use href="#i-mic"/></svg> พิมพ์ด้วยเสียง</button>
+      <button type="button" data-panel="meetings"><svg><use href="#i-people"/></svg> ประชุม</button>
+      <button type="button" data-panel="settings"><svg><use href="#i-settings"/></svg> ตั้งค่า</button>
+    </nav>
+    <p class="local"><span></span> ประมวลผลบนเครื่อง</p>
+  </aside>
+  <main>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="dictation" class="panel">
+      <header><div><h1>พิมพ์ด้วยเสียง</h1><p>ถอดเสียงภาษาไทยและอังกฤษ</p></div><kbd>Alt + Shift + D</kbd></header>
+      <div class="capture">
+        <button id="mic" type="button" class="mic" aria-label="เริ่มอัดเสียง"><svg><use href="#i-mic"/></svg></button>
+        <p id="mic-state">พร้อมรับเสียง</p>
+        <input type="file" id="mic-file" accept="audio/*,video/*" hidden>
+        <button id="mic-import" type="button" class="secondary">ถอดจากไฟล์เสียง</button>
+      </div>
+      <div class="card">
+        <label for="dictated">ข้อความที่ถอด</label>
+        <textarea id="dictated" rows="5" placeholder="ข้อความจะปรากฏที่นี่เมื่อถอดเสียงเสร็จ"></textarea>
+        <div class="actions">
+          <button id="copy" type="button"><svg><use href="#i-copy"/></svg> คัดลอก</button>
+          <select id="language" aria-label="ภาษาเป้าหมาย"><option value="en">อังกฤษ</option><option value="th">ไทย</option></select>
+          <button id="translate" type="button" class="primary">แปลข้อความ</button>
+        </div>
+        <label id="translation-label" for="translation" hidden>คำแปล</label>
+        <textarea id="translation" rows="4" hidden></textarea>
+      </div>
+    </section>
+    <section id="meetings" class="panel" hidden>
+      <header><div><h1>ประชุม</h1><p>ถอดไฟล์ ตรวจแก้ และส่งออกพร้อมเวลา</p></div></header>
+      <div class="card">
+        <label for="meeting-file">ไฟล์เสียงหรือวิดีโอ</label>
+        <input id="meeting-file" type="file" accept="audio/*,video/*,.m4a,.mp4,.wav">
+        <label class="check"><input id="separate" type="checkbox"> แยกผู้พูดด้วย pyannote</label>
+        <div class="actions"><button id="process-meeting" type="button" class="primary">ถอดเสียงประชุม</button></div>
+      </div>
+      <div id="saved-card" class="card" hidden>
+        <label for="saved-meetings">บทถอดเสียงที่บันทึกไว้</label>
+        <select id="saved-meetings"></select>
+        <button id="open-saved" type="button">เปิด</button>
+        <button id="delete-saved" type="button">ลบรายการ</button>
+      </div>
+      <div id="review" class="card" hidden>
+        <audio id="player" controls preload="metadata"></audio>
+        <div id="rows"></div>
+        <div class="actions">
+          <select id="format" aria-label="รูปแบบส่งออก"><option value="md">Markdown</option><option value="txt">ข้อความ</option><option value="srt">SRT</option></select>
+          <button id="export" type="button"><svg><use href="#i-download"/></svg> ส่งออก</button>
+          <button id="save" type="button">บันทึกบทถอดเสียง</button>
+          <button id="summarize" type="button" class="primary">สรุปประชุม</button>
+        </div>
+        <label id="summary-label" for="summary" hidden>สรุปประชุม</label>
+        <textarea id="summary" rows="6" hidden></textarea>
+      </div>
+    </section>
+    <section id="settings" class="panel" hidden>
+      <header><div><h1>ตั้งค่า</h1><p>ไมโครโฟน พจนานุกรม และโมเดลข้อความ</p></div></header>
+      <div class="card settings-card">
+        <label for="device">ไมโครโฟน</label>
+        <select id="device"><option value="">ไมโครโฟนเริ่มต้น</option></select>
+        <button id="devices" type="button">ตรวจหาไมโครโฟน</button>
+        <label for="vocabulary">ชื่อและคำศัพท์เฉพาะ</label>
+        <textarea id="vocabulary" rows="5" placeholder="หนึ่งคำหรือวลีต่อบรรทัด"></textarea>
+        <label for="model">โมเดล Ollama สำหรับแปลและสรุป</label>
+        <input id="model" placeholder="ชื่อโมเดลที่ติดตั้งในเครื่อง">
+      </div>
+    </section>
+  </main>
+  <div id="recording-bar" class="recording-bar" hidden>
+    <span class="dot"></span><span id="elapsed">00:00</span>
+    <button id="stop" type="button"><svg><use href="#i-stop"/></svg> หยุด</button>
+    <button id="discard" type="button">ยกเลิก</button>
+  </div>
+  <button id="cancel-job" type="button" class="cancel-job" hidden>ยกเลิกการถอดเสียง</button>
+</body>
+</html>

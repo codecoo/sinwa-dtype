@@ -1,0 +1,31 @@
+"""Convert word timestamps into editable transcript rows and exports."""
+
+
+def make_rows(words, turns):
+    rows = []
+    index = 0
+    turns = sorted(turns)
+    for word in words:
+        start, end = word["start"], word["end"]
+        while index < len(turns) and turns[index][1] <= start:
+            index += 1
+        best_overlap, speaker = 0, "ไม่ระบุ"
+        candidate = index
+        while candidate < len(turns) and turns[candidate][0] < end:
+            left, right, name = turns[candidate]
+            overlap = min(end, right) - max(start, left)
+            if overlap > best_overlap:
+                best_overlap, speaker = overlap, name
+            candidate += 1
+        if (not rows or rows[-1]["speaker"] != speaker
+                or start - rows[-1]["end"] > 1
+                or end - rows[-1]["start"] > 8):
+            rows.append({"start": start, "end": end, "speaker": speaker, "text": word["text"]})
+        else:
+            row = rows[-1]
+            previous = row["text"][-1:]
+            following = word["text"][:1]
+            adjacent_thai = all("\u0e00" <= char <= "\u0e7f" for char in (previous, following))
+            row["text"] += ("" if adjacent_thai else " ") + word["text"]
+            row["end"] = end
+    return rows

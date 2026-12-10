@@ -1,0 +1,87 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const fixtures = process.env.SINWA_FIXTURES;
+const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
+
+(async () => {
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH, args:[
+    '--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
+  ]});
+  try {
+    const context = await browser.newContext({permissions:['microphone', 'clipboard-read', 'clipboard-write']});
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const waitStatus = (value) => page.waitForFunction(text => document.querySelector('#status').textContent.includes(text), value);
+    await page.goto(baseUrl);
+    assert.equal(await page.title(), 'Sinwa Dtype');
+    await page.keyboard.press('Alt+Shift+D');
+    await page.locator('#recording-bar').waitFor();
+    await page.waitForTimeout(450);
+    await page.locator('#stop').click();
+    await waitStatus('ถอดเสียงเสร็จแล้ว');
+    assert.equal(await page.locator('#dictated').inputValue(), 'สวัสดีครับ Hello');
+    await page.locator('#copy').click();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'สวัสดีครับ Hello');
+    await page.locator('#mic').click();
+    await page.locator('#discard').click();
+    await waitStatus('ยกเลิกการอัดเสียงแล้ว');
+    console.log('PASS fake microphone, shortcut, stop, copy, discard');
+    await page.locator('[data-panel=meetings]').click();
+    for (const suffix of ['wav', 'm4a', 'mp4']) {
+      await page.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.' + suffix));
+      await page.locator('#process-meeting').click();
+      await waitStatus('ถอดเสียงเสร็จแล้ว');
+      assert.equal(await page.locator('#rows textarea').inputValue(), 'สวัสดีครับ Hello');
+    }
+    await page.locator('#separate').check();
+    await page.locator('#process-meeting').click();
+    await waitStatus('ถอดเสียงเสร็จแล้ว');
+    assert.deepEqual(await page.locator('#rows input').evaluateAll(fields => fields.map(field => field.value)),
+      ['SPEAKER_00', 'SPEAKER_01']);
+    await page.locator('#separate').uncheck();
+    await page.locator('#rows input').first().fill('คุณเอ');
+    await page.locator('#rows textarea').first().fill('แก้คำแล้ว');
+    const exports = {
+      srt: /00:00:00,000 --> 00:00:00,600\nคุณเอ: แก้คำแล้ว/,
+      txt: /\[00:00:00\] คุณเอ: แก้คำแล้ว/,
+      md: /\*\*\[00:00:00\] คุณเอ\*\*\n\nแก้คำแล้ว/,
+    };
+    for (const [format, expected] of Object.entries(exports)) {
+      await page.locator('#format').selectOption(format);
+      const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
+      assert.match(await fs.readFile(await download.path(), 'utf8'), expected);
+    }
+    await page.locator('#save').click();
+    await page.reload();
+    await page.locator('[data-panel=meetings]').click();
+    await page.locator('#open-saved').click();
+    assert.equal(await page.locator('#rows textarea').first().inputValue(), 'แก้คำแล้ว');
+    await page.locator('#delete-saved').click();
+    assert.equal(await page.locator('#saved-card').isVisible(), false);
+    console.log('PASS WAV/M4A/MP4, speaker fixture, edit Unicode, SRT/TXT/Markdown export, save, reload, delete');
+    await page.locator('[data-panel=settings]').click();
+    await page.locator('#vocabulary').fill('delay');
+    await page.locator('[data-panel=meetings]').click();
+    await page.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.wav'));
+    await page.locator('#process-meeting').click();
+    await page.waitForTimeout(600);
+    await page.locator('#cancel-job').click();
+    await waitStatus('ยกเลิกการถอดเสียงแล้ว');
+    await page.locator('#cancel-job').waitFor({state:'hidden'});
+    await page.locator('#meeting-file').setInputFiles({
+      name:'bad.wav', mimeType:'audio/wav', buffer:Buffer.from('invalid audio')
+    });
+    await page.locator('#process-meeting').click();
+    await waitStatus('เปิดไฟล์เสียงไม่ได้');
+    console.log('PASS cancellation and malformed audio feedback');
+    const result = await page.request.post(baseUrl + '/api/text', {data:{}});
+    assert.equal(result.status(), 403);
+    assert.deepEqual(errors, []);
+    console.log('PASS session guard and no browser errors');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

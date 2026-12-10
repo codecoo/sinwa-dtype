@@ -1,0 +1,48 @@
+:root{color-scheme:light;--ink:#151515;--muted:#555b56;--green:#479d4e;--action:#276d31;--paper:#fff;--canvas:#f5f7f4;--line:#dce3da;font:16px/1.55 "Noto Sans Thai","Leelawadee UI",system-ui,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:220px minmax(0,1fr);background:var(--canvas)}
+[hidden]{display:none!important}
+.symbols{position:absolute;width:0;height:0}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sidebar{background:var(--ink);color:white;display:flex;flex-direction:column;padding:24px 14px;gap:30px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px;font-size:19px;font-weight:750}
+.brand svg{color:#66c46f}
+nav{display:grid;gap:8px}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,input:not([type=checkbox]):not([type=file]),textarea{border:1px solid var(--line);border-radius:10px;background:white}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:7px 14px;font-weight:650;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+nav button{justify-content:flex-start;background:transparent;color:white;border-color:transparent}
+nav button[aria-current]{background:#276d31}
+.local{margin:auto 8px 0;color:#cbd6ca;font-size:13px}
+.local span,.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#70d27b;margin-right:5px}
+main{width:min(100%,1020px);padding:26px clamp(18px,4vw,52px) 100px;margin-inline:auto}
+#status{min-height:25px;margin:0;color:var(--action);overflow-wrap:anywhere}
+#status.error{color:#9d2222}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0 22px}
+h1{font-size:clamp(27px,4vw,39px);line-height:1.15;margin:0}
+header p{margin:8px 0 0;color:var(--muted)}
+kbd{border:1px solid var(--line);background:white;border-radius:8px;padding:6px 9px;white-space:nowrap}
+.capture{text-align:center;padding:16px 0 25px}
+.mic{width:94px;height:94px;padding:0;border-radius:50%;border:0;color:white;background:var(--action);box-shadow:0 0 0 9px #d6ead4,0 0 0 17px #e8f2e6}
+.mic svg{width:34px;height:34px}
+.capture p{margin-top:25px}
+.card{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px}
+label{display:block;font-weight:700;margin-bottom:7px}
+textarea{display:block;width:100%;resize:vertical;min-height:64px;padding:10px 12px}
+select,input:not([type=checkbox]):not([type=file]){min-height:42px;padding:6px 10px}
+input[type=file]{max-width:100%}
+.check{display:flex;align-items:center;gap:8px;margin:14px 0}
+.actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin:12px 0}
+.primary{background:var(--action);color:white;border-color:var(--action)}
+.settings-card label:not(:first-child){margin-top:18px}
+audio{width:100%;margin-bottom:12px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;border-top:1px solid var(--line);padding:12px 0}
+.row textarea{grid-column:2}
+.row button{align-self:start;font-variant-numeric:tabular-nums}
+.row input{width:100%}
+.recording-bar,.cancel-job{position:fixed;bottom:20px;right:20px;border-radius:30px;box-shadow:0 8px 22px #0003}
+.recording-bar{display:flex;align-items:center;gap:10px;padding:8px 11px 8px 18px;background:var(--ink);color:white}
+.recording-bar button{color:var(--ink)}
+@media(max-width:670px){body{grid-template-columns:1fr}.sidebar{gap:14px;padding:12px}.local{display:none}nav{display:flex;flex-wrap:wrap}header{align-items:flex-start;flex-wrap:wrap}}
