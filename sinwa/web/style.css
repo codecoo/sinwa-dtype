@@ -46,3 +46,11 @@ audio{width:100%;margin-bottom:12px}
 .recording-bar{display:flex;align-items:center;gap:10px;padding:8px 11px 8px 18px;background:var(--ink);color:white}
 .recording-bar button{color:var(--ink)}
 @media(max-width:670px){body{grid-template-columns:1fr}.sidebar{gap:14px;padding:12px}.local{display:none}nav{display:flex;flex-wrap:wrap}header{align-items:flex-start;flex-wrap:wrap}}
+
+.summary-source {
+  display: flex;
+  align-items: baseline;
+  gap: .65rem;
+  margin: .4rem 0;
+  overflow-wrap: anywhere;
+}

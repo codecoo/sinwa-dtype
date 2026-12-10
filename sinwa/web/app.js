@@ -171,6 +171,8 @@ function showMeeting(data, file, saved) {
     $('player').load();
   }
   $('summary').value = '';
+  $('summary-sources').replaceChildren();
+  $('summary-sources').hidden = true;
   $('summary').hidden = $('summary-label').hidden = true;
   const container = $('rows');
   container.replaceChildren();
@@ -201,7 +203,13 @@ function showMeeting(data, file, saved) {
     text.rows = 2;
     text.value = row.text;
     text.setAttribute('aria-label', 'ข้อความแถว ' + (index + 1));
-    text.addEventListener('input', () => { row.text = text.value; });
+    text.addEventListener('input', () => {
+      row.text = text.value;
+      if (!$('summary').hidden && !$('summary-sources').hidden) {
+        $('summary-sources').hidden = true;
+        status('บทถอดถูกแก้ไข กรุณาสรุปอีกครั้งเพื่อตรวจแหล่งอ้างอิง');
+      }
+    });
     item.append(seek, speaker, text);
     container.append(item);
   }
@@ -286,7 +294,53 @@ $('copy').onclick = async () => {
   }
 };
 $('translate').onclick = () => textTask($('translate'), $('language').value, $('dictated').value, 'translation');
-$('summarize').onclick = () => textTask($('summarize'), 'summary', meetingText('txt'), 'summary');
+$('summarize').onclick = async () => {
+  const snapshot = rows;
+  const transcript = rows.map(({start, text}) => ({start, text}));
+  if (!transcript.some(row => row.text.trim())) return status('ยังไม่มีข้อความ', true);
+  const button = $('summarize');
+  button.disabled = true;
+  status('กำลังสรุปและตรวจแหล่งอ้างอิง…');
+  try {
+    const data = await api('/api/text', JSON.stringify({
+      task: 'summary', rows: transcript, model: $('model').value,
+    }), {'Content-Type': 'application/json'});
+    if (rows !== snapshot || rows.some((row, i) => row.text !== transcript[i].text)) {
+      return status('บทถอดเปลี่ยนระหว่างสรุป กรุณากดสรุปอีกครั้ง');
+    }
+    const sourceList = $('summary-sources');
+    sourceList.replaceChildren();
+    const lines = [];
+    for (const item of data.items) {
+      const label = item.kind === 'decision' ? 'มติ' : 'งานที่ต้องทำ';
+      lines.push(`${label} [${time(item.start)}] ${item.text}`);
+      const block = document.createElement('div');
+      block.className = 'summary-source';
+      const jump = document.createElement('button');
+      jump.type = 'button';
+      jump.textContent = time(item.start);
+      jump.onclick = () => {
+        const row = $('rows').children[item.row - 1];
+        row.scrollIntoView({block: 'center'});
+        row.querySelector('textarea').focus({preventScroll: true});
+        if (!$('player').hidden) $('player').currentTime = item.start;
+      };
+      const quote = document.createElement('span');
+      quote.textContent = item.quote;
+      block.append(jump, quote);
+      sourceList.append(block);
+    }
+    sourceList.hidden = !data.items.length;
+    $('summary').value = lines.join('\n') || 'ไม่พบมติหรืองานที่มีหลักฐานในบทถอด';
+    $('summary').hidden = $('summary-label').hidden = false;
+    status(data.rejected ? `ตัดรายการที่ตรวจหลักฐานไม่ได้ ${data.rejected} รายการ` :
+      'สรุปพร้อมแหล่งอ้างอิงแล้ว กรุณาตรวจความหมายก่อนใช้');
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+};
 $('export').onclick = () => {
   const format = $('format').value;
   const url = URL.createObjectURL(new Blob([meetingText(format)], {type: 'text/plain;charset=utf-8'}));

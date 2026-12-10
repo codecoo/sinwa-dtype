@@ -64,3 +64,17 @@ python tests/smoke.py
 4. หากยังได้ 401/403 ให้ตรวจว่ามีตัวแปร `HF_TOKEN` เก่าหรือไม่ เพราะมีลำดับก่อน token ที่บันทึกจาก CLI หากไม่ได้ตั้งใจใช้ตัวแปรนี้ ให้ลบด้วย `Remove-Item Env:HF_TOKEN` ใน PowerShell หรือ `unset HF_TOKEN` ใน Bash แล้วตรวจอีกครั้ง เปิดแอปจาก environment เดียวกันและลองไฟล์สั้นเพื่อดาวน์โหลด weights และยืนยันการถอดจริง
 
 สำหรับ Cloud ที่เขียนใน home directory ไม่ได้ ให้ตั้ง `HF_HOME` และ `PYTHAINLP_DATA` เป็นไดเรกทอรีที่เขียนได้ภายนอกรีโปก่อนเริ่มแอป ใช้ค่า `HF_HOME` เดียวกับตอนล็อกอิน ส่วน Hugging Face CLI รุ่นที่มี **Log in with your browser** รองรับการยืนยันผ่านเบราว์เซอร์โดยใช้ device code
+
+## วัดความแม่นยำและเวลาถอดเสียง
+
+เตรียมไฟล์ WAV แบบ PCM mono 16 kHz และ JSON ที่เก็บ `file` เทียบกับตำแหน่งของ JSON พร้อมคำถอดอ้างอิง `reference` แต่ละรายการกำหนด `boost` และ `separate` เพิ่มได้ หากแยกผู้พูด ระบุ `expected_speakers` ไว้เพื่อเทียบจำนวนป้ายที่พบ
+
+```json
+[{"id":"thai-example","file":"thai.wav","reference":"วันนี้เราทดสอบการถอดเสียง"}]
+```
+
+```bash
+python -m sinwa.benchmark cases.json --output report.json
+```
+
+รายงานแสดง CER เวลาโหลดโมเดล เวลาประมวลผลต่อคลิป และอัตราส่วนเวลาประมวลผลต่อความยาวเสียง เลือกเก็บรายงานในเครื่องเพราะมีข้อความอ้างอิงและผลถอดเสียง

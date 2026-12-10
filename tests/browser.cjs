@@ -54,6 +54,21 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
       const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#export').click()]);
       assert.match(await fs.readFile(await download.path(), 'utf8'), expected);
     }
+    await page.route('**/api/text', async route => {
+      const input = route.request().postDataJSON();
+      assert.equal(input.task, 'summary');
+      assert.equal(input.rows[0].text, 'แก้คำแล้ว');
+      await route.fulfill({json: {items: [
+        {kind: 'decision', text: 'แก้คำแล้ว', quote: 'แก้คำแล้ว', row: 1, start: 0},
+      ], rejected: 1}});
+    });
+    await page.locator('#summarize').click();
+    await waitStatus('ตัดรายการที่ตรวจหลักฐานไม่ได้ 1 รายการ');
+    assert.match(await page.locator('#summary').inputValue(), /มติ \[00:00:00\] แก้คำแล้ว/);
+    await page.locator('#summary-sources button').click();
+    assert.equal(await page.locator('#rows textarea').first().evaluate(el => document.activeElement === el), true);
+    await page.unroute('**/api/text');
+    console.log('PASS summary source link focuses the referenced transcript row');
     await page.locator('#save').click();
     await page.reload();
     await page.locator('[data-panel=meetings]').click();

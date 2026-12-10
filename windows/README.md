@@ -1,4 +1,4 @@
-# Sinwa Dtype 0.1.2 · Windows Preview
+# Sinwa Dtype 0.1.3 · Windows Preview
 
 Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Windows 11
 
