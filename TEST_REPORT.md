@@ -50,3 +50,10 @@
 - Windows CI ตรวจตัวเปิดเดสก์ท็อป x64 และเรียก Browser Mode จาก Python x86 ที่มาพร้อมตัวติดตั้ง การรัน x86 บน runner x64 ทดสอบตัวโปรเซส 32-bit แต่ยังต้องยืนยันบน Windows 10 x86 เครื่องจริง
 - ทดสอบถอดเสียงจากไมค์จำลองด้วย Paxa WASM จริงบน Linux และทดสอบถอดซ้ำหลังปิดการเข้าถึง CDN โดยใช้แคชที่ดาวน์โหลดไว้
 - Windows CI สร้าง Setup และติดตั้งแบบเงียบสำเร็จ เปิดทั้งเดสก์ท็อป x64 และโหมดเบราว์เซอร์โดยตรวจว่า Python ที่มาพร้อมแพ็กเกจเป็นโปรเซส 32-bit จริงบน Windows runner x64 [ผลรัน Windows CI](https://github.com/codecoo/sinwa-dtype/actions/runs/48524517495)
+
+## Windows Offline Setup 0.1.2
+
+- Windows x64 Setup มี Python 3.12 x64 และ Tcl/Tk, PyTorch CPU และ dependency ของ Paxa, pyannote, เครื่องมือเสียง และถาดระบบ พร้อม FFmpeg shared build ที่ระบุ SHA-256 และแหล่งซอร์สไว้ในชุดติดตั้ง
+- โหลด Paxa int8 และ pyannote Community-1 จากโฟลเดอร์โมเดลในแอปด้วยแคช Hugging Face ว่างและ `HF_HUB_OFFLINE=1` บน Linux ถอดประโยคทดสอบภาษาไทยตรงกับต้นฉบับและคืนช่วงพร้อมป้ายผู้พูด
+- Chromium บน Linux ใช้ Paxa WASM พร้อม weights ที่เสิร์ฟจาก localhost ถอดไฟล์ภาษาไทยและส่งออก SRT ได้ โดยไม่อัปโหลดเสียง
+- ข้อมูลรับรอง Hugging Face และแคชของบัญชีผู้สร้างรุ่นไม่รวมใน Setup โมเดลที่มากับแอปเป็นสำเนาต้นฉบับพร้อมประกาศ CC BY-SA 4.0 และ CC BY 4.0 ส่วน Ollama เป็นบริการเสริมที่ผู้ใช้เลือกโมเดลเอง
