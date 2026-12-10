@@ -62,9 +62,12 @@ jobs:
           $Arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$Target`"")
           $Process = Start-Process -FilePath $Setup -ArgumentList $Arguments -Wait -PassThru
           if ($Process.ExitCode -ne 0) { throw "Setup exited with $($Process.ExitCode)" }
+          $LauncherSmoke = Resolve-Path tests/windows_launcher.py
           Push-Location $Target
           try {
             & "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe" -c "import sinwa.windows; from pathlib import Path; assert Path('sinwa/web/index.html').is_file()"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe" $LauncherSmoke
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally { Pop-Location }
       - uses: actions/upload-artifact@v4

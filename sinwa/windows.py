@@ -54,11 +54,16 @@ def foreground():
     return (window, info.focus) if info.focus else None
 
 
+def modifiers_down():
+    user = ctypes.windll.user32
+    return any(user.GetAsyncKeyState(key) & 0x8000 for key in (0x10, 0x11, 0x12, 0x5B, 0x5C))
+
+
 def insert_unicode(target, text):
     if not target or foreground() != target:
         return False
     user = ctypes.windll.user32
-    if any(user.GetAsyncKeyState(key) & 0x8000 for key in (0x10, 0x11, 0x12, 0x5B, 0x5C)):
+    if modifiers_down():
         return False
 
     class Keyboard(ctypes.Structure):
@@ -291,6 +296,21 @@ def main():
             stop.set()
             state.set("Cancelling…")
 
+    def deliver(target, value, retries=10):
+        nonlocal active
+        if not cancel.is_set() and target and foreground() == target and modifiers_down() and retries:
+            root.after(40, lambda: deliver(target, value, retries - 1))
+            return
+        active = False
+        if cancel.is_set():
+            set_result("")
+            state.set("Cancelled")
+            return
+        inserted = insert_unicode(target, value) if value else False
+        state.set("Sent to the original window" if inserted else
+                  "Text ready. Use Copy if the target did not accept dictation." if value else
+                  "No speech detected")
+
     def dispatch():
         nonlocal active
         while not events.empty():
@@ -317,18 +337,10 @@ def main():
                 overlay.withdraw()
                 state.set(payload)
             elif action == "result":
-                active = False
                 overlay.withdraw()
                 target, value = payload
-                if cancel.is_set():
-                    set_result("")
-                    state.set("Cancelled")
-                    continue
                 set_result(value)
-                inserted = insert_unicode(target, value) if value else False
-                state.set("Sent to the original window" if inserted else
-                          "Text ready. Use Copy if the target did not accept dictation." if value else
-                          "No speech detected")
+                deliver(target, value)
         if not shutdown.is_set():
             root.after(40, dispatch)
 
