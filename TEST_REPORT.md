@@ -57,3 +57,4 @@
 - โหลด Paxa int8 และ pyannote Community-1 จากโฟลเดอร์โมเดลในแอปด้วยแคช Hugging Face ว่างและ `HF_HUB_OFFLINE=1` บน Linux ถอดประโยคทดสอบภาษาไทยตรงกับต้นฉบับและคืนช่วงพร้อมป้ายผู้พูด
 - Chromium บน Linux ใช้ Paxa WASM พร้อม weights ที่เสิร์ฟจาก localhost ถอดไฟล์ภาษาไทยและส่งออก SRT ได้ โดยไม่อัปโหลดเสียง
 - ข้อมูลรับรอง Hugging Face และแคชของบัญชีผู้สร้างรุ่นไม่รวมใน Setup โมเดลที่มากับแอปเป็นสำเนาต้นฉบับพร้อมประกาศ CC BY-SA 4.0 และ CC BY 4.0 ส่วน Ollama เป็นบริการเสริมที่ผู้ใช้เลือกโมเดลเอง
+- Windows CI ติดตั้ง Setup ทั้งสองแบบสำเร็จ ตรวจ Python 3.12.10 x64 และ FFmpeg n8.1.4 จากชุดติดตั้ง โหลด Paxa และ pyannote ด้วย PyTorch CPU ในโหมดออฟไลน์และแคช Hugging Face ว่าง เปิด desktop launcher และยืนยันว่า Browser Mode ใช้ตัวเปิด 32-bit พร้อมโมเดลที่ติดตั้งไว้ [ผลรัน Windows CI](https://github.com/codecoo/sinwa-dtype/actions/runs/48530667228)
