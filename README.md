@@ -6,9 +6,9 @@
 
 ## Windows Preview
 
-รุ่นทดสอบรองรับ Windows 10 1809 ขึ้นไปและ Windows 11 รุ่น x64 ใช้เดสก์ท็อปเต็มรูปแบบได้ ส่วน x86 ใช้ Browser Mode ถอดเสียงบนเครื่องโดยไม่ต้องติดตั้ง Python หรือ FFmpeg เพิ่ม ดู [วิธีติดตั้งและรายการทดสอบบนเครื่องจริง](windows/README.md)
+รุ่นทดสอบรองรับ Windows 10 1809 ขึ้นไปและ Windows 11 ชุด x64 ติดตั้ง Python, FFmpeg และโมเดล Paxa/pyannote พร้อมใช้ ส่วนชุด Browser สำหรับ x86/x64 มีโมเดล Paxa รวมในตัวติดตั้ง ดู [วิธีติดตั้งและรายการทดสอบบนเครื่องจริง](windows/README.md)
 
-## ติดตั้ง
+## ติดตั้งจากซอร์ส
 
 1. ติดตั้ง Python 3.11 หรือ 3.12 และ FFmpeg ให้เรียก `ffmpeg` ได้จากเทอร์มินัล
 2. ยอมรับเงื่อนไขของ [Paxa PoopeyASR](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) ด้วยบัญชี Hugging Face ของคุณ หากจะใช้แยกผู้พูด ให้ยอมรับเงื่อนไขของ [pyannote Community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) ด้วย

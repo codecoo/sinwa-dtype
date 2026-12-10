@@ -14,7 +14,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-2025
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,7 +45,11 @@ jobs:
           npx playwright install chromium
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/smoke.py
-      - name: Stage bundled browser engine and 32-bit runtime
+      - uses: actions/checkout@v4
+        with:
+          ref: 'bf591ad5e7bb16e51da1450a47c5bf1decbc5dbc'
+          path: model-source
+      - name: Stage offline bundle assets
         shell: pwsh
         run: |
           npm ci --prefix browser-runtime
@@ -53,6 +57,10 @@ jobs:
           npm run --prefix browser-runtime prepare-assets
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python browser-runtime/prepare-windows.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python windows/prepare-bundle.py --model-source model-source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./windows/Stage-Runtime.ps1
       - name: Build Windows setup executable
         shell: pwsh
         run: |
@@ -63,27 +71,43 @@ jobs:
           }
           & $Compiler windows/SinwaDtype.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Verify silent installation
+          & $Compiler /DLite windows/SinwaDtype.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify offline setups and installed launchers
         shell: pwsh
         run: |
-          $Target = Join-Path $env:RUNNER_TEMP 'sinwa-installed'
-          $Setup = Resolve-Path dist/*-setup.exe
-          $Arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$Target`"")
-          $Process = Start-Process -FilePath $Setup -ArgumentList $Arguments -Wait -PassThru
-          if ($Process.ExitCode -ne 0) { throw "Setup exited with $($Process.ExitCode)" }
           $LauncherSmoke = Resolve-Path tests/windows_launcher.py
           $BrowserSmoke = Resolve-Path tests/browser_launcher.py
-          Push-Location $Target
-          try {
-            & "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe" -c "import sinwa.windows; from pathlib import Path; assert Path('sinwa/web/index.html').is_file()"
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            & "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe" $LauncherSmoke
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            python $BrowserSmoke
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          } finally { Pop-Location }
+          foreach ($Edition in @('x64-offline', 'browser')) {
+            $Target = Join-Path $env:RUNNER_TEMP "sinwa-installed-$Edition"
+            $Setup = Resolve-Path "dist/*-$Edition-setup.exe"
+            $Arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$Target`"")
+            $Process = Start-Process -FilePath $Setup -ArgumentList $Arguments -Wait -PassThru
+            if ($Process.ExitCode -ne 0) { throw "Setup exited with $($Process.ExitCode)" }
+            Push-Location $Target
+            try {
+              $env:HF_HUB_OFFLINE = '1'
+              $env:HF_HOME = Join-Path $Target 'empty-hf'
+              python $BrowserSmoke
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              if ($Edition -eq 'x64-offline') {
+                $env:PYTHONHOME = Join-Path $Target 'windows/runtime-x64'
+                $env:PYTHONNOUSERSITE = '1'
+                $env:PYTHAINLP_DATA = Join-Path $Target 'pythainlp-test'
+                $env:PATH = (Join-Path $Target 'windows/ffmpeg-x64/bin') + ';' + $env:PATH
+                & "$env:PYTHONHOME/python.exe" -m sinwa.check_setup
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                & "$env:PYTHONHOME/python.exe" $LauncherSmoke
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              }
+            } finally {
+              Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue
+              Pop-Location
+            }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: SinwaDtype-windows-x86-x64
           path: dist/*-setup.exe
+          compression-level: 0
           if-no-files-found: error

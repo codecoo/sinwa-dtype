@@ -22,7 +22,8 @@ with subprocess.Popen([str(runtime), "-c", entry, "--no-open", "--port", str(por
                 sys.exit(f"Bundled browser service exited with code {app.returncode}")
             try:
                 with urllib.request.urlopen(url + "/api/session", timeout=1) as response:
-                    assert json.load(response)["browserASR"] is True
+                    session = json.load(response)
+                    assert session["browserASR"] and session["bundledPaxa"]
                 break
             except OSError:
                 time.sleep(0.2)
@@ -30,6 +31,8 @@ with subprocess.Popen([str(runtime), "-c", entry, "--no-open", "--port", str(por
             sys.exit("Bundled browser service did not start")
         with urllib.request.urlopen(url + "/paxa/index.js", timeout=5) as response:
             assert b"Recognizer" in response.read()
-        print("Installed browser mode responds with Paxa assets using 32-bit Windows Python")
+        with urllib.request.urlopen(url + "/models/paxa/config.json", timeout=5) as response:
+            assert json.load(response)["df"] == 384
+        print("Installed browser mode serves bundled Paxa using 32-bit Windows Python")
     finally:
         app.terminate()

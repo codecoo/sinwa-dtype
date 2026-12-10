@@ -5,6 +5,7 @@ import re
 import webbrowser
 from http.server import ThreadingHTTPServer
 
+from .models import bundled_model
 from .server import Handler, WEB
 
 BROWSER_POLICY = (
@@ -19,6 +20,13 @@ class BrowserHandler(Handler):
     browser_asr = True
 
     def do_GET(self):
+        if self.allowed_host() and self.path == "/api/session":
+            return self.respond(200, {"browserASR": True, "bundledPaxa": bool(bundled_model("paxa"))})
+        if self.allowed_host() and self.path in {"/models/paxa/config.json", "/models/paxa/model.int8.safetensors"}:
+            directory = bundled_model("paxa")
+            if directory:
+                return self.respond(200, (directory / self.path.rsplit("/", 1)[-1]).read_bytes(),
+                                    "application/octet-stream")
         if self.allowed_host() and re.fullmatch(r"/paxa/[a-zA-Z0-9_-]+\.js", self.path):
             script = WEB / "paxa" / self.path.removeprefix("/paxa/")
             if script.is_file():

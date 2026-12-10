@@ -1,5 +1,12 @@
 @echo off
 setlocal
 cd /d "%~dp0.."
-"%LOCALAPPDATA%\SinwaDtype\venv\Scripts\python.exe" -m sinwa.windows
+if exist "%~dp0runtime-x64\python.exe" (
+    set "PYTHONHOME=%~dp0runtime-x64"
+    set "PYTHONNOUSERSITE=1"
+    set "PATH=%~dp0ffmpeg-x64\bin;%PATH%"
+    "%~dp0runtime-x64\python.exe" -m sinwa.windows
+) else (
+    "%LOCALAPPDATA%\SinwaDtype\venv\Scripts\python.exe" -m sinwa.windows
+)
 if errorlevel 1 pause

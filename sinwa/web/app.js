@@ -38,7 +38,9 @@ async function api(path, body, headers = {}) {
 
 async function transcribeInBrowser(file, boost, signal) {
   const { load, cues } = await import('/paxa/index.js');
-  browserModel ??= load({device: 'cpu'}).catch(error => {
+  const {bundledPaxa} = await session;
+  const url = bundledPaxa ? '/models/paxa/' : undefined;
+  browserModel ??= load({device: 'cpu', url}).catch(error => {
     browserModel = undefined;
     throw error;
   });

@@ -155,6 +155,9 @@ def capture_audio(events, stop, cancel, boost, device, target):
 def main():
     if os.name != "nt":
         raise SystemExit("The desktop launcher requires Windows.")
+    from .check_setup import check_dependencies
+
+    check_dependencies(require_bundle=bool(os.environ.get("PYTHONHOME")))
     import tkinter as tk
     from tkinter import ttk
     from http.server import ThreadingHTTPServer

@@ -2,9 +2,25 @@
 
 import argparse
 import sys
+from pathlib import Path
 
 PAXA_REPO = "paxalabs/paxa-poopeyasr-50m"
 PYANNOTE_REPO = "pyannote/speaker-diarization-community-1"
+
+
+BUNDLED_MODELS = Path(__file__).resolve().parents[1] / "models"
+MODEL_FILES = {
+    "paxa": ("config.json", "model.int8.safetensors"),
+    "community-1": ("config.yaml", "embedding/pytorch_model.bin",
+                    "segmentation/pytorch_model.bin", "plda/plda.npz", "plda/xvec_transform.npz"),
+}
+
+
+def bundled_model(name):
+    directory = BUNDLED_MODELS / name
+    if all((directory / file).is_file() for file in MODEL_FILES[name]):
+        return directory
+    return None
 
 
 def access_help(repo):

@@ -8,3 +8,7 @@ dist/
 
 sinwa/web/paxa/
 windows/runtime-x86/
+
+/models/
+/windows/runtime-x64/
+/windows/ffmpeg-x64/

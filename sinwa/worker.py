@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from .models import PYANNOTE_REPO, access_help
+from .models import PYANNOTE_REPO, access_help, bundled_model
 from .transcript import make_rows
 
 
@@ -14,7 +14,8 @@ from .transcript import make_rows
 def asr_model():
     import poopeyasr
 
-    return poopeyasr.load(weights="int8")
+    local = bundled_model("paxa")
+    return poopeyasr.load(str(local), weights="int8") if local else poopeyasr.load(weights="int8")
 
 
 @functools.cache
@@ -23,6 +24,9 @@ def speaker_model():
     from pyannote.audio import Pipeline
 
     try:
+        local = bundled_model("community-1")
+        if local:
+            return Pipeline.from_pretrained(local)
         return Pipeline.from_pretrained(PYANNOTE_REPO, token=os.environ.get("HF_TOKEN"))
     except Exception as error:
         # Import only on failure so mock and cached inference paths stay lightweight.

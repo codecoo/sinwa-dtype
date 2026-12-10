@@ -1,35 +1,53 @@
-#define AppVersion "0.1.1"
+#define AppVersion "0.1.2"
 
 [Setup]
+#ifdef Lite
+AppId=SinwaDtype.BrowserPreview
+AppName=Sinwa Dtype Browser Preview
+DefaultDirName={localappdata}\Programs\Sinwa Dtype Browser Preview
+ArchitecturesAllowed=x86compatible
+OutputBaseFilename=SinwaDtype-{#AppVersion}-windows-browser-setup
+#else
 AppId=SinwaDtype.WindowsPreview
 AppName=Sinwa Dtype Preview
-AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\Sinwa Dtype Preview
-PrivilegesRequired=lowest
-ArchitecturesAllowed=x86compatible
+ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+OutputBaseFilename=SinwaDtype-{#AppVersion}-windows-x64-offline-setup
+#endif
+AppVersion={#AppVersion}
+PrivilegesRequired=lowest
 MinVersion=10.0.17763
 OutputDir=..\dist
-OutputBaseFilename=SinwaDtype-{#AppVersion}-windows-x86-x64-setup
-Compression=lzma2
+Compression=lzma2/fast
 SolidCompression=yes
-UninstallDisplayName=Sinwa Dtype Preview
 
 [Files]
 Source: "..\sinwa\*"; DestDir: "{app}\sinwa"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "__pycache__,*.pyc"
-Source: "..\requirements*.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "Install.ps1"; DestDir: "{app}\windows"; Flags: ignoreversion
-Source: "*.cmd"; DestDir: "{app}\windows"; Flags: ignoreversion
+Source: "..\models\paxa\*"; DestDir: "{app}\models\paxa"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "runtime-x86\*"; DestDir: "{app}\windows\runtime-x86"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "Start-Browser.cmd"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}\windows"; Flags: ignoreversion
+#ifndef Lite
+Source: "..\models\community-1\*"; DestDir: "{app}\models\community-1"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "runtime-x64\*"; DestDir: "{app}\windows\runtime-x64"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "__pycache__,*.pyc"
+Source: "ffmpeg-x64\*"; DestDir: "{app}\windows\ffmpeg-x64"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "Start-Sinwa.cmd"; DestDir: "{app}\windows"; Flags: ignoreversion
+Source: "Check-Setup.cmd"; DestDir: "{app}\windows"; Flags: ignoreversion
+#endif
 
 [Icons]
-Name: "{userprograms}\Sinwa Dtype Preview\Start"; Filename: "{app}\windows\Start-Sinwa.cmd"; WorkingDir: "{app}"; Check: IsWin64
-Name: "{userprograms}\Sinwa Dtype Preview\Install dependencies"; Filename: "{app}\windows\Install.cmd"; Check: IsWin64
-Name: "{userprograms}\Sinwa Dtype Preview\Connect Hugging Face"; Filename: "{app}\windows\Setup-Models.cmd"; Check: IsWin64
-
+#ifdef Lite
+Name: "{userprograms}\Sinwa Dtype Browser Preview"; Filename: "{app}\windows\Start-Browser.cmd"; WorkingDir: "{app}"
+#else
+Name: "{userprograms}\Sinwa Dtype Preview\Start"; Filename: "{app}\windows\Start-Sinwa.cmd"; WorkingDir: "{app}"
+Name: "{userprograms}\Sinwa Dtype Preview\Check Setup"; Filename: "{app}\windows\Check-Setup.cmd"; WorkingDir: "{app}"
 Name: "{userprograms}\Sinwa Dtype Preview\Start Browser Mode"; Filename: "{app}\windows\Start-Browser.cmd"; WorkingDir: "{app}"
+#endif
 
 [Run]
-Filename: "{app}\windows\Install.cmd"; Description: "Install Python dependencies (requires Python 3.12 and FFmpeg)"; Flags: postinstall skipifsilent shellexec; Parameters: "-SkipShortcuts"; Check: IsWin64
-Filename: "{app}\windows\Start-Browser.cmd"; Description: "Open Sinwa Dtype in your browser"; Flags: postinstall skipifsilent shellexec nowait; Check: not IsWin64
+#ifdef Lite
+Filename: "{app}\windows\Start-Browser.cmd"; Description: "Open Sinwa Dtype in your browser"; Flags: postinstall skipifsilent shellexec nowait
+#else
+Filename: "{app}\windows\Start-Sinwa.cmd"; Description: "Start Sinwa Dtype"; Flags: postinstall skipifsilent shellexec nowait
+#endif
