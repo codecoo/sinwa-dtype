@@ -23,6 +23,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          ref: 'b7e277d8d5b27d2630423845d087595dbfa26987'
+          path: model-source
+      - name: Stage offline bundle assets
+        shell: pwsh
+        run: |
+          npm ci --prefix browser-runtime
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run --prefix browser-runtime prepare-assets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python browser-runtime/prepare-windows.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python windows/prepare-bundle.py --model-source model-source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install FFmpeg
         shell: pwsh
         run: |
@@ -45,22 +60,9 @@ jobs:
           npx playwright install chromium
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/smoke.py
-      - uses: actions/checkout@v4
-        with:
-          ref: 'bf591ad5e7bb16e51da1450a47c5bf1decbc5dbc'
-          path: model-source
-      - name: Stage offline bundle assets
+      - name: Stage private Python runtime
         shell: pwsh
-        run: |
-          npm ci --prefix browser-runtime
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm run --prefix browser-runtime prepare-assets
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python browser-runtime/prepare-windows.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python windows/prepare-bundle.py --model-source model-source
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./windows/Stage-Runtime.ps1
+        run: ./windows/Stage-Runtime.ps1
       - name: Build Windows setup executable
         shell: pwsh
         run: |
