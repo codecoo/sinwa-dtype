@@ -1,0 +1,4 @@
+Paxa PoopeyASR by Paxa Labs
+https://paxalabs.com/models/paxa-poopeyasr
+https://huggingface.co/paxalabs/paxa-poopeyasr-50m
+Unmodified publisher-distributed int8 model, CC BY-SA 4.0.
