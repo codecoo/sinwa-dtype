@@ -1,12 +1,12 @@
 # Sinwa Dtype 0.1.0 · Windows Preview
 
-ชุด ZIP สำหรับ Windows 11 x64 ใช้ PowerShell ติดตั้ง dependency ลงในบัญชีผู้ใช้ และสร้างเมนู Start ให้เปิด Sinwa Dtype เก็บโฟลเดอร์ที่แตก ZIP ไว้ที่เดิมเพื่อให้ทางลัดเปิดได้
+สำหรับ Windows 11 x64 มี Setup EXE ที่ลงไฟล์แอปและสร้างเมนู Start และชุด ZIP สำหรับติดตั้งจากโฟลเดอร์ ทั้งสองแบบใช้ PowerShell ติดตั้ง dependency ลงในบัญชีผู้ใช้
 
 ## ติดตั้งและเปิดใช้
 
 1. ติดตั้ง [Python 3.12 x64](https://www.python.org/downloads/windows/) โดยเลือก Python launcher และติดตั้ง [FFmpeg](https://ffmpeg.org/download.html#build-windows) ให้เรียก `ffmpeg` ได้จาก PowerShell จากนั้นปิดแล้วเปิด PowerShell ใหม่
-2. หาก Windows ทำเครื่องหมายว่า ZIP มาจากอินเทอร์เน็ต ให้คลิกขวาที่ไฟล์ ZIP → **Properties** → **Unblock** หลังตรวจ checksum แล้วค่อยแตกไฟล์
-3. ดับเบิลคลิก `windows\Install.cmd` หรือเปิด Command Prompt ในโฟลเดอร์ที่แตกไฟล์แล้วรัน `windows\Install.cmd -Meetings` เมื่อต้องการติดตั้งตัวแยกผู้พูดด้วย การติดตั้งใช้การเชื่อมต่ออินเทอร์เน็ตและดาวน์โหลด PyTorch CPU
+2. หากใช้ Setup EXE ให้เปิด Setup แล้วทำตามหน้าจอ หากใช้ ZIP และ Windows ทำเครื่องหมายว่า ZIP มาจากอินเทอร์เน็ต ให้คลิกขวาที่ไฟล์ ZIP → **Properties** → **Unblock** หลังตรวจ checksum แล้วค่อยแตกไฟล์
+3. สำหรับชุด ZIP ให้เก็บโฟลเดอร์ที่แตกไว้ที่เดิม จากนั้นดับเบิลคลิก `windows\Install.cmd` หรือเปิด Command Prompt ในโฟลเดอร์ที่แตกไฟล์แล้วรัน `windows\Install.cmd -Meetings` เมื่อต้องการติดตั้งตัวแยกผู้พูดด้วย สำหรับ Setup EXE สามารถรันสคริปต์เดียวกันจากโฟลเดอร์ที่ติดตั้งเพื่อติดตั้งส่วนแยกผู้พูดภายหลัง การติดตั้งใช้การเชื่อมต่ออินเทอร์เน็ตและดาวน์โหลด PyTorch CPU
 4. ยอมรับเงื่อนไขของ [Paxa](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) และ [pyannote](https://huggingface.co/pyannote/speaker-diarization-community-1) ถ้าใช้แยกผู้พูด แล้วรัน `windows\Setup-Models.cmd` หรือ `windows\Setup-Models.cmd --meetings` ใช้วิธีล็อกอินผ่านเบราว์เซอร์เมื่อ CLI แสดงตัวเลือก
 5. เปิด **Sinwa Dtype Preview** จาก Start หรือรัน `windows\Start-Sinwa.cmd` เพื่อดูข้อความผิดพลาดในเทอร์มินัล โมเดลโหลดครั้งแรกเมื่อเริ่มถอดเสียง
 
