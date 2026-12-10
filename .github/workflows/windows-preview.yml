@@ -1,0 +1,46 @@
+name: Windows preview
+on:
+  push:
+    paths:
+      - 'sinwa/**'
+      - 'windows/**'
+      - 'requirements*.txt'
+      - 'tests/**'
+      - '.github/workflows/windows-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install FFmpeg
+        shell: pwsh
+        run: |
+          choco install ffmpeg --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "$env:ChocolateyInstall\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: Install and check runtime
+        shell: pwsh
+        run: |
+          ./windows/Install.ps1 -Meetings -SkipShortcuts
+          & "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe" -c "import tkinter, sounddevice, pystray, poopeyasr, pyannote.audio"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Unit and browser tests
+        shell: pwsh
+        run: |
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm install --no-save --no-package-lock playwright
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx playwright install chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/smoke.py
