@@ -1,0 +1,35 @@
+"""Run the installed browser launcher with the bundled 32-bit interpreter."""
+import json
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+with socket.socket() as reservation:
+    reservation.bind(("127.0.0.1", 0))
+    port = reservation.getsockname()[1]
+
+entry = ("import struct, sys; assert struct.calcsize('P') == 4; "
+         "sys.path.insert(0, '.'); from sinwa.browser import main; main()")
+runtime = Path("windows/runtime-x86/python.exe").resolve()
+with subprocess.Popen([str(runtime), "-c", entry, "--no-open", "--port", str(port)]) as app:
+    try:
+        url = f"http://127.0.0.1:{port}"
+        for _ in range(45):
+            if app.poll() is not None:
+                sys.exit(f"Bundled browser service exited with code {app.returncode}")
+            try:
+                with urllib.request.urlopen(url + "/api/session", timeout=1) as response:
+                    assert json.load(response)["browserASR"] is True
+                break
+            except OSError:
+                time.sleep(0.2)
+        else:
+            sys.exit("Bundled browser service did not start")
+        with urllib.request.urlopen(url + "/paxa/index.js", timeout=5) as response:
+            assert b"Recognizer" in response.read()
+        print("Installed browser mode responds with Paxa assets using 32-bit Windows Python")
+    finally:
+        app.terminate()

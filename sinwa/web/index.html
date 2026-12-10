@@ -28,6 +28,7 @@
     <p class="local"><span></span> ประมวลผลบนเครื่อง</p>
   </aside>
   <main>
+    <p id="browser-notice" hidden>โหมดเบราว์เซอร์ · ถอดเสียงบนเครื่องด้วย <a href="https://paxalabs.com/models/paxa-poopeyasr">Paxa PoopeyASR by Paxa Labs</a></p>
     <p id="status" role="status" aria-live="polite"></p>
     <section id="dictation" class="panel">
       <header><div><h1>พิมพ์ด้วยเสียง</h1><p>ถอดเสียงภาษาไทยและอังกฤษ</p></div><kbd>Alt + Shift + D</kbd></header>
@@ -42,8 +43,8 @@
         <textarea id="dictated" rows="5" placeholder="ข้อความจะปรากฏที่นี่เมื่อถอดเสียงเสร็จ"></textarea>
         <div class="actions">
           <button id="copy" type="button"><svg><use href="#i-copy"/></svg> คัดลอก</button>
-          <select id="language" aria-label="ภาษาเป้าหมาย"><option value="en">อังกฤษ</option><option value="th">ไทย</option></select>
-          <button id="translate" type="button" class="primary">แปลข้อความ</button>
+          <select data-desktop-only id="language" aria-label="ภาษาเป้าหมาย"><option value="en">อังกฤษ</option><option value="th">ไทย</option></select>
+          <button data-desktop-only id="translate" type="button" class="primary">แปลข้อความ</button>
         </div>
         <label id="translation-label" for="translation" hidden>คำแปล</label>
         <textarea id="translation" rows="4" hidden></textarea>
@@ -54,7 +55,7 @@
       <div class="card">
         <label for="meeting-file">ไฟล์เสียงหรือวิดีโอ</label>
         <input id="meeting-file" type="file" accept="audio/*,video/*,.m4a,.mp4,.wav">
-        <label class="check"><input id="separate" type="checkbox"> แยกผู้พูดด้วย pyannote</label>
+        <label data-desktop-only class="check"><input id="separate" type="checkbox"> แยกผู้พูดด้วย pyannote</label>
         <div class="actions"><button id="process-meeting" type="button" class="primary">ถอดเสียงประชุม</button></div>
       </div>
       <div id="saved-card" class="card" hidden>
@@ -70,7 +71,7 @@
           <select id="format" aria-label="รูปแบบส่งออก"><option value="md">Markdown</option><option value="txt">ข้อความ</option><option value="srt">SRT</option></select>
           <button id="export" type="button"><svg><use href="#i-download"/></svg> ส่งออก</button>
           <button id="save" type="button">บันทึกบทถอดเสียง</button>
-          <button id="summarize" type="button" class="primary">สรุปประชุม</button>
+          <button data-desktop-only id="summarize" type="button" class="primary">สรุปประชุม</button>
         </div>
         <label id="summary-label" for="summary" hidden>สรุปประชุม</label>
         <textarea id="summary" rows="6" hidden></textarea>
@@ -84,8 +85,8 @@
         <button id="devices" type="button">ตรวจหาไมโครโฟน</button>
         <label for="vocabulary">ชื่อและคำศัพท์เฉพาะ</label>
         <textarea id="vocabulary" rows="5" placeholder="หนึ่งคำหรือวลีต่อบรรทัด"></textarea>
-        <label for="model">โมเดล Ollama สำหรับแปลและสรุป</label>
-        <input id="model" placeholder="ชื่อโมเดลที่ติดตั้งในเครื่อง">
+        <label data-desktop-only for="model">โมเดล Ollama สำหรับแปลและสรุป</label>
+        <input data-desktop-only id="model" placeholder="ชื่อโมเดลที่ติดตั้งในเครื่อง">
       </div>
     </section>
   </main>

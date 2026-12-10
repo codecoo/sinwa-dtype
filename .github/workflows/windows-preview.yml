@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'sinwa/**'
+      - 'browser-runtime/**'
       - 'windows/**'
       - 'requirements*.txt'
       - 'tests/**'
@@ -44,6 +45,14 @@ jobs:
           npx playwright install chromium
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests/smoke.py
+      - name: Stage bundled browser engine and 32-bit runtime
+        shell: pwsh
+        run: |
+          npm ci --prefix browser-runtime
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run --prefix browser-runtime prepare-assets
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python browser-runtime/prepare-windows.py
       - name: Build Windows setup executable
         shell: pwsh
         run: |
@@ -63,15 +72,18 @@ jobs:
           $Process = Start-Process -FilePath $Setup -ArgumentList $Arguments -Wait -PassThru
           if ($Process.ExitCode -ne 0) { throw "Setup exited with $($Process.ExitCode)" }
           $LauncherSmoke = Resolve-Path tests/windows_launcher.py
+          $BrowserSmoke = Resolve-Path tests/browser_launcher.py
           Push-Location $Target
           try {
             & "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe" -c "import sinwa.windows; from pathlib import Path; assert Path('sinwa/web/index.html').is_file()"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe" $LauncherSmoke
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            python $BrowserSmoke
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally { Pop-Location }
       - uses: actions/upload-artifact@v4
         with:
-          name: SinwaDtype-windows-x64
+          name: SinwaDtype-windows-x86-x64
           path: dist/*-setup.exe
           if-no-files-found: error

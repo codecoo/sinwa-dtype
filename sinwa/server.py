@@ -23,6 +23,8 @@ OLLAMA = "http://127.0.0.1:11434/api/generate"
 
 
 class Handler(BaseHTTPRequestHandler):
+    browser_asr = False
+    content_policy = "default-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'"
     def allowed_host(self):
         return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
 
@@ -42,8 +44,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy", self.content_policy)
         self.end_headers()
         try:
             self.wfile.write(data)
@@ -54,7 +55,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed_host():
             return self.respond(403, {"error": "Invalid host"})
         if self.path == "/api/session":
-            return self.respond(200, {"token": TOKEN})
+            return self.respond(200, {"token": TOKEN, "browserASR": self.browser_asr})
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
             "/icon.svg": ("icon.svg", "image/svg+xml"),

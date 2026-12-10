@@ -6,7 +6,7 @@ $AppData = Join-Path $env:LOCALAPPDATA 'SinwaDtype'
 $Venv = Join-Path $AppData 'venv'
 $Python = Join-Path $Venv 'Scripts\python.exe'
 if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitOperatingSystem) {
-    throw 'Sinwa Dtype Preview requires Windows x64.'
+    throw 'Native dictation requires Windows x64. On Windows x86, run windows\Start-Browser.cmd for local browser transcription.'
 }
 if (-not (Get-Command py -ErrorAction SilentlyContinue)) {
     throw 'Install Python 3.12 x64 from python.org with the Python launcher, then run Install again.'
@@ -22,6 +22,7 @@ function Invoke-Checked {
 if (-not (Test-Path $Python)) {
     Invoke-Checked 'py' @('-3.12', '-m', 'venv', $Venv)
 }
+Invoke-Checked $Python @('-c', 'import struct; assert struct.calcsize("P") == 8, "Install 64-bit Python 3.12 for native dictation"')
 Invoke-Checked $Python @('-m', 'pip', 'install', '--index-url', 'https://download.pytorch.org/whl/cpu', 'torch==2.11.0', 'torchaudio==2.11.0')
 $Requirements = @('-r', (Join-Path $Root 'requirements-windows.txt'))
 if ($Meetings) { $Requirements += @('-r', (Join-Path $Root 'requirements-meetings.txt')) }

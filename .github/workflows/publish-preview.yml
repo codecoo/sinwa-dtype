@@ -25,6 +25,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Verify build and package release
         shell: bash
         run: |
@@ -34,9 +37,20 @@ jobs:
           sha=$(jq -er 'select(.conclusion=="success" and .workflowName=="Windows preview" and .headBranch=="main") | .headSha' <<<"$result")
           target=$(gh api "repos/$GH_REPO/releases" --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish")
           test "$target" = "$sha"
-          mkdir dist
-          gh run download "$BUILD" --name SinwaDtype-windows-x64 --dir dist
-          git archive --format=zip --prefix=SinwaDtype-0.1.0/ -o dist/SinwaDtype-0.1.0-windows-x64.zip "$sha" README.md ROADMAP.md TEST_REPORT.md requirements.txt requirements-meetings.txt requirements-windows.txt sinwa windows
+          version=${TAG#v}
+          version=${version%-preview.*}
+          folder="SinwaDtype-$version"
+          mkdir -p dist staging
+          gh run download "$BUILD" --name SinwaDtype-windows-x86-x64 --dir dist
+          git archive --format=tar --prefix="$folder/" "$sha" README.md ROADMAP.md TEST_REPORT.md requirements.txt requirements-meetings.txt requirements-windows.txt sinwa windows browser-runtime | tar -xf - -C staging
+          (
+            cd "staging/$folder"
+            npm ci --prefix browser-runtime
+            npm run --prefix browser-runtime prepare-assets
+            python3 browser-runtime/prepare-windows.py
+          )
+          rm -r "staging/$folder/browser-runtime/node_modules"
+          (cd staging && zip -qr "../dist/$folder-windows-x86-x64.zip" "$folder")
           (cd dist && sha256sum ./*.exe ./*.zip > SHA256SUMS.txt)
           gh release upload "$TAG" dist/*.exe dist/*.zip dist/SHA256SUMS.txt --clobber
           gh release edit "$TAG" --draft=false --prerelease

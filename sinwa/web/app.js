@@ -1,5 +1,10 @@
 const $ = (id) => document.getElementById(id);
-const token = fetch('/api/session').then(async response => (await response.json()).token);
+const session = fetch('/api/session').then(async response => {
+  if (!response.ok) throw new Error('เปิดเซสชัน Sinwa ไม่สำเร็จ');
+  return response.json();
+});
+let browserModel;
+let browserASR = false;
 let job = null;
 let capture = null;
 let requestingMic = false;
@@ -24,17 +29,29 @@ function openPanel(id) {
 async function api(path, body, headers = {}) {
   const response = await fetch(path, {
     method: 'POST', body,
-    headers: {'X-Sinwa-Token': await token, ...headers},
+    headers: {'X-Sinwa-Token': (await session).token, ...headers},
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'ทำรายการไม่สำเร็จ');
   return data;
 }
 
+async function transcribeInBrowser(file, boost, signal) {
+  const { load, cues } = await import('/paxa/index.js');
+  browserModel ??= load({device: 'cpu'}).catch(error => {
+    browserModel = undefined;
+    throw error;
+  });
+  const model = await browserModel;
+  if (signal.aborted) return null;
+  const result = await model.transcribe(file, {boost, signal});
+  return {text: result.text, rows: cues(result).map(cue => ({...cue, speaker: 'ไม่ระบุ'}))};
+}
+
 async function transcribe(file, separate, onResult) {
   if (job) return status('มีงานถอดเสียงกำลังทำงานอยู่', true);
   const id = crypto.randomUUID();
-  const current = {id, cancelled: false};
+  const current = {id, cancelled: false, abort: new AbortController()};
   job = current;
   $('cancel-job').hidden = false;
   status('กำลังถอดเสียง… การใช้งานครั้งแรกอาจต้องดาวน์โหลดโมเดล');
@@ -43,7 +60,7 @@ async function transcribe(file, separate, onResult) {
     const encoded = JSON.stringify(boost).replace(/[^\x20-\x7e]/g, char =>
       '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
     if (encoded.length > 6000) throw new Error('รายการคำศัพท์ยาวเกินไป');
-    const data = await api('/api/transcribe', file, {
+    const data = browserASR ? await transcribeInBrowser(file, boost, current.abort.signal) : await api('/api/transcribe', file, {
       'X-Job': id, 'X-Boost': encoded, 'X-Separate': separate ? '1' : '0',
     });
     if (!current.cancelled) {
@@ -243,6 +260,11 @@ $('cancel-job').onclick = async () => {
   const current = job;
   if (!current) return;
   current.cancelled = true;
+  if (browserASR) {
+    current.abort.abort();
+    status('ยกเลิกการถอดเสียงแล้ว');
+    return;
+  }
   status('กำลังยกเลิก…');
   try {
     await api('/api/cancel/' + current.id);
@@ -338,3 +360,10 @@ $('delete-saved').onclick = () => {
 };
 
 renderHistory();
+
+session.then(({browserASR: enabled}) => {
+  browserASR = enabled;
+  if (!enabled) return;
+  for (const control of document.querySelectorAll('[data-desktop-only]')) control.hidden = true;
+  $('browser-notice').hidden = false;
+}).catch(error => status(error.message, true));

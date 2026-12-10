@@ -1,8 +1,20 @@
-# Sinwa Dtype 0.1.0 · Windows Preview
+# Sinwa Dtype 0.1.1 · Windows Preview
 
-สำหรับ Windows 11 x64 มี Setup EXE ที่ลงไฟล์แอปและสร้างเมนู Start และชุด ZIP สำหรับติดตั้งจากโฟลเดอร์ ทั้งสองแบบใช้ PowerShell ติดตั้ง dependency ลงในบัญชีผู้ใช้
+Setup ตัวเดียวใช้กับ Windows 10 รุ่น 1809 (build 17763) ขึ้นไปและ Windows 11 บน x86 หรือ x64 ตรวจรุ่นของ Windows ด้วย `winver` และดู **System type** ใน Settings → System → About
 
-## ติดตั้งและเปิดใช้
+| ระบบ | วิธีเปิดและความสามารถ |
+|---|---|
+| Windows 10/11 x64 | **Start** สำหรับคีย์ลัดทั่วระบบและถอดสด หรือ **Start Browser Mode** เพื่อเริ่มถอดเสียงโดยไม่ต้องติดตั้ง Python, FFmpeg หรือ PyTorch เพิ่ม |
+| Windows 10 x86 (32-bit) | **Start Browser Mode** ใน Edge หรือ Chrome รุ่นปัจจุบัน ใช้ไมค์หรือไฟล์ที่เบราว์เซอร์เปิดได้ ถอดเมื่อกดหยุด คัดลอกข้อความและส่งออก TXT/Markdown/SRT ได้ โหมดนี้ไม่มีคีย์ลัดทั่วระบบ การแยกผู้พูด pyannote หรือการแปลและสรุปผ่าน Ollama |
+| Windows รุ่นก่อน 10 1809 | อยู่นอกขอบเขตตัวติดตั้งนี้ |
+
+### Browser Mode
+
+1. เปิด Setup แล้วเลือก **Start Browser Mode** ในเมนู Start หรือแตก ZIP แล้วเปิด `windows\Start-Browser.cmd`
+2. เปิดหน้าที่ตัวเปิดแอปแสดงใน Edge หรือ Chrome และอนุญาตให้ใช้ไมค์ถ้าจะอัดเสียง
+3. การถอดครั้งแรกดาวน์โหลดโมเดลประมาณ 57 MB จาก Paxa Labs และเก็บในแคชของเบราว์เซอร์ เสียงประมวลผลในเครื่อง ไม่ต้องล็อกอิน Hugging Face ในโหมดนี้ ปิดตัวเปิดแอปเมื่อใช้งานเสร็จ
+
+## ติดตั้งเดสก์ท็อปเต็มรูปแบบบน x64
 
 1. ติดตั้ง [Python 3.12 x64](https://www.python.org/downloads/windows/) โดยเลือก Python launcher และติดตั้ง [FFmpeg](https://ffmpeg.org/download.html#build-windows) ให้เรียก `ffmpeg` ได้จาก PowerShell จากนั้นปิดแล้วเปิด PowerShell ใหม่
 2. หากใช้ Setup EXE ให้เปิด Setup แล้วทำตามหน้าจอ หากใช้ ZIP และ Windows ทำเครื่องหมายว่า ZIP มาจากอินเทอร์เน็ต ให้คลิกขวาที่ไฟล์ ZIP → **Properties** → **Unblock** หลังตรวจ checksum แล้วค่อยแตกไฟล์
