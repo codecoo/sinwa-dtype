@@ -1,4 +1,5 @@
 import time
+from pathlib import Path
 
 class Model:
     def transcribe(self, audio, boost=None):
@@ -10,6 +11,8 @@ class Model:
             {"start": 0.6, "end": 0.9, "text": "Hello"}
         ]}
 
-def load(weights):
+def load(model=None, *, weights):
+    if model is not None:
+        assert Path(model).name == "paxa"
     assert weights == "int8"
     return Model()
