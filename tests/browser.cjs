@@ -38,6 +38,21 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('#process-meeting').click();
     await waitStatus('ถอดเสียงเสร็จแล้ว');
     console.log('PASS recorded meeting can be transcribed');
+    await page.evaluate(() => {
+      navigator.mediaDevices.getDisplayMedia = () => navigator.mediaDevices.getUserMedia({audio: true});
+    });
+    await page.locator('#include-system').check();
+    await page.locator('#record-meeting').click();
+    await page.locator('#recording-bar').waitFor();
+    await page.waitForTimeout(800);
+    await page.locator('#stop').click();
+    await page.locator('#save-tracks').waitFor();
+    for (const [value, name] of [['1', 'microphone'], ['2', 'shared-audio']]) {
+      const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save-tracks').selectOption(value)]);
+      assert.match(download.suggestedFilename(), new RegExp('^' + name + '\\.'));
+      assert.ok((await fs.stat(await download.path())).size > 0);
+    }
+    console.log('PASS mixed meeting recording exports both original audio tracks');
     for (const suffix of ['wav', 'm4a', 'mp4']) {
       await page.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.' + suffix));
       await page.locator('#process-meeting').click();

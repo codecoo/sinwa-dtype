@@ -9,6 +9,7 @@ let native = false;
 let nativeActive = false;
 let nativeRevision = -1;
 let recordingFile;
+let recordingTracks = [];
 let job = null;
 let capture = null;
 let requestingMic = false;
@@ -118,8 +119,18 @@ async function toggleMic(meeting = false) {
       }
       input = output.stream;
     }
+    const tracks = shared ? [stream, shared].map(source => {
+      const recorder = new MediaRecorder(new MediaStream(source.getAudioTracks()));
+      const chunks = [];
+      const done = new Promise(resolve => {
+        recorder.ondataavailable = ({data}) => { if (data.size) chunks.push(data); };
+        recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType}));
+        recorder.onerror = () => resolve(null);
+      });
+      return {recorder, done};
+    }) : [];
     const recorder = new MediaRecorder(input);
-    const entry = {recorder, stream, shared, mixer, input, chunks: [], started: Date.now(), discard: false};
+    const entry = {recorder, stream, shared, mixer, input, chunks: [], tracks, started: Date.now(), discard: false};
     for (const track of [...stream.getTracks(), ...(shared?.getTracks() || [])]) {
       track.addEventListener('ended', () => { if (capture === entry) finishMic(false); });
     }
@@ -131,13 +142,22 @@ async function toggleMic(meeting = false) {
       finishMic(true);
       status('ไมโครโฟนหยุดทำงาน', true);
     };
-    recorder.onstop = () => {
+    recorder.onstop = async () => {
+      for (const track of tracks) if (track.recorder.state !== 'inactive') track.recorder.stop();
       releaseMic(entry);
       if (!entry.discard && entry.chunks.length) {
         if (meeting) {
           const extension = recorder.mimeType.includes('mp4') ? 'm4a' : 'webm';
           recordingFile = new File(entry.chunks, `meeting-${new Date().toISOString().replaceAll(':', '-') }.${extension}`,
             {type: recorder.mimeType});
+          const captured = recordingFile;
+          recordingTracks = [];
+          $('save-tracks').hidden = true;
+          Promise.all(tracks.map(track => track.done)).then(blobs => {
+            if (recordingFile !== captured) return;
+            recordingTracks = blobs;
+            $('save-tracks').hidden = !blobs.some(blob => blob?.size);
+          });
           $('meeting-file').value = '';
           $('save-recording').hidden = false;
           status('อัดเสียงเสร็จแล้ว กดถอดเสียงประชุมหรือบันทึกไฟล์เสียง');
@@ -146,6 +166,7 @@ async function toggleMic(meeting = false) {
         }
       }
     };
+    for (const track of tracks) track.recorder.start(500);
     recorder.start(500);
     capture = entry;
     entry.timer = setInterval(() => {
@@ -187,6 +208,7 @@ function finishMic(discard) {
   if (!capture) return;
   const entry = capture;
   entry.discard ||= discard;
+  for (const track of entry.tracks) if (track.recorder.state !== 'inactive') track.recorder.stop();
   if (entry.recorder.state !== 'inactive') entry.recorder.stop();
   releaseMic(entry);
   if (discard) status('ยกเลิกการอัดเสียงแล้ว');
@@ -297,14 +319,26 @@ for (const field of ['vocabulary', 'model']) {
 
 $('mic').onclick = () => toggleMic();
 $('record-meeting').onclick = () => toggleMic(true);
-$('save-recording').onclick = () => {
-  if (!recordingFile) return;
+function downloadAudio(file, name) {
   const link = document.createElement('a');
-  const url = URL.createObjectURL(recordingFile);
+  const url = URL.createObjectURL(file);
   link.href = url;
-  link.download = recordingFile.name;
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+$('save-recording').onclick = () => {
+  if (recordingFile) downloadAudio(recordingFile, recordingFile.name);
+};
+$('save-tracks').onchange = () => {
+  const index = Number($('save-tracks').value) - 1;
+  const track = recordingTracks[index];
+  if (track?.size) {
+    downloadAudio(track, (index === 0 ? 'microphone' : 'shared-audio')
+      + (track.type.includes('mp4') ? '.m4a' : '.webm'));
+  }
+  $('save-tracks').value = '';
 };
 $('stop').onclick = () => capture ? finishMic(false) : nativeActive && desktopCommand('record');
 $('discard').onclick = () => capture ? finishMic(true) : nativeActive && desktopCommand('discard');

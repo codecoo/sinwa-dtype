@@ -43,6 +43,7 @@ class TextTests(unittest.TestCase):
             for task, expected in [
                 ("th", "Translate to Thai"),
                 ("en", "Translate to English"),
+                ("polish", "Polish wording"),
             ]:
                 with self.subTest(task=task):
                     body = json.dumps({"task": task, "model": "local-test", "text": "ราคา 100 บาท"})
