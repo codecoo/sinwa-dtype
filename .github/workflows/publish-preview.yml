@@ -1,0 +1,42 @@
+name: Publish Windows preview
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Successful Windows preview workflow run ID
+        required: true
+        type: string
+      tag:
+        description: Existing draft release tag
+        required: true
+        type: string
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD: ${{ inputs.build }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify build and package release
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUILD" =~ ^[0-9]+$ && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+          result=$(gh run view "$BUILD" --json conclusion,workflowName,headSha,headBranch)
+          sha=$(jq -er 'select(.conclusion=="success" and .workflowName=="Windows preview" and .headBranch=="main") | .headSha' <<<"$result")
+          target=$(gh api "repos/$GH_REPO/releases" --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish")
+          test "$target" = "$sha"
+          mkdir dist
+          gh run download "$BUILD" --name SinwaDtype-windows-x64 --dir dist
+          git archive --format=zip --prefix=SinwaDtype-0.1.0/ -o dist/SinwaDtype-0.1.0-windows-x64.zip "$sha" README.md ROADMAP.md TEST_REPORT.md requirements.txt requirements-meetings.txt requirements-windows.txt sinwa windows
+          (cd dist && sha256sum ./*.exe ./*.zip > SHA256SUMS.txt)
+          gh release upload "$TAG" dist/*.exe dist/*.zip dist/SHA256SUMS.txt --clobber
+          gh release edit "$TAG" --draft=false --prerelease
