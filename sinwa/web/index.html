@@ -69,6 +69,11 @@
         <label data-desktop-only class="check"><input id="separate" type="checkbox"> แยกผู้พูดด้วย pyannote</label>
         <div class="actions"><button id="process-meeting" type="button" class="primary">ถอดเสียงประชุม</button></div>
       </div>
+      <div class="actions">
+        <button id="export-history" type="button" disabled>ส่งออกประวัติ</button>
+        <button id="import-history" type="button">นำเข้าประวัติ</button>
+        <input id="history-file" type="file" accept=".json,application/json" hidden>
+      </div>
       <div id="saved-card" class="card" hidden>
         <label for="saved-meetings">บทถอดเสียงที่บันทึกไว้</label>
         <select id="saved-meetings"></select>

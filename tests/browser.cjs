@@ -53,6 +53,21 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
       assert.ok((await fs.stat(await download.path())).size > 0);
     }
     console.log('PASS mixed meeting recording exports both original audio tracks');
+    await page.locator('#include-system').uncheck();
+    await page.locator('#record-meeting').click();
+    await page.locator('#recording-bar').waitFor();
+    await page.evaluate(() => {
+      window.originalDateNow = Date.now;
+      Date.now = () => window.originalDateNow() + 31 * 60 * 1000;
+    });
+    await page.waitForFunction(() => document.querySelector('#elapsed').textContent.startsWith('31:'));
+    assert.equal(await page.locator('#recording-bar').isVisible(), true);
+    await page.evaluate(() => {
+      Date.now = () => window.originalDateNow() + 60 * 60 * 1000;
+    });
+    await page.locator('#recording-bar').waitFor({state: 'hidden'});
+    await page.evaluate(() => { Date.now = window.originalDateNow; });
+    console.log('PASS simulated clock permits meeting capture past 30 minutes and stops at one hour');
     for (const suffix of ['wav', 'm4a', 'mp4']) {
       await page.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.' + suffix));
       await page.locator('#process-meeting').click();
@@ -97,8 +112,33 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('[data-panel=meetings]').click();
     await page.locator('#open-saved').click();
     assert.equal(await page.locator('#rows textarea').first().inputValue(), 'แก้คำแล้ว');
+    const [backup] = await Promise.all([
+      page.waitForEvent('download'), page.locator('#export-history').click(),
+    ]);
+    const archive = await fs.readFile(await backup.path(), 'utf8');
+    assert.equal(JSON.parse(archive).version, 1);
     await page.locator('#delete-saved').click();
     assert.equal(await page.locator('#saved-card').isVisible(), false);
+    const historyPage = await context.newPage();
+    await historyPage.goto(baseUrl);
+    await historyPage.locator('[data-panel=meetings]').click();
+    assert.equal(await historyPage.locator('#export-history').isEnabled(), false);
+    await page.locator('#history-file').setInputFiles({
+      name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"version":2}'),
+    });
+    await waitStatus('รูปแบบไม่ถูกต้อง');
+    await page.locator('#history-file').setInputFiles({
+      name: 'archive.json', mimeType: 'application/json', buffer: Buffer.from(archive),
+    });
+    await waitStatus('นำเข้า 1 รายการ ข้ามรายการเดิม 0 รายการ');
+    await page.locator('#open-saved').click();
+    assert.equal(await page.locator('#rows textarea').first().inputValue(), 'แก้คำแล้ว');
+    await page.locator('#history-file').setInputFiles({
+      name: 'archive.json', mimeType: 'application/json', buffer: Buffer.from(archive),
+    });
+    await waitStatus('นำเข้า 0 รายการ ข้ามรายการเดิม 1 รายการ');
+    await historyPage.close();
+    console.log('PASS history JSON export, import, rejection, and duplicate handling');
     console.log('PASS WAV/M4A/MP4, speaker fixture, edit Unicode, SRT/TXT/Markdown export, save, reload, delete');
     await page.locator('[data-panel=settings]').click();
     await page.locator('#vocabulary').fill('delay');

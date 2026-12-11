@@ -119,8 +119,9 @@ async function toggleMic(meeting = false) {
       }
       input = output.stream;
     }
+    const recordingOptions = meeting ? {audioBitsPerSecond: 64000} : {};
     const tracks = shared ? [stream, shared].map(source => {
-      const recorder = new MediaRecorder(new MediaStream(source.getAudioTracks()));
+      const recorder = new MediaRecorder(new MediaStream(source.getAudioTracks()), recordingOptions);
       const chunks = [];
       const done = new Promise(resolve => {
         recorder.ondataavailable = ({data}) => { if (data.size) chunks.push(data); };
@@ -129,7 +130,7 @@ async function toggleMic(meeting = false) {
       });
       return {recorder, done};
     }) : [];
-    const recorder = new MediaRecorder(input);
+    const recorder = new MediaRecorder(input, recordingOptions);
     const entry = {recorder, stream, shared, mixer, input, chunks: [], tracks, started: Date.now(), discard: false};
     for (const track of [...stream.getTracks(), ...(shared?.getTracks() || [])]) {
       track.addEventListener('ended', () => { if (capture === entry) finishMic(false); });
@@ -170,8 +171,10 @@ async function toggleMic(meeting = false) {
     recorder.start(500);
     capture = entry;
     entry.timer = setInterval(() => {
-      $('elapsed').textContent = time((Date.now() - entry.started) / 1000).slice(3);
-      if (Date.now() - entry.started >= 30 * 60 * 1000) finishMic(false);
+      const seconds = (Date.now() - entry.started) / 1000;
+      const clock = time(seconds);
+      $('elapsed').textContent = seconds >= 3600 ? clock : clock.slice(3);
+      if (seconds >= (meeting ? 60 : 30) * 60) finishMic(false);
     }, 250);
     $('elapsed').textContent = '00:00';
     $('recording-bar').hidden = false;
@@ -207,10 +210,12 @@ function releaseMic(entry) {
 function finishMic(discard) {
   if (!capture) return;
   const entry = capture;
+  if (entry.stopping) return;
+  entry.stopping = true;
+  clearInterval(entry.timer);
   entry.discard ||= discard;
   for (const track of entry.tracks) if (track.recorder.state !== 'inactive') track.recorder.stop();
   if (entry.recorder.state !== 'inactive') entry.recorder.stop();
-  releaseMic(entry);
   if (discard) status('ยกเลิกการอัดเสียงแล้ว');
 }
 
@@ -319,7 +324,7 @@ for (const field of ['vocabulary', 'model']) {
 
 $('mic').onclick = () => toggleMic();
 $('record-meeting').onclick = () => toggleMic(true);
-function downloadAudio(file, name) {
+function downloadFile(file, name) {
   const link = document.createElement('a');
   const url = URL.createObjectURL(file);
   link.href = url;
@@ -329,13 +334,13 @@ function downloadAudio(file, name) {
 }
 
 $('save-recording').onclick = () => {
-  if (recordingFile) downloadAudio(recordingFile, recordingFile.name);
+  if (recordingFile) downloadFile(recordingFile, recordingFile.name);
 };
 $('save-tracks').onchange = () => {
   const index = Number($('save-tracks').value) - 1;
   const track = recordingTracks[index];
   if (track?.size) {
-    downloadAudio(track, (index === 0 ? 'microphone' : 'shared-audio')
+    downloadFile(track, (index === 0 ? 'microphone' : 'shared-audio')
       + (track.type.includes('mp4') ? '.m4a' : '.webm'));
   }
   $('save-tracks').value = '';
@@ -465,7 +470,8 @@ const historyKey = 'sinwa-meetings';
 
 function savedMeetings() {
   try {
-    return JSON.parse(localStorage.getItem(historyKey) || '[]');
+    const saved = JSON.parse(localStorage.getItem(historyKey) || '[]');
+    return Array.isArray(saved) ? saved : [];
   } catch {
     return [];
   }
@@ -474,8 +480,58 @@ function savedMeetings() {
 function renderHistory() {
   const saved = savedMeetings();
   $('saved-card').hidden = !saved.length;
+  $('export-history').disabled = !saved.length;
   $('saved-meetings').replaceChildren(...saved.map(item => new Option(item.name, item.id)));
 }
+
+function readHistoryArchive(value) {
+  const invalid = () => new Error('ไฟล์ประวัติ Sinwa มีรูปแบบไม่ถูกต้องหรือเป็นเวอร์ชันที่ไม่รองรับ');
+  if (value?.format !== historyKey || value.version !== 1 || !Array.isArray(value.meetings)) {
+    throw invalid();
+  }
+  return value.meetings.map(meeting => {
+    if (typeof meeting?.id !== 'string' || !meeting.id || meeting.id.length > 100
+        || typeof meeting.name !== 'string' || meeting.name.length > 1024
+        || !Array.isArray(meeting.rows) || !meeting.rows.length) throw invalid();
+    const rows = meeting.rows.map(row => {
+      if (!Number.isFinite(row?.start) || !Number.isFinite(row.end) || row.start < 0
+          || row.end < row.start || typeof row.speaker !== 'string' || typeof row.text !== 'string'
+          || (row.speakerId !== undefined && typeof row.speakerId !== 'string')) throw invalid();
+      return {start: row.start, end: row.end, speaker: row.speaker, speakerId: row.speakerId, text: row.text};
+    });
+    return {id: meeting.id, name: meeting.name, rows};
+  });
+}
+
+$('export-history').onclick = () => {
+  const archive = {format: historyKey, version: 1, meetings: savedMeetings()};
+  downloadFile(new Blob([JSON.stringify(archive)], {type: 'application/json'}), 'sinwa-meetings.json');
+};
+$('import-history').onclick = () => $('history-file').click();
+$('history-file').onchange = async () => {
+  const input = $('history-file');
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 5 * 1024 * 1024) throw new Error('ไฟล์ประวัติต้องมีขนาดไม่เกิน 5 MB');
+    const imported = readHistoryArchive(JSON.parse(await file.text()));
+    const saved = savedMeetings();
+    const ids = new Set(saved.map(item => item.id));
+    let added = 0;
+    for (const item of imported) {
+      if (ids.has(item.id)) continue;
+      saved.push(item);
+      ids.add(item.id);
+      added++;
+    }
+    localStorage.setItem(historyKey, JSON.stringify(saved));
+    renderHistory();
+    status(`นำเข้า ${added} รายการ ข้ามรายการเดิม ${imported.length - added} รายการ`);
+  } catch (error) {
+    status(error.name === 'SyntaxError' ? 'ไฟล์ประวัติ Sinwa มี JSON ไม่ถูกต้อง' : error.message, true);
+  }
+};
 
 $('save').onclick = () => {
   try {
