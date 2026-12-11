@@ -1,4 +1,4 @@
-# Sinwa Dtype 0.1.11 · Windows Preview
+# Sinwa Dtype 0.1.12 · Windows Preview
 
 Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Windows 11 แบบ 64-bit รุ่นนี้ติดตั้งเฉพาะแอปเดสก์ท็อป
 
@@ -23,7 +23,9 @@ Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Window
 
 ## หน้าต่างเดียวและการอัดประชุม
 
-รุ่น x64 เปิดหน้าพิมพ์ด้วยเสียง ประชุม และตั้งค่าผ่าน Microsoft Edge WebView2 Runtime ถ้าเปิดไม่ได้ แอปจะลองโปรไฟล์แยกหนึ่งครั้ง ตรวจบันทึกที่ `%LOCALAPPDATA%\SinwaDtype\webview.log` หาก Runtime ขาดหรือเสียหาย ให้ซ่อมหรือติดตั้ง [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section) แล้วเลือก **Retry desktop window** จาก tray
+รุ่น x64 เปิดหน้าพิมพ์ด้วยเสียง ประชุม และตั้งค่าผ่าน Microsoft Edge WebView2 Runtime ถ้าเปิดไม่ได้ แอปจะลองโปรไฟล์แยกหนึ่งครั้ง จากนั้นเปิดหน้าต่างเดสก์ท็อปด้วย Qt WebEngine ที่มากับตัวติดตั้งและจดจำตัวแสดงผลที่เปิดสำเร็จ โหมดสำรองรองรับไมค์และการถอดไฟล์ ส่วนการแชร์เสียงระบบใช้ได้ใน WebView2 ตรวจบันทึกที่ `%LOCALAPPDATA%\SinwaDtype\webview.log` หาก Runtime ขาดหรือเสียหาย ให้ซ่อมหรือติดตั้ง [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section) แล้วเลือก **Retry desktop window** จาก tray
+
+ตัวแสดงผล Qt มีโปรไฟล์ประวัติแยกจาก WebView2 ใช้ไฟล์ JSON ที่ส่งออกเพื่อนำเข้าประวัติได้ [Qt for Python](https://doc.qt.io/qtforpython-6/) · [ซอร์ส Qt WebEngine](https://code.qt.io/cgit/qt/qtwebengine.git/tag/?h=v6.12.1)
 
 ตัวเปิด Windows และโปรเซสถอดเสียงกำหนด UTF-8 ตั้งแต่เริ่ม Python เพื่อให้อ่าน config โมเดลที่มีอักษรไทยได้แม้ Windows ใช้ code page อื่น
 

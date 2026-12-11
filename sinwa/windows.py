@@ -297,49 +297,55 @@ def main():
     window = None
     preferred_view = preferences.get("startup_view", "desktop")
 
-    def launch_view(recovery=False):
+    def launch_view(mode):
         nonlocal window
         desktop_connected.clear()
-        profile = storage / ("webview-recovery-6" if recovery else "webview")
+        profiles = {"desktop": "webview", "recovery": "webview-recovery-6", "qt": "webview-qt"}
+        profile = storage / profiles[mode]
+        module = "sinwa.qt_view" if mode == "qt" else "sinwa.desktop_view"
+        update(renderer="qt" if mode == "qt" else "webview2")
         with (storage / "webview.log").open("ab") as log:
             log.write(f"\n[{time.strftime('%Y-%m-%d %H:%M:%S')}] Starting {profile.name}\n".encode("ascii"))
             log.flush()
-            window = subprocess.Popen([sys.executable, "-X", "utf8", "-m", "sinwa.desktop_view", url, str(profile)],
+            window = subprocess.Popen([sys.executable, "-X", "utf8", "-m", module, url, str(profile)],
                                       stdout=log, stderr=log,
                                       creationflags=subprocess.CREATE_NO_WINDOW)
         process = window
         deadline = time.monotonic() + 15
-        root.after(500, lambda: check_desktop_ready(process, recovery, deadline))
+        root.after(500, lambda: check_desktop_ready(process, mode, deadline))
 
-    def check_desktop_ready(process, recovery, deadline):
+    def check_desktop_ready(process, mode, deadline):
         nonlocal preferred_view
         if process is not window:
             return
         if desktop_connected.is_set():
-            if recovery and preferred_view != "recovery":
-                preferred_view = "recovery"
+            if preferred_view != mode:
+                preferred_view = mode
                 remember("startup_view", preferred_view)
             return
         code = process.poll()
         if code is None and time.monotonic() < deadline:
-            root.after(500, lambda: check_desktop_ready(process, recovery, deadline))
+            root.after(500, lambda: check_desktop_ready(process, mode, deadline))
             return
         if code is None:
             process.terminate()
-            root.after(250, lambda: check_desktop_ready(process, recovery, deadline))
+            root.after(250, lambda: check_desktop_ready(process, mode, deadline))
             return
         if code == WEBVIEW_INIT_FAILED:
             print("WebView2 controller initialization failed.", flush=True)
-        if not recovery:
-            launch_view(recovery=True)
+        if mode == "desktop":
+            launch_view("recovery")
+        elif mode == "recovery":
+            print("Both WebView2 profile attempts failed. Starting bundled desktop renderer.", flush=True)
+            launch_view("qt")
         else:
-            print("Both WebView2 profile attempts failed. Check webview.log.", flush=True)
-            tray.notify("ตรวจ Microsoft Edge WebView2 Runtime และ webview.log แล้วเลือก Retry desktop window",
+            print("Bundled desktop renderer failed. Check webview.log.", flush=True)
+            tray.notify("ตรวจ webview.log แล้วเลือก Retry desktop window",
                         "เปิดหน้าต่าง Sinwa Dtype ไม่สำเร็จ")
 
     def show():
         if window is None or window.poll() is not None:
-            launch_view(recovery=preferred_view == "recovery")
+            launch_view(preferred_view if preferred_view in {"recovery", "qt"} else "desktop")
         elif desktop_connected.is_set():
             user = ctypes.windll.user32
             user.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]

@@ -810,6 +810,11 @@ async function pollDesktop(initial = false) {
   const state = await desktopCommand('state');
   if (state) {
     const wasActive = nativeActive;
+    if (state.renderer === 'qt') {
+      $('include-system').checked = false;
+      $('include-system').disabled = true;
+      $('include-system').title = 'ตัวแสดงผลสำรองรองรับการอัดไมค์และการถอดไฟล์';
+    }
     nativeActive = state.active;
     nativeFinishing = state.active && /^(Finishing|Cancelling)/.test(state.message);
     if (wasActive && !nativeActive && state.text) finished();

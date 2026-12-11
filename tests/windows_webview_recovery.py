@@ -1,4 +1,4 @@
-"""Verify desktop profile retry and that it never launches the removed Browser Mode."""
+"""Force WebView2 to fail, then verify the installed Qt desktop renderer really opens."""
 
 import os
 import socket
@@ -6,6 +6,8 @@ import sqlite3
 import subprocess
 import tempfile
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 install = Path.cwd()
@@ -44,19 +46,36 @@ def start(*args, **kwargs):
     with subprocess.Popen(launcher, env=env) as app:
         try:
             log = storage / "desktop.log"
-            deadline = time.monotonic() + 20
+            deadline = time.monotonic() + 35
             while time.monotonic() < deadline:
                 assert app.poll() is None, app.returncode
-                if log.is_file() and "Both WebView2 profile attempts failed." in log.read_text(encoding="utf-8"):
+                if log.is_file() and '"POST /api/desktop/state HTTP/1.1" 200' in log.read_text(encoding="utf-8"):
                     break
                 time.sleep(0.25)
             else:
-                raise RuntimeError("Desktop did not finish both WebView2 attempts")
+                details = (storage / "webview.log").read_text(encoding="utf-8", errors="replace")
+                raise RuntimeError("Qt desktop did not report ready:\n" + details[-4000:])
             assert not marker.exists(), "The disabled browser was launched"
             failures = (storage / "webview.log").read_text(encoding="utf-8")
             assert "Starting webview\n" in failures and "Starting webview-recovery-6\n" in failures
-            assert failures.count("0x8007139F") == 2, failures
-            print("PASS WebView2 profile retry with legacy Browser Mode preference and no browser fallback")
+            assert "Starting webview-qt\n" in failures and failures.count("0x8007139F") == 2, failures
+            database = storage / "preferences.db"
+            for _ in range(30):
+                preferences = sqlite3.connect(database)
+                saved = preferences.execute("select value from preferences where name='startup_view'").fetchone()
+                preferences.close()
+                if saved == ("qt",):
+                    break
+                time.sleep(0.1)
+            else:
+                raise RuntimeError("The working desktop renderer was not saved")
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{port}/?view=browser", timeout=3)
+            except urllib.error.HTTPError as error:
+                assert error.code == 404
+            else:
+                raise AssertionError("The removed Browser Mode was served")
+            print("PASS installed Qt window loaded the desktop UI after two WebView2 failures; Browser Mode disabled")
         finally:
             if app.poll() is None:
                 subprocess.run(["taskkill", "/PID", str(app.pid), "/T", "/F"], check=False,
