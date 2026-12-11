@@ -8,6 +8,7 @@ import queue
 import sqlite3
 import threading
 import time
+import webbrowser
 import subprocess
 import sys
 from io import BytesIO
@@ -160,8 +161,18 @@ def main():
     if os.name != "nt":
         raise SystemExit("The desktop launcher requires Windows.")
     from .check_setup import check_dependencies
+    from .health import startup_health
 
-    check_dependencies(require_bundle=bool(os.environ.get("PYTHONHOME")))
+    bundled = bool(os.environ.get("PYTHONHOME"))
+    try:
+        check_dependencies(require_bundle=bundled)
+    except RuntimeError as error:
+        raise SystemExit(str(error)) from None
+    storage = Path(os.environ["LOCALAPPDATA"]) / "SinwaDtype"
+    storage.mkdir(parents=True, exist_ok=True)
+    health = startup_health(storage, bundled=bundled, desktop=True)
+    if not health["ready"]:
+        raise SystemExit("Sinwa startup checks failed: " + str(health["checks"]))
     import tkinter as tk
     from http.server import ThreadingHTTPServer
     import sounddevice
@@ -169,8 +180,6 @@ def main():
     from PIL import Image
     from .server import Handler
 
-    storage = Path(os.environ["LOCALAPPDATA"]) / "SinwaDtype"
-    storage.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("HF_HOME", str(storage / "huggingface"))
     os.environ.setdefault("PYTHAINLP_DATA", str(storage / "pythainlp"))
     database = sqlite3.connect(storage / "preferences.db")
@@ -180,16 +189,30 @@ def main():
     def remember(name, value):
         database.execute("INSERT OR REPLACE INTO preferences VALUES (?, ?)", (name, str(value)))
         database.commit()
-    devices = [("System default", None)] + [
-        (f"{index}: {device['name']}", index)
-        for index, device in enumerate(sounddevice.query_devices()) if device["max_input_channels"] > 0
-    ]
+    devices = [("System default", None)]
+    try:
+        devices += [
+            (f"{index}: {device['name']}", index)
+            for index, device in enumerate(sounddevice.query_devices()) if device["max_input_channels"] > 0
+        ]
+    except sounddevice.PortAudioError:
+        pass
+    def check_health():
+        report = startup_health(storage, bundled=bundled, desktop=True)
+        try:
+            microphone = any(device["max_input_channels"] > 0 for device in sounddevice.query_devices())
+        except sounddevice.PortAudioError:
+            microphone = False
+        report["checks"].append({"name": "microphone", "ready": microphone, "required": False,
+                                 "detail": "ตรวจไมค์และสิทธิ์ใน Windows Settings"})
+        return report
     snapshot = {"message": "", "text": "", "revision": 0, "active": False,
                 "meetingApp": "", "hotkey": preferences.get("hotkey", "D"), "devices": devices,
                 "device": preferences.get("device", "System default"),
                 "vocabulary": preferences.get("vocabulary", "").replace(",", "\n")}
     snapshot_lock = threading.Lock()
     events = queue.Queue()
+    desktop_connected = threading.Event()
 
     def update(**values):
         with snapshot_lock:
@@ -200,8 +223,10 @@ def main():
 
         def desktop_command(self, action):
             if action == "state":
+                desktop_connected.set()
                 with snapshot_lock:
-                    return self.respond(200, dict(snapshot))
+                    data = dict(snapshot)
+                return self.respond(200, data)
             if action == "settings":
                 buffer = BytesIO()
                 self.read_body(buffer, 16000)
@@ -219,13 +244,22 @@ def main():
                 if "device" in values and values["device"] not in dict(devices):
                     raise ValueError("Unknown microphone")
                 events.put(("settings", values))
-            elif action in {"record", "discard"}:
+            elif action in {"record", "discard", "open-browser"}:
                 events.put((action, None))
             else:
                 return self.respond(404, {"error": "Unknown desktop command"})
             return self.respond(200, {})
 
-    server = ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("SINWA_PORT", "8765"))), DesktopHandler)
+    port = int(os.environ.get("SINWA_PORT", "8765"))
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", port), DesktopHandler)
+    except OSError as error:
+        if error.errno == 10048 or getattr(error, "winerror", None) == 10048:
+            raise SystemExit(
+                f"Sinwa cannot open port {port}. Close the standalone Browser Mode or any other Sinwa instance."
+            ) from None
+        raise
+    server.health_probe = check_health
     threading.Thread(target=server.serve_forever, daemon=True).start()
     root = tk.Tk()
     root.withdraw()
@@ -245,8 +279,15 @@ def main():
                 user.ShowWindow(handle, 9)
                 user.SetForegroundWindow(handle)
             return
+        desktop_connected.clear()
         window = subprocess.Popen([sys.executable, "-m", "sinwa.desktop_view",
                                    url, str(storage / "webview")])
+        root.after(20000, check_desktop_ready)
+
+    def check_desktop_ready():
+        if not desktop_connected.is_set():
+            tray.notify("ตรวจ Microsoft WebView2 Runtime หรือเลือก Open in browser จากไอคอนถาดระบบ",
+                        "Sinwa Dtype ยังเปิดหน้าต่างไม่ได้")
 
     overlay = tk.Toplevel(root)
     overlay.withdraw()
@@ -277,6 +318,7 @@ def main():
         icon = icon_file.convert("RGBA")
     tray = pystray.Icon("SinwaDtype", icon, "Sinwa Dtype", pystray.Menu(
         pystray.MenuItem("Open Sinwa Dtype", lambda: events.put(("show", None)), default=True),
+        pystray.MenuItem("Open in browser", lambda: events.put(("open-browser", None))),
         pystray.MenuItem("Start / stop dictation", lambda: events.put(("toggle", None))),
         pystray.MenuItem("Cancel dictation", lambda: events.put(("discard", None))),
         pystray.MenuItem("Quit", lambda: events.put(("close", None))),
@@ -356,6 +398,8 @@ def main():
                 set_result(payload)
             elif action == "show":
                 show()
+            elif action == "open-browser":
+                webbrowser.open(url + "?view=browser")
             elif action == "record":
                 toggle(None)
             elif action == "settings":

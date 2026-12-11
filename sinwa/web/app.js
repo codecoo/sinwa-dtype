@@ -9,6 +9,7 @@ let native = false;
 let nativeActive = false;
 let nativeFinishing = false;
 let textJobs = 0;
+let textJobId;
 let completed = false;
 let feedbackTimer;
 let detectedMeeting = '';
@@ -57,13 +58,53 @@ function openPanel(id) {
 }
 
 async function api(path, body, headers = {}) {
-  const response = await fetch(path, {
-    method: 'POST', body,
-    headers: {'X-Sinwa-Token': (await session).token, ...headers},
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'ทำรายการไม่สำเร็จ');
+  let response;
+  try {
+    response = await fetch(path, {
+      method: 'POST', body,
+      headers: {'X-Sinwa-Token': (await session).token || '', ...headers},
+    });
+  } catch {
+    throw new Error('เชื่อมต่อ Sinwa ไม่ได้ ตรวจว่าแอปยังเปิดอยู่แล้วลองใหม่');
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `บริการตอบผิดพลาด (HTTP ${response.status})`);
   return data;
+}
+
+const stages = {
+  receiving: 'กำลังรับไฟล์', decoding: 'กำลังแปลงเสียงด้วย FFmpeg',
+  loading_asr: 'กำลังโหลดโมเดลถอดเสียง', transcribing: 'กำลังถอดเสียง',
+  loading_speakers: 'กำลังโหลดโมเดลแยกผู้พูด', diarizing: 'กำลังแยกผู้พูด',
+  formatting: 'กำลังจัดรูปแบบบทถอด', connecting: 'กำลังเชื่อมต่อโมเดลข้อความ',
+  generating: 'โมเดลกำลังตอบกลับ', summarizing: 'โมเดลกำลังสรุปบทถอด',
+};
+
+function observeProgress(id) {
+  let stopped = false;
+  let timer;
+  const poll = async () => {
+    try {
+      const info = await api('/api/progress/' + id);
+      if (stopped) return;
+      if (stages[info.stage] && (!job || job.id === id)) {
+        const batch = info.total > 1 ? ` (${info.batch}/${info.total})` : '';
+        const detail = $('job-detail');
+        detail.dataset.job = id;
+        detail.textContent = `${stages[info.stage]}${batch} · ${info.seconds} วินาที`;
+      }
+    } catch {
+      // The original task reports transport or worker failures.
+    }
+    if (!stopped) timer = setTimeout(poll, 1500);
+  };
+  timer = setTimeout(poll, 600);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    const detail = $('job-detail');
+    if (detail.dataset.job === id) detail.textContent = '';
+  };
 }
 
 async function transcribeInBrowser(file, boost, signal) {
@@ -88,6 +129,7 @@ async function transcribe(file, separate, onResult) {
   renderActivity();
   $('cancel-job').hidden = false;
   status('กำลังถอดเสียง… การใช้งานครั้งแรกอาจต้องดาวน์โหลดโมเดล');
+  const stopProgress = browserASR ? () => {} : observeProgress(id);
   try {
     const boost = $('vocabulary').value.split('\n').map(value => value.trim()).filter(Boolean);
     const encoded = JSON.stringify(boost).replace(/[^\x20-\x7e]/g, char =>
@@ -104,6 +146,7 @@ async function transcribe(file, separate, onResult) {
   } catch (error) {
     if (!current.cancelled) status(error.message, true);
   } finally {
+    stopProgress();
     job = null;
     renderActivity();
     $('cancel-job').hidden = true;
@@ -413,15 +456,21 @@ function meetingSignal(name) {
 
 async function textTask(button, task, text, output) {
   if (!text.trim()) return status('ยังไม่มีข้อความ', true);
+  if (textJobs) return status('มีงานข้อความกำลังทำงานอยู่', true);
   button.disabled = true;
   textJobs++;
+  const id = crypto.randomUUID();
+  textJobId = id;
+  $('cancel-text').hidden = false;
+  $('cancel-text').disabled = false;
+  const stopProgress = observeProgress(id);
   renderActivity();
   status('กำลังประมวลผลข้อความ…');
   try {
     const config = textProvider();
     if (!config) return status('ยกเลิกการส่งข้อความ');
     const data = await api('/api/text', JSON.stringify({task, text, ...config}), {
-      'Content-Type': 'application/json',
+      'Content-Type': 'application/json', 'X-Job': id,
     });
     $(output).value = data.text;
     $(output).hidden = $(output + '-label').hidden = false;
@@ -430,7 +479,10 @@ async function textTask(button, task, text, output) {
   } catch (error) {
     status(error.message, true);
   } finally {
+    stopProgress();
     textJobs--;
+    textJobId = undefined;
+    $('cancel-text').hidden = true;
     renderActivity();
     button.disabled = false;
   }
@@ -514,12 +566,18 @@ $('copy').onclick = async () => {
 $('polish').onclick = () => textTask($('polish'), 'polish', $('dictated').value, 'polished');
 $('translate').onclick = () => textTask($('translate'), $('language').value, $('dictated').value, 'translation');
 $('summarize').onclick = async () => {
+  if (textJobs) return status('มีงานข้อความกำลังทำงานอยู่', true);
   const snapshot = rows;
   const transcript = rows.map(({start, text}) => ({start, text}));
   if (!transcript.some(row => row.text.trim())) return status('ยังไม่มีข้อความ', true);
   const button = $('summarize');
   button.disabled = true;
   textJobs++;
+  const id = crypto.randomUUID();
+  textJobId = id;
+  $('cancel-text').hidden = false;
+  $('cancel-text').disabled = false;
+  const stopProgress = observeProgress(id);
   renderActivity();
   status('กำลังสรุปและตรวจแหล่งอ้างอิง…');
   try {
@@ -527,7 +585,7 @@ $('summarize').onclick = async () => {
     if (!config) return status('ยกเลิกการส่งบทถอด');
     const data = await api('/api/text', JSON.stringify({
       task: 'summary', rows: transcript, ...config,
-    }), {'Content-Type': 'application/json'});
+    }), {'Content-Type': 'application/json', 'X-Job': id});
     if (rows !== snapshot || rows.some((row, i) => row.text !== transcript[i].text)) {
       return status('บทถอดเปลี่ยนระหว่างสรุป กรุณากดสรุปอีกครั้ง');
     }
@@ -562,7 +620,10 @@ $('summarize').onclick = async () => {
   } catch (error) {
     status(error.message, true);
   } finally {
+    stopProgress();
     textJobs--;
+    textJobId = undefined;
+    $('cancel-text').hidden = true;
     renderActivity();
     button.disabled = false;
   }
@@ -738,14 +799,69 @@ async function pollDesktop(initial = false) {
       $('elapsed').textContent = state.active ? 'กำลังถอดสด' : '';
     }
   }
-  setTimeout(pollDesktop, 220);
+  setTimeout(pollDesktop, nativeActive ? 220 : 800);
 }
 
 session.then(({browserASR: enabled, desktop}) => {
-  native = Boolean(desktop);
+  native = Boolean(desktop) && new URLSearchParams(location.search).get('view') !== 'browser';
+  $('native-browser').hidden = !native;
   if (native) void pollDesktop(true);
   browserASR = enabled;
   if (!enabled) return;
   for (const control of document.querySelectorAll('[data-desktop-only]')) control.hidden = true;
   $('browser-notice').hidden = false;
 }).catch(error => status(error.message, true));
+
+$('native-browser').onclick = () => desktopCommand('open-browser');
+$('health-check').onclick = async () => {
+  const button = $('health-check');
+  button.disabled = true;
+  try {
+    const {checks} = await api('/api/health');
+    const list = $('health-result');
+    list.replaceChildren(...checks.map(({name, ready, detail}) => {
+      const item = document.createElement('li');
+      item.textContent = ready ? `${name} · ตรวจเบื้องต้นผ่าน` : `${name} · ${detail}`;
+      return item;
+    }));
+    list.hidden = false;
+    status('ตรวจความพร้อมเบื้องต้นแล้ว');
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+};
+
+$('test-provider').onclick = async () => {
+  const button = $('test-provider');
+  button.disabled = true;
+  status('กำลังตรวจการเชื่อมต่อโมเดล…');
+  try {
+    const {verified} = await api('/api/connection', JSON.stringify({
+      provider: $('provider').value, model: $('model').value,
+      apiKey: $('provider-key').value.trim(),
+    }), {'Content-Type': 'application/json'});
+    status({model:'เข้าถึงโมเดลได้', key:'ตรวจ API key ผ่าน (ยังไม่ได้ทดสอบโมเดล)',
+      service:'ติดต่อ Ollama ได้'}[verified]);
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+};
+
+$('cancel-text').onclick = async () => {
+  const id = textJobId;
+  if (!id) return;
+  $('cancel-text').disabled = true;
+  try {
+    await api('/api/cancel/' + id);
+    if (id === textJobId) status('กำลังยกเลิก งานที่ส่งไปแล้วจะรอให้โมเดลตอบกลับ');
+  } catch (error) {
+    if (id === textJobId) {
+      $('cancel-text').disabled = false;
+      status(error.message, true);
+    }
+  }
+};

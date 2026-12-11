@@ -45,23 +45,32 @@ def load_waveform(source):
     return {"waveform": torch.from_numpy(samples.T.copy()), "sample_rate": rate}
 
 
-def transcribe(source, boost, separate):
-    result = asr_model().transcribe(source, boost=boost or None)
+def transcribe(source, boost, separate, progress=lambda _: None):
+    progress("loading_asr")
+    model = asr_model()
+    progress("transcribing")
+    result = model.transcribe(source, boost=boost or None)
     turns = []
     if separate and result["words"]:
+        progress("loading_speakers")
         pipeline = speaker_model()
+        progress("diarizing")
         output = pipeline(load_waveform(source))
         turns = [
             (segment.start, segment.end, speaker)
             for segment, speaker in output.exclusive_speaker_diarization
         ]
+    progress("formatting")
     return {"text": result["text"], "rows": make_rows(result["words"], turns)}
 
 
 if __name__ == "__main__":
     source, destination, options = sys.argv[1:]
     try:
-        result = transcribe(source, **json.loads(options))
+        def progress(stage):
+            Path(destination).with_name("stage").write_text(stage, encoding="ascii")
+
+        result = transcribe(source, progress=progress, **json.loads(options))
     except Exception as error:
         print(f"{type(error).__name__}: {error}", file=sys.stderr)
         sys.exit(1)

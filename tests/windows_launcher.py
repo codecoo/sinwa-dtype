@@ -1,5 +1,6 @@
 """Start the installed Windows launcher and check its embedded loopback UI."""
 import ctypes
+import json
 import os
 import socket
 import subprocess
@@ -56,6 +57,21 @@ with subprocess.Popen([sys.executable, "-m", "sinwa.windows"],
             raise RuntimeError("The Sinwa WebView2 window did not open")
         if not ui_started.wait(timeout=30):
             raise RuntimeError("Installed WebView2 did not make an authenticated desktop UI request")
+        url = f"http://127.0.0.1:{port}"
+        with urllib.request.urlopen(url + "/?view=browser", timeout=5) as response:
+            assert b"Sinwa Dtype" in response.read()
+        with urllib.request.urlopen(url + "/api/session", timeout=5) as response:
+            session = json.load(response)
+        assert session["desktop"] and not session["browserASR"]
+        request = urllib.request.Request(url + "/api/health", data=b"",
+                                         headers={"X-Sinwa-Token": session["token"]})
+        with urllib.request.urlopen(request, timeout=12) as response:
+            report = json.load(response)
+        assert report["ready"], report
+        assert {"desktop", "storage", "ffmpeg", "paxa", "community-1", "microphone"} <= {
+            check["name"] for check in report["checks"]
+        }
+        print("Windows installed desktop health and shared browser endpoint passed")
         print("Windows desktop launcher opened WebView2 and synchronized authenticated desktop state")
     finally:
         if app.poll() is None:
