@@ -157,6 +157,32 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     console.log('PASS cancellation and malformed audio feedback');
     const result = await page.request.post(baseUrl + '/api/text', {data:{}});
     assert.equal(result.status(), 403);
+    let detected = 'Google Meet';
+    const desktopPage = await context.newPage();
+    await desktopPage.route('**/api/session', route => route.fulfill({json:{
+      token:'test', desktop:true, browserASR:false,
+    }}));
+    await desktopPage.route('**/api/desktop/state', route => route.fulfill({json:{
+      hotkey:'D', active:false, devices:[['System default', null]], device:'System default',
+      text:'', revision:0, vocabulary:'', message:'Ready', meetingApp:detected,
+    }}));
+    await desktopPage.route('**/api/ollama-models', route => route.fulfill({json:{models:['typhoon:latest']}}));
+    await desktopPage.goto(baseUrl);
+    await desktopPage.locator('[data-panel=settings]').click();
+    await desktopPage.locator('#meeting-automation').waitFor();
+    assert.equal(await desktopPage.locator('#recording-bar').isVisible(),false);
+    await desktopPage.locator('#refresh-models').click();
+    await desktopPage.locator('#model-choices').selectOption('typhoon:latest');
+    assert.equal(await desktopPage.locator('#model').inputValue(),'typhoon:latest');
+    await desktopPage.locator('#auto-meeting').check();
+    await desktopPage.locator('#recording-bar').waitFor();
+    assert.equal(await desktopPage.locator('body').getAttribute('data-phase'),'recording');
+    await desktopPage.waitForTimeout(600);
+    detected = '';
+    await desktopPage.locator('#save-recording').waitFor();
+    assert.equal(await desktopPage.locator('#recording-bar').isVisible(),false);
+    await desktopPage.close();
+    console.log('PASS desktop meeting detection opt-in starts and stops recording, and Ollama model selection');
     assert.deepEqual(errors, []);
     console.log('PASS session guard and no browser errors');
   } finally {

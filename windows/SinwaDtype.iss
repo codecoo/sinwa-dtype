@@ -1,4 +1,4 @@
-#define AppVersion "0.1.5"
+#define AppVersion "0.1.6"
 
 [Setup]
 #ifdef Lite
@@ -21,6 +21,7 @@ MinVersion=10.0.17763
 OutputDir=..\dist
 Compression=lzma2/fast
 SolidCompression=yes
+SetupIconFile=..\sinwa\web\sinwa.ico
 
 [Files]
 Source: "..\sinwa\*"; DestDir: "{app}\sinwa"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "__pycache__,*.pyc"
@@ -36,11 +37,16 @@ Source: "Start-Sinwa.cmd"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "Check-Setup.cmd"; DestDir: "{app}\windows"; Flags: ignoreversion
 #endif
 
+[Tasks]
+Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+
 [Icons]
 #ifdef Lite
-Name: "{userprograms}\Sinwa Dtype Browser Preview"; Filename: "{app}\windows\Start-Browser.cmd"; WorkingDir: "{app}"
+Name: "{userprograms}\Sinwa Dtype Browser Preview"; Filename: "{app}\windows\Start-Browser.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"
+Name: "{userdesktop}\Sinwa Dtype Browser"; Filename: "{app}\windows\Start-Browser.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"; Tasks: desktopicon
 #else
-Name: "{userprograms}\Sinwa Dtype Preview\Start"; Filename: "{app}\windows\Start-Sinwa.cmd"; WorkingDir: "{app}"
+Name: "{userprograms}\Sinwa Dtype Preview\Start"; Filename: "{app}\windows\Start-Sinwa.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"
+Name: "{userdesktop}\Sinwa Dtype"; Filename: "{app}\windows\Start-Sinwa.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"; Tasks: desktopicon
 Name: "{userprograms}\Sinwa Dtype Preview\Check Setup"; Filename: "{app}\windows\Check-Setup.cmd"; WorkingDir: "{app}"
 Name: "{userprograms}\Sinwa Dtype Preview\Start Browser Mode"; Filename: "{app}\windows\Start-Browser.cmd"; WorkingDir: "{app}"
 #endif

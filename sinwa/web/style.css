@@ -54,3 +54,66 @@ audio{width:100%;margin-bottom:12px}
   margin: .4rem 0;
   overflow-wrap: anywhere;
 }
+
+body {
+  background: radial-gradient(ellipse at 70% 0%, #e5f2e6 0%, transparent 48%), #f5f7f4;
+}
+.sidebar {
+  background: linear-gradient(170deg, #19251d, #111713 70%);
+}
+.brand { letter-spacing: -.025em; }
+.card {
+  padding: clamp(16px, 3vw, 26px);
+  border-radius: 20px;
+  box-shadow: 0 10px 28px #1d3a2010;
+}
+.capture {
+  background: linear-gradient(145deg, #fafff9, #e8f4e8);
+  border: 1px solid #d5e6d4;
+  border-radius: 24px;
+  padding: 32px 16px 22px;
+  margin-bottom: 18px;
+}
+nav button, button, .mic { transition: background-color .18s, transform .18s, box-shadow .18s; }
+button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px #152b1824; }
+button:active:not(:disabled) { transform: scale(.97); }
+button:disabled { cursor: default; }
+.settings-group { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 24px; }
+.settings-group h2 { margin: 0; font-size: 1.1rem; }
+.settings-group p { margin: .5rem 0; }
+.muted { color: var(--muted); font-size: .9rem; }
+#local-models { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#model, #provider-key { width: min(100%, 420px); }
+.activity, .meeting-detected {
+  display: flex; align-items: center; gap: 12px; min-height: 42px;
+  border: 1px solid #badaad; border-radius: 12px; background: #eff9ed;
+  color: #235326; padding: 8px 12px; margin-bottom: 10px; font-weight: 650;
+}
+.meeting-detected { justify-content: space-between; flex-wrap: wrap; }
+.activity-wave { display: flex; align-items: center; gap: 3px; height: 22px; }
+.activity-wave i {
+  display: block; height: 17px; width: 3px; border-radius: 3px; background: currentColor;
+  transform: scaleY(.3); animation: signal .9s ease-in-out infinite alternate;
+}
+.activity-wave i:nth-child(2n) { animation-delay: -.4s; }
+.activity-wave i:nth-child(3n) { animation-delay: -.7s; }
+[data-phase="recording"] .activity { color: #a52436; background: #fff2f3; border-color: #f1c6ce; }
+[data-phase="recording"] .mic { background: #ba3045; animation: pulse-recording 1.5s ease-out infinite; }
+[data-phase="recording"] .dot { background: #ff778d; animation: signal .9s alternate infinite; }
+[data-phase="preparing"] .activity-wave, [data-phase="stopping"] .activity-wave, [data-phase="processing"] .activity-wave {
+  width: 18px; height: 18px; border: 2px solid #cfe0cc; border-top-color: #2c7435;
+  border-radius: 50%; animation: turn .75s linear infinite;
+}
+[data-phase="preparing"] .activity-wave i, [data-phase="stopping"] .activity-wave i, [data-phase="processing"] .activity-wave i { display: none; }
+[data-phase="complete"] .activity-wave i { animation: none; transform: scaleY(.4); }
+[data-phase="complete"] .activity { animation: settle .3s ease-out; }
+@keyframes signal { to { transform: scaleY(1); } }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes pulse-recording {
+  from { box-shadow: 0 0 0 7px #ffd4db, 0 0 0 12px #ffebee; }
+  to { box-shadow: 0 0 0 12px #ffe5e8, 0 0 0 22px #fff5f6; }
+}
+@keyframes settle { from { transform: translateY(3px); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}

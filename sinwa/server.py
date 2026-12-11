@@ -9,11 +9,11 @@ import subprocess
 import sys
 import tempfile
 import threading
-import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .providers import REMOTE, installed_models, local_model, read_json, remote_generate
 from .meeting_summary import SCHEMA, chunks, source_rows, verified_items
 
 WEB = Path(__file__).with_name("web")
@@ -100,6 +100,8 @@ class Handler(BaseHTTPRequestHandler):
                     if process and process.poll() is None:
                         process.kill()
                 return self.respond(200, {})
+            if path == "/api/ollama-models":
+                return self.respond(200, {"models": installed_models(OLLAMA)})
             if path == "/api/text":
                 return self.text_task()
             self.respond(404, {"error": "Not found"})
@@ -175,16 +177,24 @@ class Handler(BaseHTTPRequestHandler):
             "en": "Translate to English. Preserve names, numbers and meaning. Return only the translation.",
         }
         task, model = request.get("task"), request.get("model")
-        if not isinstance(model, str) or not model.strip():
-            raise ValueError("กรุณาระบุโมเดล Ollama ในหน้าตั้งค่า")
-        if not model.strip().isascii() or model.strip().endswith("-cloud"):
-            raise ValueError("กรุณาใช้โมเดล Ollama ที่ติดตั้งในเครื่อง")
+        if not isinstance(model, str) or not model.strip() or len(model) > 200:
+            raise ValueError("กรุณาระบุโมเดลในหน้าตั้งค่า")
         model = model.strip()
+        provider = request.get("provider", "local")
+        if provider == "local":
+            if not local_model(model):
+                raise ValueError("กรุณาใช้โมเดล Ollama ที่ติดตั้งในเครื่อง")
+            generate = self.generate_text
+        elif isinstance(provider, str) and provider in REMOTE and request.get("allowRemote") is True:
+            def generate(payload):
+                return remote_generate(provider, request.get("apiKey"), payload)
+        else:
+            raise ValueError("กรุณายืนยันการส่งข้อความไปยังผู้ให้บริการภายนอก")
         if task == "summary":
             sources = source_rows(request.get("rows"))
             items, rejected, seen = [], 0, set()
             for batch in chunks(sources):
-                raw = self.generate_text({
+                raw = generate({
                     "model": model, "stream": False, "format": SCHEMA,
                     "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 2048},
                     "system": (
@@ -207,19 +217,14 @@ class Handler(BaseHTTPRequestHandler):
         text = request.get("text")
         if task not in ("th", "en", "polish") or not isinstance(text, str) or not text.strip():
             raise ValueError("กรุณาระบุภาษาปลายทางและข้อความ")
-        self.respond(200, {"text": self.generate_text({
+        self.respond(200, {"text": generate({
             "model": model, "system": instructions[task], "prompt": text, "stream": False,
         })})
 
     @staticmethod
     def generate_text(payload):
-        client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         try:
-            with client.open(urllib.request.Request(
-                OLLAMA, data=json.dumps(payload).encode(),
-                headers={"Content-Type": "application/json"},
-            ), timeout=180) as response:
-                output = json.load(response)
+            output = read_json(OLLAMA, payload)
         except (OSError, ValueError):
             raise ValueError("เรียก Ollama ไม่สำเร็จ โปรดตรวจว่าเปิด Ollama และดาวน์โหลดโมเดลแล้ว") from None
         if not isinstance(output, dict) or not isinstance(output.get("response"), str):

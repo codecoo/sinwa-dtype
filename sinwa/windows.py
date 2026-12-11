@@ -14,6 +14,7 @@ from io import BytesIO
 from ctypes import wintypes
 from pathlib import Path
 
+from .meeting_detection import windows_meeting
 from .worker import asr_model
 
 HOTKEY_ID = 1
@@ -165,7 +166,7 @@ def main():
     from http.server import ThreadingHTTPServer
     import sounddevice
     import pystray
-    from PIL import Image, ImageDraw
+    from PIL import Image
     from .server import Handler
 
     storage = Path(os.environ["LOCALAPPDATA"]) / "SinwaDtype"
@@ -184,7 +185,7 @@ def main():
         for index, device in enumerate(sounddevice.query_devices()) if device["max_input_channels"] > 0
     ]
     snapshot = {"message": "", "text": "", "revision": 0, "active": False,
-                "hotkey": preferences.get("hotkey", "D"), "devices": devices,
+                "meetingApp": "", "hotkey": preferences.get("hotkey", "D"), "devices": devices,
                 "device": preferences.get("device", "System default"),
                 "vocabulary": preferences.get("vocabulary", "").replace(",", "\n")}
     snapshot_lock = threading.Lock()
@@ -272,16 +273,11 @@ def main():
     active = False
     hotkey_thread = None
     hotkey_stop = threading.Event()
-    icon = Image.new("RGBA", (64, 64))
-    draw = ImageDraw.Draw(icon)
-    draw.rounded_rectangle((0, 0, 63, 63), radius=14, fill="#151515")
-    draw.ellipse((10, 44, 16, 50), fill="white")
-    draw.line([(23, 46), (23, 35)], fill="#479d4e", width=6)
-    draw.line([(33, 46), (33, 27)], fill="#479d4e", width=6)
-    draw.line([(44, 46), (44, 15), (37, 22)], fill="#479d4e", width=6)
-    draw.line([(44, 15), (51, 22)], fill="#479d4e", width=6)
+    with Image.open(Path(__file__).with_name("web") / "sinwa.ico") as icon_file:
+        icon = icon_file.convert("RGBA")
     tray = pystray.Icon("SinwaDtype", icon, "Sinwa Dtype", pystray.Menu(
         pystray.MenuItem("Open Sinwa Dtype", lambda: events.put(("show", None)), default=True),
+        pystray.MenuItem("Start / stop dictation", lambda: events.put(("toggle", None))),
         pystray.MenuItem("Cancel dictation", lambda: events.put(("discard", None))),
         pystray.MenuItem("Quit", lambda: events.put(("close", None))),
     ))
@@ -403,6 +399,20 @@ def main():
         database.close()
         root.destroy()
 
+    last_detected = ""
+    matching_polls = 0
+
+    def detect_meeting():
+        nonlocal last_detected, matching_polls
+        name = windows_meeting()
+        matching_polls = matching_polls + 1 if name == last_detected else 1
+        last_detected = name
+        if matching_polls == (2 if name else 4):
+            update(meetingApp=name)
+        if not shutdown.is_set():
+            root.after(1500, detect_meeting)
+
+    root.after(600, detect_meeting)
     assign()
     show()
     dispatch()

@@ -7,6 +7,12 @@ let browserModel;
 let browserASR = false;
 let native = false;
 let nativeActive = false;
+let nativeFinishing = false;
+let textJobs = 0;
+let completed = false;
+let feedbackTimer;
+let detectedMeeting = '';
+let autoAttempted = false;
 let nativeRevision = -1;
 let recordingFile;
 let recordingTracks = [];
@@ -17,6 +23,25 @@ let rows = [];
 let playerUrl;
 let meetingId;
 let meetingName = 'meeting';
+
+function renderActivity() {
+  const phase = capture?.stopping || nativeFinishing ? 'stopping' : capture || nativeActive ? 'recording' :
+    requestingMic ? 'preparing' : job || textJobs ? 'processing' : completed ? 'complete' : 'idle';
+  if (document.body.dataset.phase === phase) return;
+  document.body.dataset.phase = phase;
+  $('activity').hidden = phase === 'idle';
+  $('activity-label').textContent = {
+    idle: '', preparing: 'กำลังเตรียมไมโครโฟน', recording: 'กำลังบันทึกเสียง', stopping: 'กำลังปิดไฟล์เสียง',
+    processing: 'กำลังประมวลผล', complete: 'เสร็จแล้ว',
+  }[phase];
+}
+
+function finished() {
+  completed = true;
+  clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(() => { completed = false; renderActivity(); }, 1400);
+  renderActivity();
+}
 
 function status(message, error = false) {
   $('status').textContent = message;
@@ -60,6 +85,7 @@ async function transcribe(file, separate, onResult) {
   const id = crypto.randomUUID();
   const current = {id, cancelled: false, abort: new AbortController()};
   job = current;
+  renderActivity();
   $('cancel-job').hidden = false;
   status('กำลังถอดเสียง… การใช้งานครั้งแรกอาจต้องดาวน์โหลดโมเดล');
   try {
@@ -72,12 +98,14 @@ async function transcribe(file, separate, onResult) {
     });
     if (!current.cancelled) {
       onResult(data);
+      finished();
       status(data.text ? 'ถอดเสียงเสร็จแล้ว' : 'ไม่พบคำพูดในไฟล์เสียง');
     }
   } catch (error) {
     if (!current.cancelled) status(error.message, true);
   } finally {
     job = null;
+    renderActivity();
     $('cancel-job').hidden = true;
   }
 }
@@ -90,23 +118,27 @@ function showDictation(data) {
   $('polished').value = '';
 }
 
-async function toggleMic(meeting = false) {
+async function toggleMic(meeting = false, automatic = false) {
   if (capture) return finishMic(false);
   if (job || requestingMic || (nativeActive && meeting)) return;
   if (native && !meeting) return desktopCommand('record');
   requestingMic = true;
+  renderActivity();
   let stream, shared, mixer;
   try {
     if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
       throw new Error('เบราว์เซอร์นี้ไม่รองรับการอัดเสียง');
     }
-    if (meeting && $('include-system').checked) {
+    if (meeting && !automatic && $('include-system').checked) {
       if (!navigator.mediaDevices.getDisplayMedia) throw new Error('หน้าต่างนี้ไม่รองรับการแชร์เสียงระบบ');
       shared = await navigator.mediaDevices.getDisplayMedia({video: true, audio: true});
       if (!shared.getAudioTracks().length) throw new Error('กรุณาเลือกแชร์เสียงของแท็บหรือหน้าจอด้วย');
     }
     const deviceId = native ? '' : $('device').value;
     stream = await navigator.mediaDevices.getUserMedia({audio: deviceId ? {deviceId: {exact: deviceId}} : true});
+    if (automatic && (!detectedMeeting || !$('auto-meeting').checked)) {
+      throw new Error('ยกเลิกการเริ่มอัดอัตโนมัติ');
+    }
     let input = stream;
     if (shared) {
       mixer = new AudioContext();
@@ -131,7 +163,7 @@ async function toggleMic(meeting = false) {
       return {recorder, done};
     }) : [];
     const recorder = new MediaRecorder(input, recordingOptions);
-    const entry = {recorder, stream, shared, mixer, input, chunks: [], tracks, started: Date.now(), discard: false};
+    const entry = {recorder, stream, shared, mixer, input, chunks: [], tracks, automatic, started: Date.now(), discard: false};
     for (const track of [...stream.getTracks(), ...(shared?.getTracks() || [])]) {
       track.addEventListener('ended', () => { if (capture === entry) finishMic(false); });
     }
@@ -161,6 +193,7 @@ async function toggleMic(meeting = false) {
           });
           $('meeting-file').value = '';
           $('save-recording').hidden = false;
+          finished();
           status('อัดเสียงเสร็จแล้ว กดถอดเสียงประชุมหรือบันทึกไฟล์เสียง');
         } else {
           transcribe(new Blob(entry.chunks, {type: recorder.mimeType}), false, showDictation);
@@ -170,11 +203,12 @@ async function toggleMic(meeting = false) {
     for (const track of tracks) track.recorder.start(500);
     recorder.start(500);
     capture = entry;
+    renderActivity();
     entry.timer = setInterval(() => {
       const seconds = (Date.now() - entry.started) / 1000;
       const clock = time(seconds);
       $('elapsed').textContent = seconds >= 3600 ? clock : clock.slice(3);
-      if (seconds >= (meeting ? 60 : 30) * 60) finishMic(false);
+      if (seconds >= (meeting ? Number($('meeting-limit').value) || 60 : 30) * 60) finishMic(false);
     }, 250);
     $('elapsed').textContent = '00:00';
     $('recording-bar').hidden = false;
@@ -189,6 +223,7 @@ async function toggleMic(meeting = false) {
     status(error.message, true);
   } finally {
     requestingMic = false;
+    renderActivity();
   }
 }
 
@@ -201,6 +236,7 @@ function releaseMic(entry) {
   if (entry.mixer) void entry.mixer.close();
   $('record-meeting').textContent = 'อัดเสียงประชุม';
   capture = null;
+  renderActivity();
   $('recording-bar').hidden = true;
   $('mic-state').textContent = 'พร้อมรับเสียง';
   $('mic').setAttribute('aria-label', 'เริ่มอัดเสียง');
@@ -212,6 +248,7 @@ function finishMic(discard) {
   const entry = capture;
   if (entry.stopping) return;
   entry.stopping = true;
+  renderActivity();
   clearInterval(entry.timer);
   entry.discard ||= discard;
   for (const track of entry.tracks) if (track.recorder.state !== 'inactive') track.recorder.stop();
@@ -296,20 +333,105 @@ function meetingText(format) {
   }).join(format === 'txt' ? '\n' : '\n\n') + '\n';
 }
 
+function textProvider() {
+  const provider = $('provider').value;
+  const config = {provider, model: $('model').value.trim()};
+  if (provider === 'local') return config;
+  const apiKey = $('provider-key').value.trim();
+  if (!apiKey) throw new Error('กรุณาใส่ API key ในหน้าตั้งค่า');
+  const name = $('provider').selectedOptions[0].textContent;
+  if (!window.confirm(`ส่งข้อความหรือบทถอดไปยัง ${name} เพื่อประมวลผลหรือไม่?`)) return null;
+  return {...config, apiKey, allowRemote: true};
+}
+
+function showProvider() {
+  const local = $('provider').value === 'local';
+  $('remote-settings').hidden = local;
+  $('local-models').hidden = !local;
+  $('provider-key').value = '';
+}
+
+$('provider').value = localStorage.getItem('sinwa-provider') || 'local';
+if (!$('provider').value) $('provider').value = 'local';
+$('provider').onchange = () => {
+  localStorage.setItem('sinwa-provider', $('provider').value);
+  $('model').value = localStorage.getItem('sinwa-model-' + $('provider').value) ||
+    ($('provider').value === 'local' ? localStorage.getItem('sinwa-model') || '' : '');
+  showProvider();
+};
+$('refresh-models').onclick = async () => {
+  const button = $('refresh-models');
+  button.disabled = true;
+  try {
+    const {models} = await api('/api/ollama-models');
+    $('model-choices').replaceChildren(new Option('เลือกโมเดลที่ติดตั้ง', ''),
+      ...models.map(model => new Option(model, model)));
+    $('model-choices').hidden = !models.length;
+    status(models.length ? `พบ ${models.length} โมเดล` : 'ยังไม่มีโมเดลที่ดาวน์โหลดใน Ollama');
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+};
+$('model-choices').onchange = () => {
+  if (!$('model-choices').value) return;
+  $('model').value = $('model-choices').value;
+  $('model').dispatchEvent(new Event('input'));
+};
+
+for (const id of ['detect-meetings', 'auto-meeting']) {
+  $(id).checked = localStorage.getItem('sinwa-' + id) === '1';
+  $(id).onchange = () => {
+    localStorage.setItem('sinwa-' + id, $(id).checked ? '1' : '0');
+    if (id === 'auto-meeting' && $(id).checked) {
+      $('detect-meetings').checked = true;
+      localStorage.setItem('sinwa-detect-meetings', '1');
+    }
+    if (!$(id).checked && capture?.automatic) finishMic(false);
+  };
+}
+$('meeting-limit').value = localStorage.getItem('sinwa-meeting-limit') || '60';
+$('meeting-limit').onchange = () => localStorage.setItem('sinwa-meeting-limit', $('meeting-limit').value);
+$('open-detected').onclick = () => openPanel('meetings');
+
+function meetingSignal(name) {
+  if (!$('detect-meetings').checked) name = '';
+  if (name !== detectedMeeting) {
+    if (!name && capture?.automatic) finishMic(false);
+    detectedMeeting = name;
+    autoAttempted = false;
+  }
+  $('meeting-detected').hidden = !name;
+  $('meeting-detected-label').textContent = name ? `พบหน้าต่าง ${name}` : '';
+  if (name && $('auto-meeting').checked && !autoAttempted && !capture && !nativeActive && !job && !requestingMic) {
+    autoAttempted = true;
+    openPanel('meetings');
+    void toggleMic(true, true);
+  }
+}
+
 async function textTask(button, task, text, output) {
   if (!text.trim()) return status('ยังไม่มีข้อความ', true);
   button.disabled = true;
+  textJobs++;
+  renderActivity();
   status('กำลังประมวลผลข้อความ…');
   try {
-    const data = await api('/api/text', JSON.stringify({task, text, model: $('model').value}), {
+    const config = textProvider();
+    if (!config) return status('ยกเลิกการส่งข้อความ');
+    const data = await api('/api/text', JSON.stringify({task, text, ...config}), {
       'Content-Type': 'application/json',
     });
     $(output).value = data.text;
     $(output).hidden = $(output + '-label').hidden = false;
+    finished();
     status('ประมวลผลข้อความเสร็จแล้ว');
   } catch (error) {
     status(error.message, true);
   } finally {
+    textJobs--;
+    renderActivity();
     button.disabled = false;
   }
 }
@@ -317,10 +439,15 @@ async function textTask(button, task, text, output) {
 for (const button of document.querySelectorAll('[data-panel]')) {
   button.onclick = () => openPanel(button.dataset.panel);
 }
-for (const field of ['vocabulary', 'model']) {
+for (const field of ['vocabulary']) {
   $(field).value = localStorage.getItem('sinwa-' + field) || '';
   $(field).oninput = () => localStorage.setItem('sinwa-' + field, $(field).value);
 }
+
+$('model').value = localStorage.getItem('sinwa-model-' + $('provider').value) ||
+  ($('provider').value === 'local' ? localStorage.getItem('sinwa-model') || '' : '');
+$('model').oninput = () => localStorage.setItem('sinwa-model-' + $('provider').value, $('model').value);
+showProvider();
 
 $('mic').onclick = () => toggleMic();
 $('record-meeting').onclick = () => toggleMic(true);
@@ -392,10 +519,14 @@ $('summarize').onclick = async () => {
   if (!transcript.some(row => row.text.trim())) return status('ยังไม่มีข้อความ', true);
   const button = $('summarize');
   button.disabled = true;
+  textJobs++;
+  renderActivity();
   status('กำลังสรุปและตรวจแหล่งอ้างอิง…');
   try {
+    const config = textProvider();
+    if (!config) return status('ยกเลิกการส่งบทถอด');
     const data = await api('/api/text', JSON.stringify({
-      task: 'summary', rows: transcript, model: $('model').value,
+      task: 'summary', rows: transcript, ...config,
     }), {'Content-Type': 'application/json'});
     if (rows !== snapshot || rows.some((row, i) => row.text !== transcript[i].text)) {
       return status('บทถอดเปลี่ยนระหว่างสรุป กรุณากดสรุปอีกครั้ง');
@@ -425,11 +556,14 @@ $('summarize').onclick = async () => {
     sourceList.hidden = !data.items.length;
     $('summary').value = lines.join('\n') || 'ไม่พบมติหรืองานที่มีหลักฐานในบทถอด';
     $('summary').hidden = $('summary-label').hidden = false;
+    finished();
     status(data.rejected ? `ตัดรายการที่ตรวจหลักฐานไม่ได้ ${data.rejected} รายการ` :
       'สรุปพร้อมแหล่งอ้างอิงแล้ว กรุณาตรวจความหมายก่อนใช้');
   } catch (error) {
     status(error.message, true);
   } finally {
+    textJobs--;
+    renderActivity();
     button.disabled = false;
   }
 };
@@ -573,10 +707,16 @@ async function desktopCommand(action, data) {
 async function pollDesktop(initial = false) {
   const state = await desktopCommand('state');
   if (state) {
+    const wasActive = nativeActive;
     nativeActive = state.active;
+    nativeFinishing = state.active && /^(Finishing|Cancelling)/.test(state.message);
+    if (wasActive && !nativeActive && state.text) finished();
+    renderActivity();
+    meetingSignal(state.meetingApp || '');
     $('shortcut').textContent = 'Ctrl + Alt + ' + state.hotkey;
     if (initial) {
       $('desktop-hotkey').hidden = false;
+      $('meeting-automation').hidden = false;
       $('hotkey').value = state.hotkey;
       $('vocabulary').value = state.vocabulary;
       $('devices').hidden = true;
