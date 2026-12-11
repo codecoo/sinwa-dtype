@@ -16,6 +16,7 @@ from io import BytesIO
 from ctypes import wintypes
 from pathlib import Path
 
+from .desktop_view import WEBVIEW_INIT_FAILED
 from .meeting_detection import windows_meeting
 from .providers import NoRedirect
 from .worker import asr_model
@@ -67,14 +68,15 @@ def external_target(target, own_processes):
     return target if target and target[2] not in own_processes else None
 
 
-def show_existing(port):
+def show_existing(port, *, browser=False):
     url = f"http://127.0.0.1:{port}/api/"
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     try:
         with client.open(url + "session", timeout=1) as response:
             session = json.load(response)
         if session.get("desktop") and session.get("token"):
-            request = urllib.request.Request(url + "desktop/show", data=b"",
+            action = "open-browser" if browser else "show"
+            request = urllib.request.Request(url + "desktop/" + action, data=b"",
                                              headers={"X-Sinwa-Token": session["token"]})
             with client.open(request, timeout=1):
                 return True
@@ -274,15 +276,16 @@ def main():
                 return self.respond(404, {"error": "Unknown desktop command"})
             return self.respond(200, {})
 
+    start_in_browser = "--browser" in sys.argv[1:]
     port = int(os.environ.get("SINWA_PORT", "8765"))
-    if port and show_existing(port):
+    if port and show_existing(port, browser=start_in_browser):
         database.close()
         return
     try:
         server = ThreadingHTTPServer(("127.0.0.1", port), DesktopHandler)
     except OSError as error:
         if error.errno == 10048 or getattr(error, "winerror", None) == 10048:
-            if show_existing(port):
+            if show_existing(port, browser=start_in_browser):
                 database.close()
                 return
             raise SystemExit(
@@ -295,9 +298,25 @@ def main():
     root.withdraw()
     url = f"http://127.0.0.1:{server.server_port}/"
     window = None
+    browser_preferred = preferences.get("startup_view") == "browser"
 
     def open_browser():
-        return webbrowser.open(url + "?view=browser")
+        address = url + "?view=browser"
+        try:
+            if webbrowser.open(address):
+                return
+        except (OSError, webbrowser.Error):
+            pass
+        print(f"Open Sinwa manually: {address}", flush=True)
+        tray.notify(address, "เปิด Sinwa ในเบราว์เซอร์")
+
+    def recover_in_browser():
+        nonlocal browser_preferred
+        browser_preferred = True
+        remember("startup_view", "browser")
+        tray.notify("เปิดเบราว์เซอร์แทน ตรวจรายละเอียดใน webview.log",
+                    "Sinwa Dtype ใช้โหมดเบราว์เซอร์")
+        open_browser()
 
     def launch_view(recovery=False):
         nonlocal window
@@ -314,22 +333,26 @@ def main():
     def check_desktop_ready(process, recovery, deadline):
         if process is not window or desktop_connected.is_set():
             return
-        if process.poll() is None and time.monotonic() < deadline:
+        code = process.poll()
+        if code == WEBVIEW_INIT_FAILED:
+            recover_in_browser()
+            return
+        if code is None and time.monotonic() < deadline:
             root.after(500, lambda: check_desktop_ready(process, recovery, deadline))
             return
-        if process.poll() is None:
+        if code is None:
             process.terminate()
             root.after(250, lambda: check_desktop_ready(process, recovery, deadline))
             return
         if not recovery:
             launch_view(recovery=True)
         else:
-            tray.notify("เปิดในเบราว์เซอร์ได้ ตรวจ WebView2 Runtime และไฟล์ webview.log",
-                        "Sinwa Dtype ใช้โหมดเบราว์เซอร์")
-            open_browser()
+            recover_in_browser()
 
     def show():
-        if window is None or window.poll() is not None:
+        if browser_preferred:
+            open_browser()
+        elif window is None or window.poll() is not None:
             launch_view()
         elif desktop_connected.is_set():
             user = ctypes.windll.user32
@@ -378,6 +401,7 @@ def main():
     tray = pystray.Icon("SinwaDtype", icon, "Sinwa Dtype", pystray.Menu(
         pystray.MenuItem("Open Sinwa Dtype", lambda: events.put(("show", None)), default=True),
         pystray.MenuItem("Open in browser", lambda: events.put(("open-browser", None))),
+        pystray.MenuItem("Retry desktop window", lambda: events.put(("retry-desktop", None))),
         pystray.MenuItem("Start / stop dictation", lambda: events.put(("record", None))),
         pystray.MenuItem("Cancel dictation", lambda: events.put(("discard", None))),
         pystray.MenuItem("Quit", lambda: events.put(("close", None))),
@@ -459,7 +483,7 @@ def main():
                     "ถอดเสียงเสร็จแล้ว" if value else "ไม่พบคำพูด")
 
     def dispatch():
-        nonlocal active
+        nonlocal active, browser_preferred
         while not events.empty():
             action, payload = events.get_nowait()
             if action == "toggle":
@@ -470,6 +494,10 @@ def main():
                 show()
             elif action == "open-browser":
                 open_browser()
+            elif action == "retry-desktop":
+                browser_preferred = False
+                remember("startup_view", "desktop")
+                show()
             elif action == "record":
                 toggle(None)
             elif action == "settings":
@@ -529,7 +557,7 @@ def main():
 
     root.after(600, detect_meeting)
     assign()
-    show()
+    open_browser() if start_in_browser else show()
     dispatch()
     try:
         root.mainloop()

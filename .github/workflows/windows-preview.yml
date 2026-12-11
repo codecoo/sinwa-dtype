@@ -82,6 +82,7 @@ jobs:
           $LauncherSmoke = Resolve-Path tests/windows_launcher.py
           $BrowserSmoke = Resolve-Path tests/browser_launcher.py
           $FocusSmoke = Resolve-Path tests/windows_focus.py
+          $RecoverySmoke = Resolve-Path tests/windows_webview_recovery.py
           foreach ($Edition in @('x64-offline', 'browser')) {
             $Target = Join-Path $env:RUNNER_TEMP "sinwa-installed-$Edition"
             $Setup = Resolve-Path "dist/*-$Edition-setup.exe"
@@ -105,6 +106,8 @@ jobs:
                 & "$env:PYTHONHOME/python.exe" $FocusSmoke
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 & "$env:PYTHONHOME/python.exe" $LauncherSmoke
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                & "$env:PYTHONHOME/python.exe" $RecoverySmoke
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               }
             } finally {

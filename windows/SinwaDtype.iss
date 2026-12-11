@@ -1,4 +1,4 @@
-#define AppVersion "0.1.8"
+#define AppVersion "0.1.9"
 
 [Setup]
 #ifdef Lite
@@ -49,7 +49,7 @@ Name: "{userdesktop}\Sinwa Dtype Browser"; Filename: "{app}\windows\runtime-x86\
 Name: "{userprograms}\Sinwa Dtype Preview\Start"; Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: """{app}\windows\Launch.pyw"" desktop"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"
 Name: "{userdesktop}\Sinwa Dtype"; Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: """{app}\windows\Launch.pyw"" desktop"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"; Tasks: desktopicon
 Name: "{userprograms}\Sinwa Dtype Preview\Check Setup"; Filename: "{app}\windows\Check-Setup.cmd"; WorkingDir: "{app}"
-Name: "{userprograms}\Sinwa Dtype Preview\Start Browser Mode"; Filename: "{app}\windows\runtime-x86\pythonw.exe"; Parameters: """{app}\windows\Launch.pyw"" browser"; WorkingDir: "{app}"
+Name: "{userprograms}\Sinwa Dtype Preview\Start in browser"; Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: """{app}\windows\Launch.pyw"" desktop --browser"; WorkingDir: "{app}"
 #endif
 
 [Run]
