@@ -158,22 +158,53 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     const result = await page.request.post(baseUrl + '/api/text', {data:{}});
     assert.equal(result.status(), 403);
     let detected = 'Google Meet';
+    let fallback = '';
     const desktopPage = await context.newPage();
     await desktopPage.route('**/api/session', route => route.fulfill({json:{
       token:'test', desktop:true, browserASR:false,
     }}));
     await desktopPage.route('**/api/desktop/state', route => route.fulfill({json:{
       hotkey:'D', active:false, devices:[['System default', null]], device:'System default',
-      text:'', revision:0, vocabulary:'', message:'Ready', meetingApp:detected,
+      text:'', fallback, revision:0, vocabulary:'', message:'Ready', meetingApp:detected,
     }}));
-    await desktopPage.route('**/api/ollama-models', route => route.fulfill({json:{models:['typhoon:latest']}}));
+    await desktopPage.route('**/api/models', route => {
+      const {provider, apiKey} = route.request().postDataJSON();
+      if (provider === 'local') return route.fulfill({json:{models:[
+        {id:'typhoon:latest', name:'Typhoon'}, {id:'qwen:latest', name:'Qwen'},
+      ]}});
+      assert.equal(apiKey, 'test-key');
+      const model = provider === 'openai' ? 'gpt-test' : 'org/test';
+      return route.fulfill({json:{models:[{id:model, name:model}]}});
+    });
     await desktopPage.goto(baseUrl);
     await desktopPage.locator('[data-panel=settings]').click();
     await desktopPage.locator('#meeting-automation').waitFor();
     assert.equal(await desktopPage.locator('#recording-bar').isVisible(),false);
-    await desktopPage.locator('#refresh-models').click();
+    await desktopPage.locator('#model-choices option[value="typhoon:latest"]').waitFor({state:'attached'});
+    await desktopPage.locator('#model-filter').fill('Typhoon');
+    assert.equal(await desktopPage.locator('#model-choices option').count(), 2);
     await desktopPage.locator('#model-choices').selectOption('typhoon:latest');
     assert.equal(await desktopPage.locator('#model').inputValue(),'typhoon:latest');
+    for (const [provider, model] of [['openai', 'gpt-test'], ['openrouter', 'org/test']]) {
+      await desktopPage.locator('#provider').selectOption(provider);
+      assert.equal(await desktopPage.locator('#provider-key').inputValue(), '');
+      await desktopPage.locator('#provider-key').fill('test-key');
+      await desktopPage.locator('#refresh-models').click();
+      await desktopPage.locator('#model-choices').selectOption(model);
+      assert.equal(await desktopPage.locator('#model').inputValue(), model);
+      assert.equal(await desktopPage.evaluate(() => JSON.stringify(localStorage).includes('test-key')), false);
+    }
+    await desktopPage.locator('#provider').selectOption('local');
+    assert.equal(await desktopPage.locator('#model').inputValue(), 'typhoon:latest');
+    fallback = 'ผลจากคีย์ลัด';
+    await desktopPage.locator('[data-panel=dictation]').click();
+    await desktopPage.locator('#fallback-card').waitFor();
+    assert.equal(await desktopPage.locator('#dictated').inputValue(), '');
+    await desktopPage.locator('#copy-fallback').click();
+    assert.equal(await desktopPage.evaluate(() => navigator.clipboard.readText()), fallback);
+    await desktopPage.setViewportSize({width:390,height:780});
+    await desktopPage.locator('[data-panel=settings]').click();
+    assert.ok(await desktopPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await desktopPage.locator('#auto-meeting').check();
     await desktopPage.locator('#recording-bar').waitFor();
     assert.equal(await desktopPage.locator('body').getAttribute('data-phase'),'recording');
@@ -186,7 +217,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.equal(await desktopPage.locator('#meeting-automation').isVisible(),false);
     assert.equal(await desktopPage.locator('#separate').isEnabled(),true);
     await desktopPage.close();
-    console.log('PASS desktop meeting detection opt-in starts and stops recording, and Ollama model selection');
+    console.log('PASS meeting detection, provider list/filter, per-provider selection, shortcut fallback and responsive settings');
     assert.deepEqual(errors, []);
     console.log('PASS session guard and no browser errors');
   } finally {

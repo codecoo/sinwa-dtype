@@ -2,10 +2,19 @@ import unittest
 from unittest.mock import patch
 
 from sinwa.meeting_detection import classify_titles
-from sinwa.providers import installed_models, local_model, remote_generate
+from sinwa.providers import available_models, installed_models, local_model, remote_generate
 
 
 class ProviderTests(unittest.TestCase):
+    def test_catalog_uses_provider_get_and_text_models(self):
+        entries = {"data": [{"id": "org/wave", "architecture": {"output_modalities": ["audio"]}},
+                            {"id": "org/chat", "name": "Chat", "architecture": {"output_modalities": ["text"]}}]}
+        with patch("sinwa.providers.read_json", return_value=entries) as read:
+            self.assertEqual(available_models("openrouter", "example-key", "local"), [{"id": "org/chat", "name": "Chat"}])
+            read.assert_called_once_with("https://openrouter.ai/api/v1/models/user", secret="example-key", timeout=12)
+        with patch("sinwa.providers.read_json", return_value={"data": [{"id": "gpt-example"}, {"id": "text-embedding-example"}]}) as read:
+            self.assertEqual(available_models("openai", "example-key", "local"), [{"id": "gpt-example", "name": "gpt-example"}])
+            read.assert_called_once_with("https://api.openai.com/v1/models", secret="example-key", timeout=12)
     def test_installed_models_omit_cloud_aliases(self):
         with patch("sinwa.providers.read_json", return_value={"models": [
             {"name": "typhoon:latest"}, {"name": "qwen3:cloud"}, {"name": "gpt:120b-cloud"},

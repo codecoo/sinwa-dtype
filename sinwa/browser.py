@@ -4,13 +4,14 @@ import argparse
 import json
 import urllib.request
 import re
+import threading
 import webbrowser
 from http.server import ThreadingHTTPServer
 
 from .health import startup_health
 from .models import bundled_model
 from .providers import NoRedirect
-from .server import Handler, WEB
+from .server import Handler, TOKEN, WEB
 
 BROWSER_POLICY = (
     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
@@ -25,7 +26,8 @@ class BrowserHandler(Handler):
 
     def do_GET(self):
         if self.allowed_host() and self.path == "/api/session":
-            return self.respond(200, {"browserASR": True, "bundledPaxa": bool(bundled_model("paxa"))})
+            return self.respond(200, {"browserASR": True, "token": TOKEN,
+                                      "bundledPaxa": bool(bundled_model("paxa"))})
         if self.allowed_host() and self.path in {"/models/paxa/config.json", "/models/paxa/model.int8.safetensors"}:
             directory = bundled_model("paxa")
             if directory:
@@ -38,8 +40,14 @@ class BrowserHandler(Handler):
         super().do_GET()
 
     def do_POST(self):
-        if self.allowed_host() and self.path == "/api/health":
+        if not self.allowed_command():
+            return self.respond(403, {"error": "Invalid session"})
+        if self.path == "/api/health":
             return self.respond(200, startup_health(browser=True))
+        if self.path == "/api/browser/close":
+            self.respond(200, {})
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return
         self.respond(405, {"error": "Browser mode processes audio on this device."})
 
 

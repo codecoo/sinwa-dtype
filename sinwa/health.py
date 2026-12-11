@@ -27,7 +27,8 @@ def startup_health(directory=None, *, bundled=False, desktop=False, browser=Fals
         ready = False
         if ffmpeg:
             try:
-                ready = subprocess.run([ffmpeg, "-version"], capture_output=True, timeout=5).returncode == 0
+                ready = subprocess.run([ffmpeg, "-version"], capture_output=True, timeout=5,
+                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode == 0
             except (OSError, subprocess.TimeoutExpired):
                 pass
         add("ffmpeg", ready, "ตรวจ FFmpeg หรือซ่อม Offline Setup")

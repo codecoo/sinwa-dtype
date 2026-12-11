@@ -50,7 +50,11 @@ function status(message, error = false) {
 }
 
 function openPanel(id) {
+  const changed = $(id).hidden;
   for (const panel of document.querySelectorAll('.panel')) panel.hidden = panel.id !== id;
+  if (changed) window.scrollTo(0, 0);
+  if (id === 'settings' && providerReady && $('provider').value === 'local' && !modelListLoaded &&
+      !$('refresh-models').disabled) void refreshModels();
   for (const item of document.querySelectorAll('[data-panel]')) {
     if (item.dataset.panel === id) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
@@ -387,41 +391,104 @@ function textProvider() {
   return {...config, apiKey, allowRemote: true};
 }
 
+let modelCatalog = [];
+let modelRequest = 0;
+let modelListLoaded = false;
+let providerReady = false;
+
+function savedModel() {
+  const provider = $('provider').value;
+  return localStorage.getItem('sinwa-model-' + provider) ??
+    (provider === 'local' ? localStorage.getItem('sinwa-model') || '' : '');
+}
+
+function renderModels() {
+  const select = $('model-choices');
+  const query = $('model-filter').value.trim().toLowerCase();
+  const current = savedModel();
+  const visible = modelCatalog.filter(model => (model.name + ' ' + model.id).toLowerCase().includes(query));
+  select.replaceChildren(new Option('เลือกจากรายการ', ''), ...visible.map(model =>
+    new Option(model.name === model.id ? model.id : model.name + ' · ' + model.id, model.id)));
+  select.value = current;
+  if (!select.value) select.selectedIndex = 0;
+  select.disabled = !visible.length;
+  $('model-filter-group').hidden = modelCatalog.length < 2;
+  if (modelListLoaded) {
+    $('model-status').textContent = !modelCatalog.length ?
+      ($('provider').value === 'local' ? 'ยังไม่มีโมเดลใน Ollama ดาวน์โหลดโมเดลแล้วกดโหลดรายการ' : 'ผู้ให้บริการไม่ส่งรายการโมเดล') :
+      query && !visible.length ? 'ไม่พบโมเดลตรงกับคำค้น' : `พบ ${visible.length} โมเดล`;
+    if (current && !modelCatalog.some(model => model.id === current)) {
+      $('model-status').textContent += ' · รหัสที่เคยเลือก ' + current;
+    }
+  }
+}
+
+function resetModelList() {
+  modelRequest++;
+  modelCatalog = [];
+  modelListLoaded = false;
+  $('refresh-models').disabled = false;
+  $('model-filter').value = '';
+  renderModels();
+  $('model-status').textContent = $('provider').value === 'local' ?
+    'โหลดรายการโมเดลที่ติดตั้งใน Ollama' : 'กรอก API key แล้วกดโหลดรายการ';
+}
+
 function showProvider() {
   const local = $('provider').value === 'local';
   $('remote-settings').hidden = local;
-  $('local-models').hidden = !local;
+  $('manual-model').hidden = local;
+  $('manual-model').open = false;
   $('provider-key').value = '';
+  $('model').value = savedModel();
+  resetModelList();
+}
+
+async function refreshModels() {
+  const provider = $('provider').value;
+  const key = $('provider-key').value.trim();
+  if (provider !== 'local' && !key) {
+    $('model-status').textContent = 'กรอก API key แล้วกดโหลดรายการ';
+    $('provider-key').focus();
+    return;
+  }
+  const request = ++modelRequest;
+  const button = $('refresh-models');
+  button.disabled = true;
+  $('model-status').textContent = 'กำลังโหลดรายการโมเดล…';
+  try {
+    const {models} = await api('/api/models', JSON.stringify({provider, apiKey: key}),
+      {'Content-Type': 'application/json'});
+    if (request !== modelRequest) return;
+    modelCatalog = models;
+    modelListLoaded = true;
+    renderModels();
+  } catch (error) {
+    if (request === modelRequest) $('model-status').textContent = error.message;
+  } finally {
+    if (request === modelRequest) button.disabled = false;
+  }
 }
 
 $('provider').value = localStorage.getItem('sinwa-provider') || 'local';
 if (!$('provider').value) $('provider').value = 'local';
 $('provider').onchange = () => {
   localStorage.setItem('sinwa-provider', $('provider').value);
-  $('model').value = localStorage.getItem('sinwa-model-' + $('provider').value) ||
-    ($('provider').value === 'local' ? localStorage.getItem('sinwa-model') || '' : '');
   showProvider();
+  if ($('provider').value === 'local') void refreshModels();
 };
-$('refresh-models').onclick = async () => {
-  const button = $('refresh-models');
-  button.disabled = true;
-  try {
-    const {models} = await api('/api/ollama-models');
-    $('model-choices').replaceChildren(new Option('เลือกโมเดลที่ติดตั้ง', ''),
-      ...models.map(model => new Option(model, model)));
-    $('model-choices').hidden = !models.length;
-    status(models.length ? `พบ ${models.length} โมเดล` : 'ยังไม่มีโมเดลที่ดาวน์โหลดใน Ollama');
-  } catch (error) {
-    status(error.message, true);
-  } finally {
-    button.disabled = false;
-  }
-};
+$('provider-key').oninput = resetModelList;
+$('refresh-models').onclick = refreshModels;
+$('model-filter').oninput = renderModels;
 $('model-choices').onchange = () => {
-  if (!$('model-choices').value) return;
   $('model').value = $('model-choices').value;
-  $('model').dispatchEvent(new Event('input'));
+  localStorage.setItem('sinwa-model-' + $('provider').value, $('model').value);
 };
+$('model').oninput = () => {
+  localStorage.setItem('sinwa-model-' + $('provider').value, $('model').value.trim());
+  renderModels();
+};
+showProvider();
 
 for (const id of ['detect-meetings', 'auto-meeting']) {
   $(id).checked = localStorage.getItem('sinwa-' + id) === '1';
@@ -495,11 +562,6 @@ for (const field of ['vocabulary']) {
   $(field).value = localStorage.getItem('sinwa-' + field) || '';
   $(field).oninput = () => localStorage.setItem('sinwa-' + field, $(field).value);
 }
-
-$('model').value = localStorage.getItem('sinwa-model-' + $('provider').value) ||
-  ($('provider').value === 'local' ? localStorage.getItem('sinwa-model') || '' : '');
-$('model').oninput = () => localStorage.setItem('sinwa-model-' + $('provider').value, $('model').value);
-showProvider();
 
 $('mic').onclick = () => toggleMic();
 $('record-meeting').onclick = () => toggleMic(true);
@@ -787,9 +849,11 @@ async function pollDesktop(initial = false) {
         $(field).addEventListener('change', () => desktopCommand('settings', {[field]: $(field).value}));
       }
     }
+    $('fallback-card').hidden = !state.fallback;
+    $('fallback-text').value = state.fallback || '';
     if (state.revision !== nativeRevision) {
       nativeRevision = state.revision;
-      if (state.text || state.active) showDictation(state);
+      if (state.text || (state.active && state.mode !== 'shortcut')) showDictation(state);
     }
     if (!capture) {
       $('mic-state').textContent = state.message;
@@ -807,10 +871,36 @@ session.then(({browserASR: enabled, desktop}) => {
   $('native-browser').hidden = !native;
   if (native) void pollDesktop(true);
   browserASR = enabled;
+  providerReady = !enabled;
+  $('close-browser').hidden = !enabled;
+  if (!enabled && !$('settings').hidden && $('provider').value === 'local') void refreshModels();
   if (!enabled) return;
   for (const control of document.querySelectorAll('[data-desktop-only]')) control.hidden = true;
   $('browser-notice').hidden = false;
 }).catch(error => status(error.message, true));
+
+$('copy-fallback').onclick = async () => {
+  const field = $('fallback-text');
+  try {
+    await navigator.clipboard.writeText(field.value);
+    status('คัดลอกข้อความสำรองแล้ว');
+  } catch {
+    field.focus();
+    field.select();
+    status('เลือกข้อความแล้ว กด Ctrl+C เพื่อคัดลอก');
+  }
+};
+
+$('close-browser').onclick = async () => {
+  if (job || capture || requestingMic) return status('หยุดงานที่ทำอยู่ก่อนปิด Sinwa', true);
+  try {
+    await api('/api/browser/close');
+    status('ปิดบริการ Sinwa แล้ว ปิดแท็บนี้ได้');
+    $('close-browser').disabled = true;
+  } catch (error) {
+    status(error.message, true);
+  }
+};
 
 $('native-browser').onclick = () => desktopCommand('open-browser');
 $('health-check').onclick = async () => {
@@ -835,17 +925,19 @@ $('health-check').onclick = async () => {
 
 $('test-provider').onclick = async () => {
   const button = $('test-provider');
+  const request = modelRequest;
   button.disabled = true;
-  status('กำลังตรวจการเชื่อมต่อโมเดล…');
+  $('model-status').textContent = 'กำลังตรวจการเชื่อมต่อโมเดล…';
   try {
     const {verified} = await api('/api/connection', JSON.stringify({
       provider: $('provider').value, model: $('model').value,
       apiKey: $('provider-key').value.trim(),
     }), {'Content-Type': 'application/json'});
-    status({model:'เข้าถึงโมเดลได้', key:'ตรวจ API key ผ่าน (ยังไม่ได้ทดสอบโมเดล)',
-      service:'ติดต่อ Ollama ได้'}[verified]);
+    if (request === modelRequest) $('model-status').textContent = {
+      model:'เข้าถึงโมเดลได้', key:'ตรวจ API key ผ่าน', service:'ติดต่อ Ollama ได้',
+    }[verified];
   } catch (error) {
-    status(error.message, true);
+    if (request === modelRequest) $('model-status').textContent = error.message;
   } finally {
     button.disabled = false;
   }

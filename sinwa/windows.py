@@ -8,6 +8,7 @@ import queue
 import sqlite3
 import threading
 import time
+import urllib.request
 import webbrowser
 import subprocess
 import sys
@@ -16,6 +17,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 from .meeting_detection import windows_meeting
+from .providers import NoRedirect
 from .worker import asr_model
 
 HOTKEY_ID = 1
@@ -32,7 +34,7 @@ def hotkeys(key, events, shutdown):
         while not shutdown.wait(0.03):
             while user.PeekMessageW(ctypes.byref(message), None, 0, 0, 1):
                 if message.message == 0x0312 and message.wParam == HOTKEY_ID:
-                    events.put(("toggle", None))
+                    events.put(("toggle", foreground()))
     finally:
         user.UnregisterHotKey(None, HOTKEY_ID)
 
@@ -54,9 +56,31 @@ def foreground():
     user.GetWindowThreadProcessId.restype = wintypes.DWORD
     info = GuiThreadInfo()
     info.size = ctypes.sizeof(info)
-    if not user.GetGUIThreadInfo(user.GetWindowThreadProcessId(window, None), ctypes.byref(info)):
+    process = wintypes.DWORD()
+    thread = user.GetWindowThreadProcessId(window, ctypes.byref(process))
+    if not thread or not user.GetGUIThreadInfo(thread, ctypes.byref(info)):
         return None
-    return (window, info.focus) if info.focus else None
+    return (window, info.focus, process.value, thread) if info.focus else None
+
+
+def external_target(target, own_processes):
+    return target if target and target[2] not in own_processes else None
+
+
+def show_existing(port):
+    url = f"http://127.0.0.1:{port}/api/"
+    client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    try:
+        with client.open(url + "session", timeout=1) as response:
+            session = json.load(response)
+        if session.get("desktop") and session.get("token"):
+            request = urllib.request.Request(url + "desktop/show", data=b"",
+                                             headers={"X-Sinwa-Token": session["token"]})
+            with client.open(request, timeout=1):
+                return True
+    except (OSError, ValueError, AttributeError):
+        pass
+    return False
 
 
 def modifiers_down():
@@ -206,7 +230,7 @@ def main():
         report["checks"].append({"name": "microphone", "ready": microphone, "required": False,
                                  "detail": "ตรวจไมค์และสิทธิ์ใน Windows Settings"})
         return report
-    snapshot = {"message": "", "text": "", "revision": 0, "active": False,
+    snapshot = {"message": "", "text": "", "fallback": "", "revision": 0, "active": False,
                 "meetingApp": "", "hotkey": preferences.get("hotkey", "D"), "devices": devices,
                 "device": preferences.get("device", "System default"),
                 "vocabulary": preferences.get("vocabulary", "").replace(",", "\n")}
@@ -244,17 +268,23 @@ def main():
                 if "device" in values and values["device"] not in dict(devices):
                     raise ValueError("Unknown microphone")
                 events.put(("settings", values))
-            elif action in {"record", "discard", "open-browser"}:
+            elif action in {"record", "discard", "open-browser", "show"}:
                 events.put((action, None))
             else:
                 return self.respond(404, {"error": "Unknown desktop command"})
             return self.respond(200, {})
 
     port = int(os.environ.get("SINWA_PORT", "8765"))
+    if port and show_existing(port):
+        database.close()
+        return
     try:
         server = ThreadingHTTPServer(("127.0.0.1", port), DesktopHandler)
     except OSError as error:
         if error.errno == 10048 or getattr(error, "winerror", None) == 10048:
+            if show_existing(port):
+                database.close()
+                return
             raise SystemExit(
                 f"Sinwa cannot open port {port}. Close the standalone Browser Mode or any other Sinwa instance."
             ) from None
@@ -266,28 +296,56 @@ def main():
     url = f"http://127.0.0.1:{server.server_port}/"
     window = None
 
-    def show():
+    def open_browser():
+        return webbrowser.open(url + "?view=browser")
+
+    def launch_view(recovery=False):
         nonlocal window
-        if window is not None and window.poll() is None:
+        desktop_connected.clear()
+        profile = storage / ("webview-recovery" if recovery else "webview")
+        with (storage / "webview.log").open("ab") as log:
+            window = subprocess.Popen([sys.executable, "-m", "sinwa.desktop_view", url, str(profile)],
+                                      stdout=log, stderr=log,
+                                      creationflags=subprocess.CREATE_NO_WINDOW)
+        process = window
+        deadline = time.monotonic() + 15
+        root.after(500, lambda: check_desktop_ready(process, recovery, deadline))
+
+    def check_desktop_ready(process, recovery, deadline):
+        if process is not window or desktop_connected.is_set():
+            return
+        if process.poll() is None and time.monotonic() < deadline:
+            root.after(500, lambda: check_desktop_ready(process, recovery, deadline))
+            return
+        if process.poll() is None:
+            process.terminate()
+            root.after(250, lambda: check_desktop_ready(process, recovery, deadline))
+            return
+        if not recovery:
+            launch_view(recovery=True)
+        else:
+            tray.notify("เปิดในเบราว์เซอร์ได้ ตรวจ WebView2 Runtime และไฟล์ webview.log",
+                        "Sinwa Dtype ใช้โหมดเบราว์เซอร์")
+            open_browser()
+
+    def show():
+        if window is None or window.poll() is not None:
+            launch_view()
+        elif desktop_connected.is_set():
             user = ctypes.windll.user32
             user.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
             user.FindWindowW.restype = wintypes.HWND
             handle = user.FindWindowW(None, "Sinwa Dtype")
             if handle:
+                pid = wintypes.DWORD()
+                user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+                user.GetWindowThreadProcessId(handle, ctypes.byref(pid))
+                if pid.value != window.pid:
+                    return
                 user.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
                 user.SetForegroundWindow.argtypes = [wintypes.HWND]
                 user.ShowWindow(handle, 9)
                 user.SetForegroundWindow(handle)
-            return
-        desktop_connected.clear()
-        window = subprocess.Popen([sys.executable, "-m", "sinwa.desktop_view",
-                                   url, str(storage / "webview")])
-        root.after(20000, check_desktop_ready)
-
-    def check_desktop_ready():
-        if not desktop_connected.is_set():
-            tray.notify("ตรวจ Microsoft WebView2 Runtime หรือเลือก Open in browser จากไอคอนถาดระบบ",
-                        "Sinwa Dtype ยังเปิดหน้าต่างไม่ได้")
 
     overlay = tk.Toplevel(root)
     overlay.withdraw()
@@ -302,6 +360,7 @@ def main():
     user.GetParent.argtypes = [wintypes.HWND]
     user.GetParent.restype = wintypes.HWND
     overlay_window = user.GetParent(overlay.winfo_id())
+    user.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     if overlay_window:
         user.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
         user.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
@@ -319,7 +378,7 @@ def main():
     tray = pystray.Icon("SinwaDtype", icon, "Sinwa Dtype", pystray.Menu(
         pystray.MenuItem("Open Sinwa Dtype", lambda: events.put(("show", None)), default=True),
         pystray.MenuItem("Open in browser", lambda: events.put(("open-browser", None))),
-        pystray.MenuItem("Start / stop dictation", lambda: events.put(("toggle", None))),
+        pystray.MenuItem("Start / stop dictation", lambda: events.put(("record", None))),
         pystray.MenuItem("Cancel dictation", lambda: events.put(("discard", None))),
         pystray.MenuItem("Quit", lambda: events.put(("close", None))),
     ))
@@ -340,23 +399,29 @@ def main():
         hotkey_thread = threading.Thread(target=hotkeys, args=(selected, events, hotkey_stop), daemon=True)
         hotkey_thread.start()
 
-    def toggle(target):
-        nonlocal active
+    shortcut_recording = False
+
+    def toggle(target, *, shortcut=False):
+        nonlocal active, shortcut_recording
         if active:
             stop.set()
             set_message("Finishing…")
             indicator.configure(text="● Finishing…")
             return
         active = True
+        shortcut_recording = shortcut
         stop.clear()
         cancel.clear()
-        set_result("")
-        update(active=True)
+        update(active=True, mode="shortcut" if shortcut else "app")
+        if shortcut:
+            update(fallback="")
+        else:
+            set_result("")
         boost = [term.strip() for term in snapshot["vocabulary"].splitlines() if term.strip()]
         device = dict(devices).get(snapshot["device"])
         indicator.configure(text="● Loading Paxa…")
         if overlay_window:
-            overlay.deiconify()
+            user.ShowWindow(overlay_window, 4)  # SW_SHOWNOACTIVATE preserves the dictation target.
         threading.Thread(target=capture_audio, args=(events, stop, cancel, boost, device, target),
                          daemon=True).start()
 
@@ -383,23 +448,28 @@ def main():
             set_result("")
             set_message("Cancelled")
             return
-        inserted = insert_unicode(target, value) if value else False
-        set_message("Sent to the original window" if inserted else
-                  "Text ready. Use Copy if the target did not accept dictation." if value else
-                  "No speech detected")
+        inserted = bool(shortcut_recording and value and insert_unicode(target, value))
+        if shortcut_recording and value and not inserted:
+            update(fallback=value)
+            tray.notify("เปิด Sinwa แล้วคัดลอกจากข้อความสำรอง", "หน้าต่างเดิมรับข้อความไม่ได้")
+        elif not shortcut_recording:
+            set_result(value)
+        set_message("ส่งข้อความไปยังหน้าต่างเดิมแล้ว" if inserted else
+                    "ข้อความสำรองพร้อมคัดลอก" if shortcut_recording and value else
+                    "ถอดเสียงเสร็จแล้ว" if value else "ไม่พบคำพูด")
 
     def dispatch():
         nonlocal active
         while not events.empty():
             action, payload = events.get_nowait()
             if action == "toggle":
-                toggle(foreground())
-            elif action == "partial":
+                toggle(external_target(payload, {os.getpid(), window.pid if window else None}), shortcut=True)
+            elif action == "partial" and not shortcut_recording:
                 set_result(payload)
             elif action == "show":
                 show()
             elif action == "open-browser":
-                webbrowser.open(url + "?view=browser")
+                open_browser()
             elif action == "record":
                 toggle(None)
             elif action == "settings":
@@ -423,12 +493,13 @@ def main():
             elif action == "error":
                 active = False
                 update(active=False)
-                overlay.withdraw()
+                if overlay_window:
+                    user.ShowWindow(overlay_window, 0)
                 set_message(payload)
             elif action == "result":
-                overlay.withdraw()
+                if overlay_window:
+                    user.ShowWindow(overlay_window, 0)
                 target, value = payload
-                set_result(value)
                 deliver(target, value)
         if not shutdown.is_set():
             root.after(40, dispatch)

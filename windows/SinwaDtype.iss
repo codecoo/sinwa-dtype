@@ -1,4 +1,4 @@
-#define AppVersion "0.1.7"
+#define AppVersion "0.1.8"
 
 [Setup]
 #ifdef Lite
@@ -27,6 +27,7 @@ SetupIconFile=..\sinwa\web\sinwa.ico
 Source: "..\sinwa\*"; DestDir: "{app}\sinwa"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "__pycache__,*.pyc"
 Source: "..\models\paxa\*"; DestDir: "{app}\models\paxa"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "runtime-x86\*"; DestDir: "{app}\windows\runtime-x86"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "Launch.pyw"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "Start-Browser.cmd"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}\windows"; Flags: ignoreversion
 #ifndef Lite
@@ -42,18 +43,18 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Icons]
 #ifdef Lite
-Name: "{userprograms}\Sinwa Dtype Browser Preview"; Filename: "{app}\windows\Start-Browser.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"
-Name: "{userdesktop}\Sinwa Dtype Browser"; Filename: "{app}\windows\Start-Browser.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"; Tasks: desktopicon
+Name: "{userprograms}\Sinwa Dtype Browser Preview"; Filename: "{app}\windows\runtime-x86\pythonw.exe"; Parameters: """{app}\windows\Launch.pyw"" browser"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"
+Name: "{userdesktop}\Sinwa Dtype Browser"; Filename: "{app}\windows\runtime-x86\pythonw.exe"; Parameters: """{app}\windows\Launch.pyw"" browser"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"; Tasks: desktopicon
 #else
-Name: "{userprograms}\Sinwa Dtype Preview\Start"; Filename: "{app}\windows\Start-Sinwa.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"
-Name: "{userdesktop}\Sinwa Dtype"; Filename: "{app}\windows\Start-Sinwa.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"; Tasks: desktopicon
+Name: "{userprograms}\Sinwa Dtype Preview\Start"; Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: """{app}\windows\Launch.pyw"" desktop"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"
+Name: "{userdesktop}\Sinwa Dtype"; Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: """{app}\windows\Launch.pyw"" desktop"; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"; Tasks: desktopicon
 Name: "{userprograms}\Sinwa Dtype Preview\Check Setup"; Filename: "{app}\windows\Check-Setup.cmd"; WorkingDir: "{app}"
-Name: "{userprograms}\Sinwa Dtype Preview\Start Browser Mode"; Filename: "{app}\windows\Start-Browser.cmd"; WorkingDir: "{app}"
+Name: "{userprograms}\Sinwa Dtype Preview\Start Browser Mode"; Filename: "{app}\windows\runtime-x86\pythonw.exe"; Parameters: """{app}\windows\Launch.pyw"" browser"; WorkingDir: "{app}"
 #endif
 
 [Run]
 #ifdef Lite
-Filename: "{app}\windows\Start-Browser.cmd"; Description: "Open Sinwa Dtype in your browser"; Flags: postinstall skipifsilent shellexec nowait
+Filename: "{app}\windows\runtime-x86\pythonw.exe"; Parameters: """{app}\windows\Launch.pyw"" browser"; Description: "Open Sinwa Dtype in your browser"; Flags: postinstall skipifsilent shellexec nowait
 #else
-Filename: "{app}\windows\Start-Sinwa.cmd"; Description: "Start Sinwa Dtype"; Flags: postinstall skipifsilent shellexec nowait
+Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: """{app}\windows\Launch.pyw"" desktop"; Description: "Start Sinwa Dtype"; Flags: postinstall skipifsilent shellexec nowait
 #endif

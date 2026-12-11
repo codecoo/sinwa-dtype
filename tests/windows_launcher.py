@@ -15,18 +15,23 @@ with socket.socket() as reservation:
 
 ui_started = threading.Event()
 
-with subprocess.Popen([sys.executable, "-m", "sinwa.windows"],
-                      env={**os.environ, "SINWA_PORT": str(port)},
-                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                      text=True, encoding="utf-8", errors="replace") as app:
+from pathlib import Path
+
+install = Path.cwd()
+log_path = Path(os.environ["LOCALAPPDATA"]) / "SinwaDtype" / "desktop.log"
+previous_size = log_path.stat().st_size if log_path.is_file() else 0
+launcher = [str(install / "windows/runtime-x64/pythonw.exe"),
+            str(install / "windows/Launch.pyw"), "desktop"]
+env = {**os.environ, "SINWA_PORT": str(port)}
+with subprocess.Popen(launcher, env=env) as app:
     def read_output():
-        for line in app.stdout:
-            if '"POST /api/desktop/state HTTP/1.1" 200' in line:
-                if not ui_started.is_set():
-                    print(line, end="", flush=True)
-                ui_started.set()
-            else:
-                print(line, end="", flush=True)
+        while app.poll() is None and not ui_started.is_set():
+            if log_path.is_file():
+                with log_path.open("rb") as log:
+                    log.seek(previous_size)
+                    if b'"POST /api/desktop/state HTTP/1.1" 200' in log.read():
+                        ui_started.set()
+            time.sleep(0.15)
 
     threading.Thread(target=read_output, daemon=True).start()
     try:
@@ -71,6 +76,10 @@ with subprocess.Popen([sys.executable, "-m", "sinwa.windows"],
         assert {"desktop", "storage", "ffmpeg", "paxa", "community-1", "microphone"} <= {
             check["name"] for check in report["checks"]
         }
+        second = subprocess.run(launcher, env=env, timeout=15)
+        assert second.returncode == 0 and app.poll() is None, "Second Start must reuse the desktop process"
+        assert log_path.is_file()
+        print("PASS installed pythonw startup, repeat Start and file logging")
         print("Windows installed desktop health and shared browser endpoint passed")
         print("Windows desktop launcher opened WebView2 and synchronized authenticated desktop state")
     finally:

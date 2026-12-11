@@ -25,7 +25,7 @@
       <button type="button" data-panel="meetings"><svg><use href="#i-people"/></svg> ประชุม</button>
       <button type="button" data-panel="settings"><svg><use href="#i-settings"/></svg> ตั้งค่า</button>
     </nav>
-    <p class="local"><span></span> ประมวลผลบนเครื่อง</p>
+    <p class="local"><span></span> ถอดเสียงบนเครื่อง</p>
   </aside>
   <main>
     <p id="browser-notice" hidden>โหมดเบราว์เซอร์ · ถอดเสียงบนเครื่องด้วย <a href="https://paxalabs.com/models/paxa-poopeyasr">Paxa PoopeyASR by Paxa Labs</a></p>
@@ -48,6 +48,12 @@
         <input type="file" id="mic-file" accept="audio/*,video/*" hidden>
         <button id="mic-import" type="button" class="secondary">ถอดจากไฟล์เสียง</button>
       </div>
+      <div id="fallback-card" class="card fallback-card" hidden>
+        <h2>ข้อความจากคีย์ลัด</h2>
+        <p>หน้าต่างเดิมรับข้อความไม่ได้ คุณคัดลอกไปวางได้เอง</p>
+        <textarea id="fallback-text" rows="3" aria-label="ข้อความสำรองจากคีย์ลัด" readonly></textarea>
+        <div class="actions"><button id="copy-fallback" type="button"><svg><use href="#i-copy"/></svg> คัดลอกข้อความสำรอง</button></div>
+      </div>
       <div class="card">
         <label for="dictated">ข้อความที่ถอด</label>
         <textarea id="dictated" rows="5" placeholder="ข้อความจะปรากฏที่นี่เมื่อถอดเสียงเสร็จ"></textarea>
@@ -66,18 +72,22 @@
     <section id="meetings" class="panel" hidden>
       <header><div><h1>ประชุม</h1><p>ถอดไฟล์ ตรวจแก้ และส่งออกพร้อมเวลา</p></div></header>
       <div class="card">
-        <div class="actions">
-          <label><input id="include-system" type="checkbox"> รวมเสียงที่แชร์จากแท็บหรือหน้าจอ</label>
-          <button id="record-meeting" type="button">อัดเสียงประชุม</button>
+        <h2>บันทึกเสียง</h2>
+        <label class="check"><input id="include-system" type="checkbox"> รวมเสียงที่แชร์จากแท็บหรือหน้าจอ</label>
+        <div class="actions start-actions">
+          <button id="record-meeting" class="primary" type="button"><svg><use href="#i-mic"/></svg> อัดเสียงประชุม</button>
           <select id="save-tracks" aria-label="บันทึกแทร็กแยก" hidden>
             <option value="">บันทึกแทร็กแยก</option><option value="1">ไมโครโฟน</option><option value="2">เสียงที่แชร์</option>
           </select>
           <button id="save-recording" type="button" hidden>บันทึกไฟล์เสียง</button>
         </div>
+      </div>
+      <div class="card">
+        <h2>ถอดเสียง</h2>
         <label for="meeting-file">ไฟล์เสียงหรือวิดีโอ</label>
         <input id="meeting-file" type="file" accept="audio/*,video/*,.m4a,.mp4,.wav">
         <label data-desktop-only class="check"><input id="separate" type="checkbox"> แยกผู้พูดด้วย pyannote</label>
-        <div class="actions"><button id="process-meeting" type="button" class="primary">ถอดเสียงประชุม</button></div>
+        <div class="actions start-actions"><button id="process-meeting" type="button" class="primary">ถอดเสียงประชุม</button></div>
       </div>
       <div class="actions">
         <button id="export-history" type="button" disabled>ส่งออกประวัติ</button>
@@ -106,20 +116,52 @@
     </section>
     <section id="settings" class="panel" hidden>
       <header><div><h1>ตั้งค่า</h1><p>ไมโครโฟน พจนานุกรม และโมเดลข้อความ</p></div></header>
+      <div class="settings-grid">
+      <div class="card settings-card" data-desktop-only>
+        <h2>โมเดลแปล เกลาข้อความ และสรุป</h2>
+        <label for="provider">ผู้ให้บริการ</label>
+        <select id="provider"><option value="local">Ollama ในเครื่อง</option><option value="openai">OpenAI API</option><option value="openrouter">OpenRouter</option></select>
+        <div id="remote-settings" hidden>
+          <label for="provider-key">API key สำหรับเซสชันนี้</label>
+          <input id="provider-key" type="password" autocomplete="off" spellcheck="false">
+          <p class="muted">Sinwa จะขอยืนยันก่อนส่งข้อความหรือบทถอดออกไป</p>
+        </div>
+        <label for="model-choices">เลือกโมเดล</label>
+        <div class="model-picker">
+          <select id="model-choices"></select>
+          <button type="button" id="refresh-models">โหลดรายการ</button>
+        </div>
+        <div id="model-filter-group" hidden>
+          <label for="model-filter">ค้นหาในรายการ</label>
+          <input id="model-filter" type="search" autocomplete="off" placeholder="พิมพ์ชื่อหรือรหัสโมเดล">
+        </div>
+        <p id="model-status" class="muted" role="status"></p>
+        <details id="manual-model" hidden>
+          <summary>ระบุรหัสโมเดลเอง</summary>
+          <label for="model">รหัสโมเดล</label>
+          <input id="model" maxlength="200" autocomplete="off" spellcheck="false">
+        </details>
+        <div class="actions start-actions"><button id="test-provider" type="button">ทดสอบการเชื่อมต่อ</button></div>
+      </div>
       <div class="card settings-card">
         <h2>การเชื่อมต่อและความพร้อม</h2>
-        <div class="actions">
+        <div class="actions start-actions">
           <button id="health-check" type="button">ตรวจความพร้อมล่าสุด</button>
           <button id="native-browser" type="button" hidden>เปิดในเบราว์เซอร์</button>
+          <button id="close-browser" type="button" hidden>ปิด Sinwa Browser</button>
         </div>
         <ul id="health-result" hidden aria-live="polite"></ul>
+      </div>
+      <div class="card settings-card">
+        <h2>ไมโครโฟนและพิมพ์ด้วยเสียง</h2>
         <label for="device">ไมโครโฟน</label>
         <select id="device"><option value="">ไมโครโฟนเริ่มต้น</option></select>
         <label id="desktop-hotkey" hidden>คีย์ลัด Ctrl + Alt + <input id="hotkey" maxlength="1" size="2"></label>
         <button id="devices" type="button">ตรวจหาไมโครโฟน</button>
         <label for="vocabulary">ชื่อและคำศัพท์เฉพาะ</label>
         <textarea id="vocabulary" rows="5" placeholder="หนึ่งคำหรือวลีต่อบรรทัด"></textarea>
-        <div class="settings-group">
+      </div>
+      <div class="card settings-card">
           <h2>การบันทึกประชุม</h2>
           <label for="meeting-limit">เวลาสูงสุดต่อครั้ง</label>
           <select id="meeting-limit"><option value="15">15 นาที</option><option value="30">30 นาที</option><option value="60">60 นาที</option><option value="90">90 นาที</option></select>
@@ -128,22 +170,7 @@
             <label class="check"><input type="checkbox" id="auto-meeting"> เริ่มและหยุดอัดไมค์อัตโนมัติเมื่อพบหรือไม่พบหน้าต่าง</label>
             <p class="muted">ใช้ชื่อหน้าต่างเป็นสัญญาณ จึงอาจตรวจพบขณะเปิดแอปโดยยังไม่ได้เข้าประชุม</p>
           </div>
-        </div>
-        <div class="settings-group" data-desktop-only>
-          <h2>โมเดลสำหรับงานข้อความ</h2>
-          <label for="provider">ผู้ให้บริการ</label>
-          <select id="provider"><option value="local">Ollama ในเครื่อง</option><option value="openai">OpenAI API</option><option value="openrouter">OpenRouter</option></select>
-          <div id="local-models"><button type="button" id="refresh-models">ค้นหาโมเดลใน Ollama</button>
-            <select id="model-choices" aria-label="โมเดล Ollama ที่ติดตั้ง" hidden></select></div>
-          <label for="model">ชื่อโมเดล</label>
-          <input id="model" placeholder="เช่น typhoon หรือชื่อโมเดลของผู้ให้บริการ">
-          <button id="test-provider" type="button">ทดสอบการเชื่อมต่อ</button>
-          <div id="remote-settings" hidden>
-            <label for="provider-key">API key สำหรับเซสชันนี้</label>
-            <input id="provider-key" type="password" autocomplete="off">
-            <p class="muted">แอปจะขอยืนยันก่อนส่งข้อความหรือบทถอดออกไป</p>
-          </div>
-        </div>
+      </div>
       </div>
     </section>
   </main>

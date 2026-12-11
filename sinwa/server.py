@@ -14,7 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .health import startup_health
-from .providers import REMOTE, connection_check, installed_models, local_model, read_json, remote_generate
+from .providers import REMOTE, available_models, connection_check, installed_models, local_model, read_json, remote_generate
 from .meeting_summary import SCHEMA, chunks, source_rows, verified_items
 
 WEB = Path(__file__).with_name("web")
@@ -104,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(200, probe())
             if path.startswith("/api/progress/"):
                 return self.progress(path.rsplit("/", 1)[-1])
-            if path == "/api/connection":
+            if path in {"/api/connection", "/api/models"}:
                 buffer = io.BytesIO()
                 self.read_body(buffer, 4096)
                 config = json.loads(buffer.getvalue())
@@ -113,6 +113,8 @@ class Handler(BaseHTTPRequestHandler):
                 provider, model = config.get("provider"), config.get("model", "")
                 if not isinstance(provider, str) or not isinstance(model, str) or len(model) > 200:
                     raise ValueError("รูปแบบการตั้งค่าโมเดลไม่ถูกต้อง")
+                if path == "/api/models":
+                    return self.respond(200, {"models": available_models(provider, config.get("apiKey"), OLLAMA)})
                 return self.respond(200, connection_check(provider, model.strip(), config.get("apiKey"), OLLAMA))
             if path == "/api/transcribe":
                 return self.transcribe()
@@ -219,7 +221,8 @@ class Handler(BaseHTTPRequestHandler):
         with stderr.open("wb") as log, LOCK:
             if state["cancelled"]:
                 raise ValueError("ยกเลิกงานแล้ว")
-            process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=log)
+            process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=log,
+                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             state["process"] = process
         try:
             code = process.wait(timeout=timeout)

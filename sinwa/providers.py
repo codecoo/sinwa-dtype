@@ -10,6 +10,14 @@ REMOTE = {
     "openai": "https://api.openai.com/v1/chat/completions",
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
 }
+MODEL_LISTS = {
+    "openai": "https://api.openai.com/v1/models",
+    "openrouter": "https://openrouter.ai/api/v1/models/user",
+}
+
+
+def valid_key(key):
+    return isinstance(key, str) and bool(re.fullmatch(r"[!-~]{8,512}", key))
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -32,7 +40,7 @@ def read_json(url, payload=None, *, secret=None, timeout=180):
 
 
 def local_model(name):
-    return bool(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,199}", name)
+    return isinstance(name, str) and bool(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,199}", name)
                 and not re.search(r"(?:^|[:-])cloud(?:$|[:-])", name, re.I))
 
 
@@ -44,8 +52,40 @@ def installed_models(generate_url):
         raise ValueError("ติดต่อ Ollama ไม่ได้ โปรดเปิด Ollama แล้วลองอีกครั้ง") from None
 
 
+def available_models(provider, key, ollama_url):
+    if provider == "local":
+        return [{"id": name, "name": name} for name in installed_models(ollama_url)]
+    if not isinstance(provider, str) or provider not in MODEL_LISTS or not valid_key(key):
+        raise ValueError("กรอก API key เพื่อโหลดรายการโมเดล")
+    try:
+        result = read_json(MODEL_LISTS[provider], secret=key, timeout=12)
+        entries = result["data"]
+        if not isinstance(entries, list):
+            raise ValueError("Invalid model list")
+        models = {}
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            name = entry.get("id")
+            if not isinstance(name, str) or not 0 < len(name) <= 200:
+                continue
+            if provider == "openrouter":
+                arch = entry.get("architecture")
+                if isinstance(arch, dict) and "text" not in (arch.get("output_modalities") or ["text"]):
+                    continue
+            elif name.startswith(("text-embedding-", "dall-e-", "gpt-image-", "whisper-", "tts-", "omni-moderation-")):
+                continue
+            label = entry.get("name")
+            models[name] = {"id": name, "name": label[:200] if isinstance(label, str) else name}
+        return sorted(models.values(), key=lambda model: (model["name"].casefold(), model["id"]))
+    except urllib.error.HTTPError as error:
+        raise ValueError(f"โหลดรายการโมเดลไม่สำเร็จ (HTTP {error.code}) ตรวจ API key และสิทธิ์บัญชี") from None
+    except (OSError, ValueError, TypeError, KeyError):
+        raise ValueError("โหลดรายการโมเดลไม่สำเร็จ ตรวจเครือข่ายแล้วลองอีกครั้ง") from None
+
+
 def remote_generate(provider, key, payload):
-    if provider not in REMOTE or not isinstance(key, str) or not re.fullmatch(r"[!-~]{8,512}", key):
+    if provider not in REMOTE or not valid_key(key):
         raise ValueError("กรุณาระบุคีย์ของผู้ให้บริการในหน้าตั้งค่า")
     body = {
         "model": payload["model"],
@@ -79,7 +119,7 @@ def connection_check(provider, model, key, ollama_url):
         if model and model not in models:
             raise ValueError("ติดต่อ Ollama ได้ แต่ยังไม่พบโมเดลนี้ในเครื่อง")
         return {"provider": provider, "verified": "model" if model else "service"}
-    if provider not in REMOTE or not isinstance(key, str) or not re.fullmatch(r"[!-~]{8,512}", key):
+    if provider not in REMOTE or not valid_key(key):
         raise ValueError("กรุณาระบุ API key และผู้ให้บริการ")
     if provider == "openai" and not model:
         raise ValueError("กรุณาระบุชื่อโมเดลที่จะตรวจ")
