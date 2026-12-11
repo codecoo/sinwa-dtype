@@ -3,7 +3,6 @@ on:
   push:
     paths:
       - 'sinwa/**'
-      - 'browser-runtime/**'
       - 'windows/**'
       - 'requirements*.txt'
       - 'tests/**'
@@ -28,16 +27,7 @@ jobs:
           ref: 'b7e277d8d5b27d2630423845d087595dbfa26987'
           path: model-source
       - name: Stage offline bundle assets
-        shell: pwsh
-        run: |
-          npm ci --prefix browser-runtime
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          npm run --prefix browser-runtime prepare-assets
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python browser-runtime/prepare-windows.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python windows/prepare-bundle.py --model-source model-source
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        run: python windows/prepare-bundle.py --model-source model-source
       - name: Install FFmpeg
         shell: pwsh
         run: |
@@ -74,50 +64,41 @@ jobs:
           }
           & $Compiler windows/SinwaDtype.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $Compiler /DLite windows/SinwaDtype.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Verify offline setups and installed launchers
+      - name: Verify installed x64 desktop and UTF-8 transcription
         shell: pwsh
         run: |
           $LauncherSmoke = Resolve-Path tests/windows_launcher.py
-          $BrowserSmoke = Resolve-Path tests/browser_launcher.py
           $FocusSmoke = Resolve-Path tests/windows_focus.py
           $RecoverySmoke = Resolve-Path tests/windows_webview_recovery.py
-          foreach ($Edition in @('x64-offline', 'browser')) {
-            $Target = Join-Path $env:RUNNER_TEMP "sinwa-installed-$Edition"
-            $Setup = Resolve-Path "dist/*-$Edition-setup.exe"
-            $Arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$Target`"")
-            $Process = Start-Process -FilePath $Setup -ArgumentList $Arguments -Wait -PassThru
-            if ($Process.ExitCode -ne 0) { throw "Setup exited with $($Process.ExitCode)" }
-            Push-Location $Target
-            try {
-              $env:PYTHONUTF8 = '1'
-              $env:HF_HUB_OFFLINE = '1'
-              $env:HF_HOME = Join-Path $Target 'empty-hf'
-              python $BrowserSmoke
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-              if ($Edition -eq 'x64-offline') {
-                $env:PYTHONHOME = Join-Path $Target 'windows/runtime-x64'
-                $env:PYTHONNOUSERSITE = '1'
-                $env:PYTHAINLP_DATA = Join-Path $Target 'pythainlp-test'
-                $env:PATH = (Join-Path $Target 'windows/ffmpeg-x64/bin') + ';' + $env:PATH
-                & "$env:PYTHONHOME/python.exe" -m sinwa.check_setup
-                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                & "$env:PYTHONHOME/python.exe" $FocusSmoke
-                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                & "$env:PYTHONHOME/python.exe" $LauncherSmoke
-                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                & "$env:PYTHONHOME/python.exe" $RecoverySmoke
-                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-              }
-            } finally {
-              Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue
-              Pop-Location
-            }
+          $Target = Join-Path $env:RUNNER_TEMP "sinwa-installed-x64"
+          $Setup = Resolve-Path "dist/*-x64-offline-setup.exe"
+          $Arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$Target`"")
+          $Process = Start-Process -FilePath $Setup -ArgumentList $Arguments -Wait -PassThru
+          if ($Process.ExitCode -ne 0) { throw "Setup exited with $($Process.ExitCode)" }
+          Push-Location $Target
+          try {
+            $env:PYTHONUTF8 = '0'
+            $env:HF_HUB_OFFLINE = '1'
+            $env:HF_HOME = Join-Path $Target 'empty-hf'
+            $env:PYTHONHOME = Join-Path $Target 'windows/runtime-x64'
+            $env:PYTHONNOUSERSITE = '1'
+            $env:PYTHAINLP_DATA = Join-Path $Target 'pythainlp-test'
+            $env:PATH = (Join-Path $Target 'windows/ffmpeg-x64/bin') + ';' + $env:PATH
+            & "$env:PYTHONHOME/python.exe" -X utf8 -m sinwa.check_setup
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & "$env:PYTHONHOME/python.exe" -X utf8 $FocusSmoke
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & "$env:PYTHONHOME/python.exe" -X utf8 $LauncherSmoke
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & "$env:PYTHONHOME/python.exe" -X utf8 $RecoverySmoke
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue
+            Pop-Location
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: SinwaDtype-windows-x86-x64
+          name: SinwaDtype-windows-x64
           path: dist/*-setup.exe
           compression-level: 0
           if-no-files-found: error

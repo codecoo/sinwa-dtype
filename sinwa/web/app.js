@@ -3,8 +3,6 @@ const session = fetch('/api/session').then(async response => {
   if (!response.ok) throw new Error('เปิดเซสชัน Sinwa ไม่สำเร็จ');
   return response.json();
 });
-let browserModel;
-let browserASR = false;
 let native = false;
 let nativeActive = false;
 let nativeFinishing = false;
@@ -111,35 +109,21 @@ function observeProgress(id) {
   };
 }
 
-async function transcribeInBrowser(file, boost, signal) {
-  const { load, cues } = await import('/paxa/index.js');
-  const {bundledPaxa} = await session;
-  const url = bundledPaxa ? '/models/paxa/' : undefined;
-  browserModel ??= load({device: 'cpu', url}).catch(error => {
-    browserModel = undefined;
-    throw error;
-  });
-  const model = await browserModel;
-  if (signal.aborted) return null;
-  const result = await model.transcribe(file, {boost, signal});
-  return {text: result.text, rows: cues(result).map(cue => ({...cue, speaker: 'ไม่ระบุ'}))};
-}
-
 async function transcribe(file, separate, onResult) {
   if (job) return status('มีงานถอดเสียงกำลังทำงานอยู่', true);
   const id = crypto.randomUUID();
-  const current = {id, cancelled: false, abort: new AbortController()};
+  const current = {id, cancelled: false};
   job = current;
   renderActivity();
   $('cancel-job').hidden = false;
   status('กำลังถอดเสียง… การใช้งานครั้งแรกอาจต้องดาวน์โหลดโมเดล');
-  const stopProgress = browserASR ? () => {} : observeProgress(id);
+  const stopProgress = observeProgress(id);
   try {
     const boost = $('vocabulary').value.split('\n').map(value => value.trim()).filter(Boolean);
     const encoded = JSON.stringify(boost).replace(/[^\x20-\x7e]/g, char =>
       '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
     if (encoded.length > 6000) throw new Error('รายการคำศัพท์ยาวเกินไป');
-    const data = browserASR ? await transcribeInBrowser(file, boost, current.abort.signal) : await api('/api/transcribe', file, {
+    const data = await api('/api/transcribe', file, {
       'X-Job': id, 'X-Boost': encoded, 'X-Separate': separate ? '1' : '0',
     });
     if (!current.cancelled) {
@@ -602,11 +586,6 @@ $('cancel-job').onclick = async () => {
   const current = job;
   if (!current) return;
   current.cancelled = true;
-  if (browserASR) {
-    current.abort.abort();
-    status('ยกเลิกการถอดเสียงแล้ว');
-    return;
-  }
   status('กำลังยกเลิก…');
   try {
     await api('/api/cancel/' + current.id);
@@ -866,17 +845,11 @@ async function pollDesktop(initial = false) {
   setTimeout(pollDesktop, nativeActive ? 220 : 800);
 }
 
-session.then(({browserASR: enabled, desktop}) => {
-  native = Boolean(desktop) && new URLSearchParams(location.search).get('view') !== 'browser';
-  $('native-browser').hidden = !native;
+session.then(({desktop}) => {
+  native = Boolean(desktop);
   if (native) void pollDesktop(true);
-  browserASR = enabled;
-  providerReady = !enabled;
-  $('close-browser').hidden = !enabled;
-  if (!enabled && !$('settings').hidden && $('provider').value === 'local') void refreshModels();
-  if (!enabled) return;
-  for (const control of document.querySelectorAll('[data-desktop-only]')) control.hidden = true;
-  $('browser-notice').hidden = false;
+  providerReady = true;
+  if (!$('settings').hidden && $('provider').value === 'local') void refreshModels();
 }).catch(error => status(error.message, true));
 
 $('copy-fallback').onclick = async () => {
@@ -891,18 +864,6 @@ $('copy-fallback').onclick = async () => {
   }
 };
 
-$('close-browser').onclick = async () => {
-  if (job || capture || requestingMic) return status('หยุดงานที่ทำอยู่ก่อนปิด Sinwa', true);
-  try {
-    await api('/api/browser/close');
-    status('ปิดบริการ Sinwa แล้ว ปิดแท็บนี้ได้');
-    $('close-browser').disabled = true;
-  } catch (error) {
-    status(error.message, true);
-  }
-};
-
-$('native-browser').onclick = () => desktopCommand('open-browser');
 $('health-check').onclick = async () => {
   const button = $('health-check');
   button.disabled = true;

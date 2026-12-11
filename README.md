@@ -1,12 +1,12 @@
 # Sinwa Dtype
 
-แอปสำหรับถอดเสียงไทย–อังกฤษจากไมค์หรือไฟล์ประชุม ประมวลผลในเครื่อง และเปิดหน้าจอผ่านเบราว์เซอร์ที่ localhost
+แอปสำหรับถอดเสียงไทย–อังกฤษจากไมค์หรือไฟล์ประชุม ประมวลผลในเครื่องและเปิดผ่านหน้าต่างเดสก์ท็อปบน Windows
 
 รุ่นต้นแบบนี้มีหน้าพิมพ์ด้วยเสียง หน้าประชุม และหน้าตั้งค่า คีย์ลัด Alt+Shift+D ใช้เมื่อหน้าแอปมีโฟกัส ระบบแสดงบทถอดเสียงเมื่อหยุดอัด แล้วคัดลอกไปวางได้ รายละเอียดเดสก์ท็อปและสถานะทดสอบอยู่ใน [Roadmap](ROADMAP.md) และ [ผลทดสอบ](TEST_REPORT.md)
 
 ## Windows Preview
 
-รุ่นทดสอบรองรับ Windows 10 1809 ขึ้นไปและ Windows 11 ชุด x64 ติดตั้ง Python, FFmpeg และโมเดล Paxa/pyannote พร้อมใช้ ส่วนชุด Browser สำหรับ x86/x64 มีโมเดล Paxa รวมในตัวติดตั้ง ดู [วิธีติดตั้งและรายการทดสอบบนเครื่องจริง](windows/README.md)
+รุ่นทดสอบรองรับ Windows 10 1809 ขึ้นไปและ Windows 11 ชุด x64 สำหรับเดสก์ท็อปติดตั้ง Python, FFmpeg และโมเดล Paxa/pyannote พร้อมใช้ ดู [วิธีติดตั้งและรายการทดสอบบนเครื่องจริง](windows/README.md)
 
 ## ติดตั้งจากซอร์ส
 
@@ -14,14 +14,7 @@
 2. ยอมรับเงื่อนไขของ [Paxa PoopeyASR](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) ด้วยบัญชี Hugging Face ของคุณ หากจะใช้แยกผู้พูด ให้ยอมรับเงื่อนไขของ [pyannote Community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) ด้วย
 3. สร้าง virtual environment ติดตั้งแพ็กเกจ และเข้าสู่ระบบ Hugging Face
 
-บน Windows PowerShell
-
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\hf.exe auth login
-.\.venv\Scripts\python.exe -m sinwa.server
-```
+บน Windows ให้ใช้ตัวติดตั้ง x64 หรือรัน \`windows/Install.ps1 -Meetings\` แล้วเปิดด้วย \`windows/Start-Sinwa.cmd\` รายละเอียดการตั้งค่าโมเดลอยู่ใน [คู่มือ Windows](windows/README.md)
 
 บน Linux หรือ macOS
 
@@ -32,7 +25,7 @@ python3 -m venv .venv
 .venv/bin/python -m sinwa.server
 ```
 
-เปิด http://127.0.0.1:8765 แล้วอนุญาตให้เบราว์เซอร์ใช้ไมค์ ระบบโหลดโมเดลครั้งแรกเมื่อกดถอดเสียง หากต้องการแยกผู้พูด ใช้ `requirements-meetings.txt` แทน `requirements.txt` แอปอ่าน WAV ที่ FFmpeg แปลงไว้แล้วและส่ง waveform ให้ pyannote โดยตรง
+สำหรับการรันเซิร์ฟเวอร์พัฒนาบน Linux/macOS เปิด http://127.0.0.1:8765 แล้วอนุญาตให้เบราว์เซอร์ใช้ไมค์ ระบบโหลดโมเดลครั้งแรกเมื่อกดถอดเสียง หากต้องการแยกผู้พูด ใช้ `requirements-meetings.txt` แทน `requirements.txt` แอปอ่าน WAV ที่ FFmpeg แปลงไว้แล้วและส่ง waveform ให้ pyannote โดยตรง
 
 หลังดาวน์โหลดโมเดลครบแล้ว สามารถตั้งตัวแปร `HF_HUB_OFFLINE=1` ก่อนเริ่มเซิร์ฟเวอร์เพื่อให้ Hugging Face ใช้ cache เท่านั้น กำหนดพอร์ตอื่นได้ผ่าน `SINWA_PORT` ข้อมูลที่เลือกบันทึกจะอยู่ในเบราว์เซอร์แยกตามพอร์ตและโปรไฟล์
 

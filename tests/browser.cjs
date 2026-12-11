@@ -161,7 +161,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     let fallback = '';
     const desktopPage = await context.newPage();
     await desktopPage.route('**/api/session', route => route.fulfill({json:{
-      token:'test', desktop:true, browserASR:false,
+      token:'test', desktop:true,
     }}));
     await desktopPage.route('**/api/desktop/state', route => route.fulfill({json:{
       hotkey:'D', active:false, devices:[['System default', null]], device:'System default',
@@ -212,10 +212,8 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     detected = '';
     await desktopPage.locator('#save-recording').waitFor();
     assert.equal(await desktopPage.locator('#recording-bar').isVisible(),false);
-    await desktopPage.goto(baseUrl + '/?view=browser');
-    await desktopPage.locator('[data-panel=settings]').click();
-    assert.equal(await desktopPage.locator('#meeting-automation').isVisible(),false);
-    assert.equal(await desktopPage.locator('#separate').isEnabled(),true);
+    assert.equal(await desktopPage.locator('#native-browser, #close-browser').count(), 0);
+    assert.equal((await page.request.get(baseUrl + '/?view=browser')).status(), 404);
     await desktopPage.close();
     console.log('PASS meeting detection, provider list/filter, per-provider selection, shortcut fallback and responsive settings');
     assert.deepEqual(errors, []);

@@ -6,7 +6,7 @@ $AppData = Join-Path $env:LOCALAPPDATA 'SinwaDtype'
 $Venv = Join-Path $AppData 'venv'
 $Python = Join-Path $Venv 'Scripts\python.exe'
 if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitOperatingSystem) {
-    throw 'Native dictation requires Windows x64. On Windows x86, run windows\Start-Browser.cmd for local browser transcription.'
+    throw 'Native dictation requires Windows x64.'
 }
 if (-not (Get-Command py -ErrorAction SilentlyContinue)) {
     throw 'Install Python 3.12 x64 from python.org with the Python launcher, then run Install again.'
@@ -33,7 +33,7 @@ if (-not $SkipShortcuts) {
     $Shell = New-Object -ComObject WScript.Shell
     $Shortcut = $Shell.CreateShortcut((Join-Path $Programs 'Sinwa Dtype Preview.lnk'))
     $Shortcut.TargetPath = Join-Path $Venv 'Scripts\pythonw.exe'
-    $Shortcut.Arguments = '-m sinwa.windows'
+    $Shortcut.Arguments = '-X utf8 -m sinwa.windows'
     $Shortcut.WorkingDirectory = $Root
     $Shortcut.Description = 'Sinwa Dtype Windows Preview'
     $Shortcut.Save()

@@ -35,8 +35,8 @@ jobs:
           target=$(gh api "repos/$GH_REPO/releases" --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish")
           test "$target" = "$sha"
           mkdir dist
-          gh run download "$BUILD" --name SinwaDtype-windows-x86-x64 --dir dist
-          test "$(find dist -maxdepth 1 -type f -name '*.exe' | wc -l)" -eq 2
+          gh run download "$BUILD" --name SinwaDtype-windows-x64 --dir dist
+          test "$(find dist -maxdepth 1 -type f -name '*-x64-offline-setup.exe' | wc -l)" -eq 1
           (cd dist && sha256sum ./*.exe > SHA256SUMS.txt)
           gh release upload "$TAG" dist/*.exe dist/SHA256SUMS.txt --clobber
           gh release edit "$TAG" --draft=false --prerelease

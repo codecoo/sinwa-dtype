@@ -23,7 +23,7 @@ def check_dependencies(require_bundle=False):
 
 def main():
     ffmpeg = check_dependencies(require_bundle=True)
-    version = subprocess.check_output([ffmpeg, "-version"], text=True, timeout=10).splitlines()[0]
+    version = subprocess.check_output([ffmpeg, "-version"], encoding="utf-8", errors="replace", timeout=10).splitlines()[0]
     print(f"PASS Python {sys.version.split()[0]} x64")
     print(f"PASS {version}")
     import tkinter

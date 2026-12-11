@@ -27,7 +27,6 @@ OLLAMA = "http://127.0.0.1:11434/api/generate"
 
 
 class Handler(BaseHTTPRequestHandler):
-    browser_asr = False
     desktop = False
     content_policy = "default-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'"
     def allowed_host(self):
@@ -59,9 +58,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.allowed_host():
             return self.respond(403, {"error": "Invalid host"})
-        route = urlsplit(self.path).path
+        parsed = urlsplit(self.path)
+        route = parsed.path
+        if route == "/" and parsed.query == "view=browser":
+            return self.respond(404, {"error": "Browser Mode is disabled"})
         if route == "/api/session":
-            return self.respond(200, {"token": TOKEN, "browserASR": self.browser_asr, "desktop": self.desktop})
+            return self.respond(200, {"token": TOKEN, "desktop": self.desktop})
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
             "/icon.svg": ("icon.svg", "image/svg+xml"),
@@ -209,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise
                     raise ValueError("เปิดไฟล์เสียงไม่ได้ โปรดตรวจสอบว่าไฟล์มีแทร็กเสียง") from error
                 state.update(stage="loading_asr", marker=Path(directory) / "stage")
-                self.run_job(state, [sys.executable, "-m", "sinwa.worker", str(wav),
+                self.run_job(state, [sys.executable, "-X", "utf8", "-m", "sinwa.worker", str(wav),
                                      str(result), json.dumps(options)], stderr, 3600)
                 self.respond(200, json.loads(result.read_text(encoding="utf-8")))
         finally:

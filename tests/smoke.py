@@ -13,6 +13,7 @@ from pathlib import Path
 def main():
     root = Path(__file__).resolve().parents[1]
     env = os.environ.copy()
+    env["PYTHONUTF8"] = "0"
     env["PYTHONPATH"] = str(root / "tests" / "fixtures")
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))

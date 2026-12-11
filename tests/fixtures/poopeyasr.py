@@ -1,3 +1,4 @@
+import sys
 import time
 from pathlib import Path
 
@@ -12,6 +13,7 @@ class Model:
         ]}
 
 def load(model=None, *, weights):
+    assert sys.flags.utf8_mode, "Start the worker with UTF-8 even if PYTHONUTF8=0"
     if model is not None:
         assert Path(model).name == "paxa"
     assert weights == "int8"

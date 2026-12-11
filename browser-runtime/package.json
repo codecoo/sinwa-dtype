@@ -1,7 +1,0 @@
-{
-  "name": "sinwa-browser-runtime",
-  "private": true,
-  "type": "module",
-  "scripts": { "prepare-assets": "node prepare.mjs" },
-  "dependencies": { "@paxalabs/poopeyasr": "0.2.0" }
-}
