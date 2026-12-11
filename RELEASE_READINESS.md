@@ -70,9 +70,9 @@ Backend ผูกกับ loopback และตรวจ Host, Origin และ
 
 - Python 12 รายการผ่าน รวมสถานะ/การยกเลิกงานข้อความและการตรวจว่า probe ผู้ให้บริการไม่ส่งบทถอด
 - Chromium บน Linux ผ่านไมค์และ Teams/Meet จำลอง, ไฟล์ WAV/M4A/MP4, การจับเวลา 60 นาทีแบบเร่ง, การแก้และส่งออก, ประวัติ, progress, ยกเลิก และ Browser Mode ร่วม backend เดิม ใช้ FFmpeg จริงและโมเดลจำลอง
-- Paxa และ pyannote จริงบน Linux ผ่านไฟล์สังเคราะห์ออฟไลน์พร้อมแคช Hugging Face ว่าง คืนบทถอด 8 ช่วงและ 2 ป้ายผู้พูด pyannote เตือนเรื่อง TorchCodec แต่เส้นทางในแอปส่ง waveform จาก SoundFile โดยตรงและรันจนจบ
+- Paxa และ pyannote จริงบน Linux ผ่านไฟล์สังเคราะห์ออฟไลน์พร้อมแคช Hugging Face ว่าง คืนบทถอด 8 ช่วงและ 2 ป้ายผู้พูด เมื่อเรียกผ่าน localhost พร้อมทั้งสองโมเดลและ FFmpeg คลิป 30 วินาทีใช้ประมาณ 50 วินาทีตั้งแต่รับไฟล์จนคืนผลใน Linux เครื่องทดสอบ pyannote เตือนเรื่อง TorchCodec แต่เส้นทางในแอปส่ง waveform จาก SoundFile โดยตรงและรันจนจบ
 - Chromium ใช้ Paxa WASM จากชุดไฟล์ในเครื่อง ถอดคลิปภาษาไทยจริงและส่งออก SRT ผ่านการทดสอบตรวจคำขอเครือข่ายแล้วไม่พบการอัปโหลดเสียง
 - Ollama จริงบน Linux คืนแท็ก Qwen2.5 1.5B และ Typhoon 2.1 Gemma 3 4B ทดสอบพบโมเดลที่ติดตั้งและปฏิเสธชื่อที่ไม่มี OpenAI/OpenRouter ใช้ผลจำลองสำหรับการตรวจการเชื่อมต่อรอบนี้
 - Benchmark เดิม Paxa แบบออฟไลน์บน Linux ได้ CER 0% จากภาษาไทยสังเคราะห์หนึ่งคลิป และ 19.2% จากภาษาอังกฤษสังเคราะห์สองเสียงหนึ่งคลิป ไฟล์ภาษาไทยสังเคราะห์วนซ้ำ 60 นาทีใช้ 203.6 วินาทีรวมโหลดโมเดล และ peak RSS ราว 860 MiB เฉพาะ Paxa ก่อน FFmpeg, แยกผู้พูด และสรุป
 - ทดสอบความหมายด้วย Ollama จริงในรอบก่อน Typhoon 2.1 Gemma 3 4B ผ่าน 1 ใน 4 กรณีจำแนกมติ/งานที่ทดสอบ Qwen2.5 1.5B เคยตกหล่นงานและเปลี่ยนชื่อหรือจำนวนในการแปล [ผลเดิม](TEST_REPORT.md)
-- Windows QA สร้าง Setup ใหม่ ตรวจแบบเงียบ โหลดโมเดลสองตัวใน Offline Setup เปิด WebView2 และเรียก health/Browser Mode จากบริการเดียวกัน [Windows CI](https://github.com/codecoo/sinwa-dtype/actions/runs/48704829801)
+- Windows QA ผ่านทั้งสอง Setup บน runner Windows 2025 ติดตั้งแบบเงียบ ตรวจ Python 3.12.10 x64 และ FFmpeg n8.1.4 โหลด Paxa และ pyannote จากชุดติดตั้งแบบออฟไลน์ เปิด WebView2 และเรียก health/Browser Mode จากบริการเดียวกัน ชุด Browser โฮสต์ Paxa ด้วย Python 32-bit บน runner x64 [Windows CI](https://github.com/codecoo/sinwa-dtype/actions/runs/48704829801) · [ตัวติดตั้ง QA](https://github.com/codecoo/sinwa-dtype/actions/runs/48704829801/artifacts/16484155444)
