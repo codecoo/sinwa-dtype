@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         run: |
           ./windows/Install.ps1 -Meetings -SkipShortcuts
-          & "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe" -c "import tkinter, sounddevice, pystray, poopeyasr, pyannote.audio"
+          & "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe" -c "import tkinter, sounddevice, pystray, poopeyasr, pyannote.audio; import sinwa.qt_view"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Unit and browser tests
         shell: pwsh

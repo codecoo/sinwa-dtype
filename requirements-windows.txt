@@ -3,4 +3,4 @@ sounddevice==0.5.6
 pystray==0.19.5
 Pillow>=10,<13
 pywebview==6.2.1
-PySide6-Addons==6.12.1
+PySide6-WebEngine==6.12.1.140
