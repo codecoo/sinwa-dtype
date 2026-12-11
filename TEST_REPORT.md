@@ -105,3 +105,7 @@
 ยังต้องลองบนเครื่องที่พบ WebView2 HRESULT `0x8007139F` ด้วยโปรไฟล์เดิม และทดสอบ Notepad พร้อมไมค์จริงบน Windows เครื่องผู้ใช้ หาก WebView2 เปิดไม่ได้ แอปจะลองโปรไฟล์สำรองและเปิดเบราว์เซอร์จากบริการเดิม ตรวจบันทึกภายใน `%LOCALAPPDATA%\SinwaDtype\webview.log`
 
 [ผล Windows CI](https://github.com/codecoo/sinwa-dtype/actions/runs/48728987498) · [ตัวติดตั้ง QA](https://github.com/codecoo/sinwa-dtype/actions/runs/48728987498/artifacts/16494565220)
+
+## รุ่น 0.1.9 QA · เปิดใช้งานต่อเมื่อ WebView2 ล้ม
+
+Windows CI ทดสอบเปิด WebView2 แบบปกติและทดสอบตัวติดตั้ง x64 โดยจำลองข้อความจาก callback `CreateCoreWebView2ControllerAsync` พร้อมรหัส `0x8007139F` ตัวเปิดปิดหน้าต่างที่ค้าง เปิด Browser Mode จากบริการ localhost เดิม บันทึก error ลงไฟล์ และจดจำการเปิดแบบเบราว์เซอร์ในการเปิดครั้งถัดไป ทดสอบเปิดข้าม WebView2 โดยตรงด้วยคำสั่งเดียวกับทางลัด **Start in browser** ผ่านด้วย การจำลองนี้ตรวจการกู้คืนของ Sinwa ส่วนสาเหตุจาก Runtime หรือ Windows บนเครื่องที่รายงานยังต้องตรวจจากเครื่องนั้น [Windows CI](https://github.com/codecoo/sinwa-dtype/actions/runs/48731769808) · [ตัวติดตั้ง QA](https://github.com/codecoo/sinwa-dtype/actions/runs/48731769808/artifacts/16495396699)
