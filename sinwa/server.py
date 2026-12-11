@@ -211,6 +211,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise
                     raise ValueError("เปิดไฟล์เสียงไม่ได้ โปรดตรวจสอบว่าไฟล์มีแทร็กเสียง") from error
                 state.update(stage="loading_asr", marker=Path(directory) / "stage")
+                # Paxa opens its UTF-8 config without an explicit encoding.
                 self.run_job(state, [sys.executable, "-X", "utf8", "-m", "sinwa.worker", str(wav),
                                      str(result), json.dumps(options)], stderr, 3600)
                 self.respond(200, json.loads(result.read_text(encoding="utf-8")))

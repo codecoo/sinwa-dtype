@@ -23,7 +23,7 @@ Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Window
 
 ## หน้าต่างเดียวและการอัดประชุม
 
-รุ่น x64 เปิดหน้าพิมพ์ด้วยเสียง ประชุม และตั้งค่าผ่าน Microsoft Edge WebView2 Runtime ถ้าเปิดไม่ได้ แอปจะลองโปรไฟล์แยกหนึ่งครั้ง ตรวจบันทึกที่ \`%LOCALAPPDATA%\SinwaDtype\webview.log\` หาก Runtime ขาดหรือเสียหาย ให้ซ่อมหรือติดตั้ง [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section) แล้วเลือก **Retry desktop window** จาก tray
+รุ่น x64 เปิดหน้าพิมพ์ด้วยเสียง ประชุม และตั้งค่าผ่าน Microsoft Edge WebView2 Runtime ถ้าเปิดไม่ได้ แอปจะลองโปรไฟล์แยกหนึ่งครั้ง ตรวจบันทึกที่ `%LOCALAPPDATA%\SinwaDtype\webview.log` หาก Runtime ขาดหรือเสียหาย ให้ซ่อมหรือติดตั้ง [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section) แล้วเลือก **Retry desktop window** จาก tray
 
 ตัวเปิด Windows และโปรเซสถอดเสียงกำหนด UTF-8 ตั้งแต่เริ่ม Python เพื่อให้อ่าน config โมเดลที่มีอักษรไทยได้แม้ Windows ใช้ code page อื่น
 
@@ -31,7 +31,7 @@ Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Window
 
 ### นำเข้าประวัติประชุม
 
-หากมีไฟล์ \`sinwa-meetings.json\` ที่ส่งออกจากรุ่นก่อน เปิด **ประชุม → นำเข้าประวัติ** แล้วเลือกไฟล์ ระบบข้ามรายการที่มี ID เดิม
+หากมีไฟล์ `sinwa-meetings.json` ที่ส่งออกจากรุ่นก่อน เปิด **ประชุม → นำเข้าประวัติ** แล้วเลือกไฟล์ ระบบข้ามรายการที่มี ID เดิม
 
 ไฟล์ประวัติมีบทถอด ชื่อผู้พูด และเวลา ค่าเริ่มต้นอัดประชุมได้ 60 นาทีต่อครั้งและเลือกได้ถึง 90 นาที เสียงที่อัดยังอยู่ในหน่วยความจำจนกดบันทึกไฟล์
 

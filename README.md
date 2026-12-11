@@ -14,7 +14,7 @@
 2. ยอมรับเงื่อนไขของ [Paxa PoopeyASR](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) ด้วยบัญชี Hugging Face ของคุณ หากจะใช้แยกผู้พูด ให้ยอมรับเงื่อนไขของ [pyannote Community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) ด้วย
 3. สร้าง virtual environment ติดตั้งแพ็กเกจ และเข้าสู่ระบบ Hugging Face
 
-บน Windows ให้ใช้ตัวติดตั้ง x64 หรือรัน \`windows/Install.ps1 -Meetings\` แล้วเปิดด้วย \`windows/Start-Sinwa.cmd\` รายละเอียดการตั้งค่าโมเดลอยู่ใน [คู่มือ Windows](windows/README.md)
+บน Windows ให้ใช้ตัวติดตั้ง x64 หรือรัน `windows/Install.ps1 -Meetings` แล้วเปิดด้วย `windows/Start-Sinwa.cmd` รายละเอียดการตั้งค่าโมเดลอยู่ใน [คู่มือ Windows](windows/README.md)
 
 บน Linux หรือ macOS
 
