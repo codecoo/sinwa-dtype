@@ -9,13 +9,14 @@ from contextlib import ExitStack
 WEBVIEW_INIT_FAILED = 73
 
 
-class InitializationFailure(logging.Handler):
-    def emit(self, record):
+class InitializationFailure(logging.Filter):
+    def filter(self, record):
         if record.levelno >= logging.ERROR and record.getMessage().startswith("WebView2 initialization failed"):
             # pywebview logs this callback error and leaves the WinForms window running.
             # This process owns only the UI; the parent keeps the local service alive.
             print(record.getMessage(), file=sys.stderr, flush=True)
             os._exit(WEBVIEW_INIT_FAILED)
+        return True
 
 
 def main():
@@ -24,9 +25,9 @@ def main():
     with ExitStack() as stack:
         if sys.platform == "win32":
             logger = logging.getLogger("pywebview")
-            handler = InitializationFailure()
-            logger.addHandler(handler)
-            stack.callback(logger.removeHandler, handler)
+            failure_filter = InitializationFailure()
+            logger.addFilter(failure_filter)
+            stack.callback(logger.removeFilter, failure_filter)
         if sys.platform == "darwin" and len(sys.argv) == 1:
             from pathlib import Path
             from threading import Thread

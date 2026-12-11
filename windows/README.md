@@ -1,4 +1,4 @@
-# Sinwa Dtype 0.1.9 · Windows Preview
+# Sinwa Dtype 0.1.10 · Windows Preview
 
 Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Windows 11
 
@@ -25,7 +25,7 @@ Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Window
 
 ## หน้าต่างเดียวและการอัดประชุม
 
-รุ่น x64 เปิดหน้าพิมพ์ด้วยเสียง ประชุม และตั้งค่าในหน้าต่างเดียวผ่าน Microsoft Edge WebView2 Runtime ใช้คีย์ลัด Windows จากแอปอื่นได้ตามเดิม ถ้า WebView2 แจ้ง initialization failed แอปจะเปิดเบราว์เซอร์ผ่านบริการเดิมทันที และจำโหมดนี้ไว้สำหรับครั้งถัดไป ใช้ Start Menu → Sinwa Dtype Preview → Start in browser เพื่อเปิดข้าม WebView2 ได้เอง หลังแก้ Runtime ให้เลือก Retry desktop window จาก tray เพื่อลองเปิดหน้าต่างอีกครั้ง ประวัติของโปรไฟล์ปกติยังอยู่ในที่เดิม ดูบันทึกข้อผิดพลาดที่ %LOCALAPPDATA%\SinwaDtype\webview.log หากเครื่อง Windows 10 ไม่มี WebView2 ให้ติดตั้ง [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section) หรือใช้ Browser Setup
+รุ่น x64 เปิดหน้าพิมพ์ด้วยเสียง ประชุม และตั้งค่าในหน้าต่างเดียวผ่าน Microsoft Edge WebView2 Runtime ใช้คีย์ลัด Windows จากแอปอื่นได้ตามเดิม ถ้า WebView2 แจ้ง initialization failed แอปจะลองโปรไฟล์แยกหนึ่งครั้ง แล้วเปิดเบราว์เซอร์ผ่านบริการเดิมหากยังเปิดไม่ได้ และจำโหมดที่ใช้ได้สำหรับครั้งถัดไป ใช้ Start Menu → Sinwa Dtype Preview → Start in browser เพื่อเปิดข้าม WebView2 ได้เอง หลังแก้ Runtime ให้เลือก Retry desktop window จาก tray เพื่อลองเปิดหน้าต่างอีกครั้ง ประวัติของโปรไฟล์ปกติยังอยู่ในที่เดิม ดูบันทึกข้อผิดพลาดที่ %LOCALAPPDATA%\SinwaDtype\webview.log หากเครื่อง Windows 10 ไม่มี WebView2 ให้ติดตั้ง [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section) หรือใช้ Browser Setup
 
 ในหน้าประชุม กด **อัดเสียงประชุม** เพื่อใช้ไมค์ หากเปิด **รวมเสียงที่แชร์จากแท็บหรือหน้าจอ** ให้เลือกแหล่งในหน้าต่างของระบบและเปิดแชร์เสียง ระบบบันทึกเฉพาะเสียง หยุดแล้วเลือกถอดเสียงหรือบันทึกไฟล์ได้ เสียงที่แชร์ขึ้นกับ WebView/เบราว์เซอร์และประเภทแหล่งที่เลือก บน Windows ให้ลองประชุมในแท็บ Edge/Chrome เมื่อช่องเลือกหน้าต่างไม่เสนอการแชร์เสียง แอปสร้างไฟล์เสียงผสมสำหรับถอด และให้ดาวน์โหลดแทร็กไมค์หรือเสียงที่แชร์แยกกัน
 

@@ -298,12 +298,17 @@ def main():
     root.withdraw()
     url = f"http://127.0.0.1:{server.server_port}/"
     window = None
-    browser_preferred = preferences.get("startup_view") == "browser"
+    # Recheck once after upgrading from the older WebView2 initialization path.
+    if preferences.get("startup_view") == "browser":
+        remember("startup_view", "desktop")
+        preferences["startup_view"] = "desktop"
+    preferred_view = preferences.get("startup_view", "desktop")
 
     def open_browser():
         address = url + "?view=browser"
         try:
             if webbrowser.open(address):
+                print(f"Opened Sinwa in browser: {address}", flush=True)
                 return
         except (OSError, webbrowser.Error):
             pass
@@ -311,9 +316,10 @@ def main():
         tray.notify(address, "เปิด Sinwa ในเบราว์เซอร์")
 
     def recover_in_browser():
-        nonlocal browser_preferred
-        browser_preferred = True
-        remember("startup_view", "browser")
+        nonlocal preferred_view
+        preferred_view = "browser-webview6"
+        remember("startup_view", preferred_view)
+        print("Both WebView2 profile attempts failed; opening browser mode.", flush=True)
         tray.notify("เปิดเบราว์เซอร์แทน ตรวจรายละเอียดใน webview.log",
                     "Sinwa Dtype ใช้โหมดเบราว์เซอร์")
         open_browser()
@@ -321,8 +327,10 @@ def main():
     def launch_view(recovery=False):
         nonlocal window
         desktop_connected.clear()
-        profile = storage / ("webview-recovery" if recovery else "webview")
+        profile = storage / ("webview-recovery-6" if recovery else "webview")
         with (storage / "webview.log").open("ab") as log:
+            log.write(f"\n[{time.strftime('%Y-%m-%d %H:%M:%S')}] Starting {profile.name}\n".encode("ascii"))
+            log.flush()
             window = subprocess.Popen([sys.executable, "-m", "sinwa.desktop_view", url, str(profile)],
                                       stdout=log, stderr=log,
                                       creationflags=subprocess.CREATE_NO_WINDOW)
@@ -331,12 +339,15 @@ def main():
         root.after(500, lambda: check_desktop_ready(process, recovery, deadline))
 
     def check_desktop_ready(process, recovery, deadline):
-        if process is not window or desktop_connected.is_set():
+        nonlocal preferred_view
+        if process is not window:
+            return
+        if desktop_connected.is_set():
+            if recovery and preferred_view != "recovery":
+                preferred_view = "recovery"
+                remember("startup_view", preferred_view)
             return
         code = process.poll()
-        if code == WEBVIEW_INIT_FAILED:
-            recover_in_browser()
-            return
         if code is None and time.monotonic() < deadline:
             root.after(500, lambda: check_desktop_ready(process, recovery, deadline))
             return
@@ -344,16 +355,18 @@ def main():
             process.terminate()
             root.after(250, lambda: check_desktop_ready(process, recovery, deadline))
             return
+        if code == WEBVIEW_INIT_FAILED:
+            print("WebView2 controller initialization failed.", flush=True)
         if not recovery:
             launch_view(recovery=True)
         else:
             recover_in_browser()
 
     def show():
-        if browser_preferred:
+        if preferred_view == "browser-webview6":
             open_browser()
         elif window is None or window.poll() is not None:
-            launch_view()
+            launch_view(recovery=preferred_view == "recovery")
         elif desktop_connected.is_set():
             user = ctypes.windll.user32
             user.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
@@ -483,7 +496,7 @@ def main():
                     "ถอดเสียงเสร็จแล้ว" if value else "ไม่พบคำพูด")
 
     def dispatch():
-        nonlocal active, browser_preferred
+        nonlocal active, preferred_view
         while not events.empty():
             action, payload = events.get_nowait()
             if action == "toggle":
@@ -495,7 +508,7 @@ def main():
             elif action == "open-browser":
                 open_browser()
             elif action == "retry-desktop":
-                browser_preferred = False
+                preferred_view = "desktop"
                 remember("startup_view", "desktop")
                 show()
             elif action == "record":

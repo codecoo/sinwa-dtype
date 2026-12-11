@@ -1,6 +1,5 @@
 """Exercise the installed launcher when pywebview reports controller initialization failure."""
 
-import json
 import os
 import socket
 import sqlite3
@@ -8,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 install = Path.cwd()
@@ -70,17 +68,28 @@ scratch.replace(target)
     url = f"http://127.0.0.1:{port}/?view=browser"
     assert launch(env, address) == url
     log = storage / "webview.log"
-    assert "0x8007139F" in log.read_text(encoding="utf-8")
+    failures = log.read_text(encoding="utf-8")
+    assert "Starting webview\n" in failures and "Starting webview-recovery-6\n" in failures
+    assert failures.count("0x8007139F") == 2, failures
     database = storage / "preferences.db"
     with sqlite3.connect(database) as preferences:
-        assert preferences.execute("select value from preferences where name='startup_view'").fetchone() == ("browser",)
+        assert preferences.execute("select value from preferences where name='startup_view'").fetchone() == (
+            "browser-webview6",
+        )
     preferences.close()
     saved_log = log.read_bytes()
     address.unlink()
     assert launch(env, address) == url
     assert log.read_bytes() == saved_log, "Second startup should skip WebView2"
     address.unlink()
+    with sqlite3.connect(database) as preferences:
+        preferences.execute("update preferences set value='browser' where name='startup_view'")
+    preferences.close()
+    assert launch(env, address) == url
+    upgraded_log = log.read_bytes()
+    assert len(upgraded_log) > len(saved_log), "Upgrading from 0.1.9 should retry WebView2"
+    address.unlink()
     database.unlink()
     assert launch(env, address, "--browser") == url
-    assert log.read_bytes() == saved_log, "Browser shortcut should skip WebView2"
-    print("PASS installed WebView2 0x8007139F fallback, remembered browser mode and browser shortcut")
+    assert log.read_bytes() == upgraded_log, "Browser shortcut should skip WebView2"
+    print("PASS WebView2 profile retry, 0x8007139F fallback, 0.1.9 migration and browser shortcut")
