@@ -80,10 +80,11 @@ Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Window
 $SinwaCases = (Resolve-Path '.\cases.json').Path
 $SinwaReport = Join-Path (Get-Location) 'sinwa-benchmark.json'
 $SinwaInstall = Join-Path $env:LOCALAPPDATA 'Programs\Sinwa Dtype Preview'
-$env:PYTHONHOME = Join-Path $SinwaInstall 'windowsuntime-x64'
+$env:PYTHONHOME = Join-Path $SinwaInstall 'windows\runtime-x64'
 $env:PYTHONNOUSERSITE = '1'
 $env:PYTHONUTF8 = '1'
 $env:HF_HUB_OFFLINE = '1'
+$env:PYTHAINLP_DATA = Join-Path $env:LOCALAPPDATA 'SinwaDtype\pythainlp'
 Push-Location $SinwaInstall
 try {
     & "$env:PYTHONHOME\python.exe" -m sinwa.benchmark $SinwaCases --output $SinwaReport
