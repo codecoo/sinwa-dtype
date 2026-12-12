@@ -13,8 +13,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TESTED_RUN: '49000540775'
-      TESTED_SHA: 977dff0d64dd1862c7c0f38131e0307d02f56b98
+      TESTED_RUN: '49001062795'
+      TESTED_SHA: 242834bf234979a069a3ac275b0289693ac5d478
       RELEASE_TAG: v0.1.14-preview.1
     steps:
       - name: Check the exact successful Windows run
@@ -30,7 +30,7 @@ jobs:
           name: SinwaDtype-windows-x64
           path: dist
           github-token: ${{ github.token }}
-          run-id: '49000540775'
+          run-id: '49001062795'
       - name: Checksum the installer and stage a draft release
         shell: bash
         run: |
@@ -52,7 +52,7 @@ jobs:
           - Meetings remember a separate microphone choice, retain full audio alongside screen video, and remove linked recovery recordings when you delete an archived meeting.
           - Long Thai transcripts can reach the meeting-summary batching step.
 
-          Source commit `977dff0d64dd1862c7c0f38131e0307d02f56b98`. [Windows CI and install smoke tests](https://github.com/codecoo/sinwa-dtype/actions/runs/49000540775).
+          Source commit `242834bf234979a069a3ac275b0289693ac5d478`. [Windows CI and install smoke tests](https://github.com/codecoo/sinwa-dtype/actions/runs/49001062795).
 
           Draft for testing. Physical Windows microphones, live Teams and Meet calls, and the third-party binaries in this installer still need review before public distribution.
           NOTES
