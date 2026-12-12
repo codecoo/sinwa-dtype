@@ -131,13 +131,16 @@ class WindowsCaptureTests(unittest.TestCase):
         sounddevice = SimpleNamespace(
             query_devices=lambda *args: {"default_samplerate": 16000}, InputStream=Microphone,
         )
-        with patch.dict(sys.modules, {"sounddevice": sounddevice}), patch(
+        with patch.dict(sys.modules, {
+            "sounddevice": sounddevice, "scipy": SimpleNamespace(),
+            "scipy.signal": SimpleNamespace(resample_poly=Mock(side_effect=AssertionError("Unexpected resampling"))),
+        }), patch(
             "sinwa.windows.asr_model", return_value=Mock(stream=Mock(return_value=live)),
         ):
             capture = threading.Thread(target=capture_audio, args=(events.put, stop, cancel, [], None, None))
             capture.start()
             try:
-                self.assertTrue(feeding.wait(2))
+                self.assertTrue(feeding.wait(2), list(events.queue))
                 if discard:
                     cancel.set()
                 stop.set()
@@ -189,11 +192,14 @@ class WindowsCaptureTests(unittest.TestCase):
         sounddevice = SimpleNamespace(
             query_devices=lambda *args: {"default_samplerate": 16000}, InputStream=Microphone,
         )
-        with patch.dict(sys.modules, {"sounddevice": sounddevice}), patch(
+        with patch.dict(sys.modules, {
+            "sounddevice": sounddevice, "scipy": SimpleNamespace(),
+            "scipy.signal": SimpleNamespace(resample_poly=Mock(side_effect=AssertionError("Unexpected resampling"))),
+        }), patch(
             "sinwa.windows.asr_model", return_value=Mock(stream=Mock(return_value=live)),
         ), patch("sinwa.windows.time", SimpleNamespace(monotonic=lambda: clock[0], time=time.time)):
             capture_audio(events.put, stop, cancel, [], None, None)
-        self.assertEqual(live.feed.call_count, 2)
+        self.assertEqual(live.feed.call_count, 2, list(events.queue))
         self.assertAlmostEqual(live.feed.call_args.args[0].size, 800, delta=1)
         self.assertEqual(list(events.queue)[-1], ("result", (None, "Last word")))
 
