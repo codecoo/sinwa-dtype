@@ -246,7 +246,7 @@ async function toggleMic(meeting = false, automatic = false) {
     $('mic-state').textContent = 'กำลังอัดเสียง';
     $('mic').setAttribute('aria-label', 'หยุดอัดเสียง');
     $('mic').querySelector('use').setAttribute('href', '#i-stop');
-    if (meeting) $('record-meeting').textContent = 'หยุดอัดเสียงประชุม';
+    if (meeting) setMeetingRecordIcon(true);
     status('');
   } catch (error) {
     for (const source of [stream, shared]) source?.getTracks().forEach(track => track.stop());
@@ -265,7 +265,7 @@ function releaseMic(entry) {
     source?.getTracks().forEach(track => track.stop());
   }
   if (entry.mixer) void entry.mixer.close();
-  $('record-meeting').textContent = 'อัดเสียงประชุม';
+  setMeetingRecordIcon(false);
   capture = null;
   renderActivity();
   $('recording-bar').hidden = true;
@@ -548,6 +548,12 @@ for (const field of ['vocabulary']) {
 }
 
 $('mic').onclick = () => toggleMic();
+function setMeetingRecordIcon(active) {
+  const button = $('record-meeting');
+  button.querySelector('use').setAttribute('href', active ? '#i-stop' : '#i-mic');
+  button.querySelector('span').textContent = active ? 'หยุดอัดเสียงประชุม' : 'อัดเสียงประชุม';
+}
+
 $('record-meeting').onclick = () => toggleMic(true);
 function downloadFile(file, name) {
   const link = document.createElement('a');

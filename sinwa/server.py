@@ -67,6 +67,7 @@ class Handler(BaseHTTPRequestHandler):
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
             "/icon.svg": ("icon.svg", "image/svg+xml"),
+            "/brand.png": ("brand.png", "image/png"),
             "/style.css": ("style.css", "text/css; charset=utf-8"),
             "/app.js": ("app.js", "text/javascript; charset=utf-8"),
         }
