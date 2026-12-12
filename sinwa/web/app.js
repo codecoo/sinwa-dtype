@@ -1,4 +1,4 @@
-import { draftRecording, listDrafts, localLibrary, meetingMedia, removeDraft, restoreDraft } from './meeting-media.js';
+import { draftRecording, listDrafts, localLibrary, meetingMedia, removeDraft, removeMeetingMedia, restoreDraft } from './meeting-media.js';
 import { applyLanguage, localizeMessage, tr } from './language.js';
 
 const $ = (id) => document.getElementById(id);
@@ -38,6 +38,9 @@ let requestingMic = false;
 let rows = [];
 let playerUrl;
 let reviewMedia;
+let reviewVideo;
+let reviewDraftId;
+const finishingDrafts = new Map();
 let historyOpenRequest = 0;
 let meetingId;
 let meetingName = 'meeting';
@@ -421,8 +424,15 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
       }
       if (recordVideo && !shared.getVideoTracks().length) throw new Error(tr("Select a screen or window to record."));
     }
-    const deviceId = native ? '' : $('device').value;
-    stream = await navigator.mediaDevices.getUserMedia({audio: deviceId ? {deviceId: {exact: deviceId}} : true});
+    const deviceId = $(native ? 'meeting-device' : 'device').value;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({audio: deviceId ? {deviceId: {exact: deviceId}} : true});
+    } catch (error) {
+      if (deviceId && ['NotFoundError', 'OverconstrainedError'].includes(error.name)) {
+        throw new Error(tr("The selected microphone is unavailable. Choose one in Settings."));
+      }
+      throw error;
+    }
     if (automatic && (detectedMeetingId !== meetingId || !$('auto-meeting').checked)) {
       throw new Error(tr("Automatic recording was cancelled."));
     }
@@ -495,10 +505,14 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
       const nativeTrack = entry.outputSession ? api('/api/desktop/loopback-stop',
         JSON.stringify({id: entry.outputSession, discard: entry.discard})).catch(error => ({error: error.message})) :
         Promise.resolve({});
-      if (entry.draft) void entry.draft.finish(entry.discard).catch(error => status(error.message, true)).finally(() => {
-        activeDrafts.delete(entry.draftId);
-        if (!$('meetings').hidden) void renderDrafts();
-      });
+      if (entry.draft) {
+        const done = entry.draft.finish(entry.discard).catch(error => status(error.message, true)).finally(() => {
+          activeDrafts.delete(entry.draftId);
+          finishingDrafts.delete(entry.draftId);
+          if (!$('meetings').hidden) void renderDrafts();
+        });
+        finishingDrafts.set(entry.draftId, done);
+      }
       if (!entry.discard && entry.chunks.length) {
         if (meeting) {
           recordingFile = new File(entry.chunks, name, {type: recorder.mimeType});
@@ -536,12 +550,13 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
           });
           $('save-recording').hidden = false;
           $('transcribe-recording').hidden = false;
-          $('transcribe-recording').disabled = Boolean(entry.outputSession);
+          const finishingMedia = Boolean(entry.outputSession || video);
+          $('transcribe-recording').disabled = finishingMedia;
           finished();
           status(tr(entry.interrupted ? "Recording interrupted. Save or transcribe the audio captured so far." :
             "Recording complete. Transcribe it or save the audio."), Boolean(entry.interrupted));
-          if (entry.outputSession || $('auto-transcribe').checked) await supplements;
-          $('transcribe-recording').disabled = false;
+          if (finishingMedia || $('auto-transcribe').checked) await supplements;
+          if (recordingFile === captured) $('transcribe-recording').disabled = false;
           if ($('auto-transcribe').checked && !entry.interrupted) {
             if (recordingFile === captured) await processMeeting(captured, $('auto-summary').checked);
           }
@@ -649,16 +664,12 @@ function meetingPlayer() {
   return $('video-player').hidden ? $('player') : $('video-player');
 }
 
-function showMeeting(data, file, saved) {
-  historyOpenRequest++;
-  rows = data.rows;
-  resetDictionaryUndo('meeting');
-  const warning = (data.warnings || []).map(warning => tr(warning)).join(' ');
-  setText('speaker-warning', warning);
-  $('speaker-warning').hidden = !warning;
-  meetingId = saved?.id || crypto.randomUUID();
-  meetingName = saved?.name || file.name.replace(/\.[^.]+$/, '') || 'meeting';
-  reviewMedia = file;
+function playbackFile() {
+  return $('review-playback').value === 'video' && reviewVideo ? reviewVideo : reviewMedia;
+}
+
+function updateMeetingPlayback() {
+  const file = playbackFile();
   if (playerUrl) URL.revokeObjectURL(playerUrl);
   playerUrl = file ? URL.createObjectURL(file) : null;
   const hasVideo = file?.type.startsWith('video/') ||
@@ -676,7 +687,26 @@ function showMeeting(data, file, saved) {
   $('capture-frame').hidden = !playerUrl || !hasVideo;
   $('share-media').hidden = !file || !navigator.canShare?.({files: [file]});
   $('export-media').hidden = !playerUrl;
-  $('retain-media-label').hidden = !playerUrl || Boolean(saved);
+}
+
+$('review-playback').onchange = updateMeetingPlayback;
+
+function showMeeting(data, {primary, video, draftId} = {}, saved) {
+  historyOpenRequest++;
+  rows = data.rows;
+  resetDictionaryUndo('meeting');
+  const warning = (data.warnings || []).map(warning => tr(warning)).join(' ');
+  setText('speaker-warning', warning);
+  $('speaker-warning').hidden = !warning;
+  meetingId = saved?.id || crypto.randomUUID();
+  meetingName = saved?.name || primary?.name?.replace(/\.[^.]+$/, '') || 'meeting';
+  reviewMedia = primary;
+  reviewVideo = video;
+  reviewDraftId = saved?.draftId || draftId;
+  $('review-playback').value = 'primary';
+  $('review-playback-choice').hidden = !primary || !video;
+  updateMeetingPlayback();
+  $('retain-media-label').hidden = !primary || Boolean(saved);
   $('retain-media').checked = false;
   $('follow-up-draft').value = '';
   $('follow-up-to').value = '';
@@ -694,10 +724,14 @@ function showMeeting(data, file, saved) {
     const item = document.createElement('div');
     item.className = 'row';
     const seek = document.createElement('button');
-    seek.disabled = !file;
+    seek.disabled = !primary;
     seek.type = 'button';
     seek.textContent = time(row.start);
     seek.addEventListener('click', () => {
+      if ($('review-playback').value === 'video') {
+        $('review-playback').value = 'primary';
+        updateMeetingPlayback();
+      }
       meetingPlayer().currentTime = row.start;
       meetingPlayer().play().catch(() => status(tr("This window cannot play the original file."), true));
     });
@@ -942,6 +976,7 @@ function resetModelList() {
 
 function showProvider() {
   const local = $('provider').value === 'local';
+  $('ollama-help').hidden = !local;
   $('remote-settings').hidden = local;
   $('free-router-help').hidden = $('provider').value !== 'openrouter';
   $('manual-model').hidden = local;
@@ -1235,6 +1270,7 @@ $('recover-recording').onclick = async () => {
     $('save-native-audio').hidden = true;
     $('save-tracks').hidden = $('save-video').hidden = true;
     $('save-recording').hidden = $('transcribe-recording').hidden = false;
+    $('transcribe-recording').disabled = false;
     status(tr("Audio recovered. Download it or transcribe the recording."));
     await renderDrafts();
   } catch (error) {
@@ -1407,14 +1443,17 @@ $('clear-clips').onclick = async () => {
 };
 
 $('export-media').onclick = () => {
-  if (reviewMedia) downloadFile(reviewMedia, reviewMedia.name);
-  if (reviewMedia && reviewMedia === recordingVideo) videoDownloadRequested = true;
-  if (reviewMedia && reviewMedia === recordingFile) recordingDownloadRequested = true;
+  const file = playbackFile();
+  if (!file) return;
+  downloadFile(file, file.name);
+  if (file === recordingVideo) videoDownloadRequested = true;
+  if (file === recordingFile) recordingDownloadRequested = true;
 };
 $('share-media').onclick = async () => {
-  if (!reviewMedia || !navigator.canShare?.({files: [reviewMedia]})) return;
+  const file = playbackFile();
+  if (!file || !navigator.canShare?.({files: [file]})) return;
   try {
-    await navigator.share({files: [reviewMedia]});
+    await navigator.share({files: [file]});
   } catch (error) {
     if (error.name !== 'AbortError') status(tr("Could not share this recording. Download it instead."), true);
   }
@@ -1482,8 +1521,11 @@ $('mic-file').onchange = () => {
 };
 async function processMeeting(file, automaticSummary = false) {
   if (!file) return status(tr("Choose a meeting file."), true);
-  const playable = file === recordingFile && recordingVideo ? recordingVideo : file;
-  const done = await transcribe(file, true, data => showMeeting(data, playable), {engine: activeAsrEngine, loopback: file === recordingFile ? recordingLoopback : undefined});
+  const recorded = file === recordingFile;
+  const media = {primary: file, video: recorded ? recordingVideo : undefined,
+    draftId: recorded ? recordingDraftId : undefined};
+  const done = await transcribe(file, true, data => showMeeting(data, media),
+    {engine: activeAsrEngine, loopback: recorded ? recordingLoopback : undefined});
   if (!done || !automaticSummary || !rows.some(row => row.text.trim())) return;
   const model = savedModel('local');
   if (!model) return status(tr("Transcript ready. Select a local Ollama model to summarize."));
@@ -1646,21 +1688,43 @@ $('export').onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-$('devices').onclick = async () => {
+const meetingDevice = $('meeting-device');
+const savedMeetingDevice = localStorage.getItem('sinwa-meeting-device');
+if (savedMeetingDevice) {
+  const saved = new Option(tr("Previously selected microphone"), savedMeetingDevice);
+  saved.dataset.i18n = "Previously selected microphone";
+  meetingDevice.add(saved);
+  meetingDevice.value = savedMeetingDevice;
+}
+meetingDevice.onchange = () => localStorage.setItem('sinwa-meeting-device', meetingDevice.value);
+
+async function refreshMicrophones(select) {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({audio: true});
     const devices = await navigator.mediaDevices.enumerateDevices();
-    $('device').replaceChildren(new Option(tr("System default microphone"), ''));
+    const selected = select.value;
+    const defaultOption = new Option(tr("System default microphone"), '');
+    defaultOption.dataset.i18n = "System default microphone";
+    select.replaceChildren(defaultOption);
     for (const device of devices.filter(item => item.kind === 'audioinput' && item.deviceId !== 'default')) {
-      $('device').add(new Option(device.label || tr("Microphone"), device.deviceId));
+      if (device.deviceId) select.add(new Option(device.label || tr("Microphone"), device.deviceId));
     }
+    if (selected && ![...select.options].some(option => option.value === selected)) {
+      const unavailable = new Option(tr("Previously selected microphone"), selected);
+      unavailable.dataset.i18n = "Previously selected microphone";
+      select.add(unavailable);
+    }
+    select.value = selected;
   } catch (error) {
     status(error.message, true);
   } finally {
     stream?.getTracks().forEach(track => track.stop());
   }
-};
+}
+
+$('devices').onclick = () => refreshMicrophones($('device'));
+$('meeting-devices').onclick = () => refreshMicrophones(meetingDevice);
 
 document.addEventListener('keydown', event => {
   if (!native && !event.repeat && event.altKey && event.shiftKey && event.code === 'KeyD') {
@@ -1725,7 +1789,8 @@ function readHistoryArchive(value) {
 }
 
 $('export-history').onclick = () => {
-  const archive = {format: historyKey, version: 1, meetings: savedMeetings()};
+  const meetings = savedMeetings().map(({draftId, ...meeting}) => meeting);
+  const archive = {format: historyKey, version: 1, meetings};
   downloadFile(new Blob([JSON.stringify(archive)], {type: 'application/json'}), 'sinwa-meetings.json');
 };
 $('import-history').onclick = () => $('history-file').click();
@@ -1755,25 +1820,40 @@ $('history-file').onchange = async () => {
 };
 
 $('save').onclick = async () => {
+  if ($('delete-saved').disabled) return;
   $('save').disabled = true;
   try {
     const id = meetingId;
     const media = reviewMedia;
+    const video = reviewVideo;
+    const draftId = reviewDraftId;
     const name = meetingName;
     const notes = {
       summary: $('summary').value, translation: $('meeting-translation').value, sources: summarySources,
     };
-    const record = {id, name, rows: rows.map(row => ({...row})), notes};
+    const record = {id, name, rows: rows.map(row => ({...row})), notes, ...(draftId ? {draftId} : {})};
     const retain = $('retain-media').checked && media;
     if (retain) {
-      await meetingMedia('readwrite', store => store.put(media, id));
-      if (media === recordingFile) recordingDownloadRequested = true;
-      if (media === recordingVideo) videoDownloadRequested = true;
+      await meetingMedia('readwrite', store => store.put(video ? {primary: media, video} : media, id));
     }
     const saved = savedMeetings().filter(item => item.id !== id);
     saved.unshift(record);
     localStorage.setItem(historyKey, JSON.stringify(saved));
     renderHistory();
+    if (retain) {
+      if (media === recordingFile) recordingDownloadRequested = true;
+      if (video && video === recordingVideo) videoDownloadRequested = true;
+      if (draftId) {
+        await finishingDrafts.get(draftId);
+        try {
+          await removeDraft(draftId);
+        } catch {
+          void renderDrafts();
+          return status(tr("Meeting saved. Its recovery copy could not be removed."), true);
+        }
+        void renderDrafts();
+      }
+    }
     status(tr(retain ? "Meeting and recording saved on this device." :
       "Meeting saved to history. Save the audio separately."));
   } catch (error) {
@@ -1793,29 +1873,60 @@ $('open-saved').onclick = async () => {
   } catch {
     // The transcript may still be read when this OS profile cannot open the media store.
   }
-  if (request === historyOpenRequest) showMeeting(saved, media, saved);
+  if (request === historyOpenRequest) showMeeting(saved, media instanceof Blob ? {primary: media} : media || {}, saved);
 };
+
+function recordingStem(name) {
+  if (typeof name !== 'string') return;
+  const stem = name.replace(/(?:-screen)?\.(?:webm|m4a|mp4)$/i, '').replace(/-screen$/, '');
+  return /^meeting-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z$/.test(stem) ? stem : undefined;
+}
+
+async function linkedDraftId(saved) {
+  if (saved.draftId) return saved.draftId;
+  // Older entries have no ID. A name match alone needs an explicit choice.
+  const stem = recordingStem(saved.name);
+  if (!stem || savedMeetings().some(other => other.id !== saved.id && recordingStem(other.name) === stem)) return;
+  const drafts = (await listDrafts()).filter(draft => recordingStem(draft.name) === stem);
+  if (drafts.length !== 1) return;
+  const media = await meetingMedia('readonly', store => store.get(saved.id));
+  if (media instanceof Blob && recordingStem(media.name) === stem) return drafts[0].id;
+  if (window.confirm(tr("This older meeting has a recovery copy with the same name. Delete it too?"))) return drafts[0].id;
+}
 
 $('delete-saved').onclick = async () => {
   const id = $('saved-meetings').value;
+  const saved = savedMeetings().find(entry => entry.id === id);
+  if (!saved || $('save').disabled) return;
+  let draftId;
+  $('delete-saved').disabled = true;
   try {
-    await meetingMedia('readwrite', store => store.delete(id));
+    draftId = await linkedDraftId(saved);
+    await finishingDrafts.get(draftId);
+    await removeMeetingMedia(id, draftId);
+    localStorage.setItem(historyKey, JSON.stringify(savedMeetings().filter(item => item.id !== id)));
   } catch {
     status(tr("Could not remove the local recording."), true);
     return;
+  } finally {
+    $('delete-saved').disabled = false;
   }
-  localStorage.setItem(historyKey, JSON.stringify(savedMeetings().filter(item => item.id !== id)));
+  if (draftId && recordingDraftId === draftId) {
+    const output = recordingLoopback;
+    recordingDraftId = recordingFile = recordingVideo = recordingLoopback = undefined;
+    recordingTracks = [];
+    for (const control of ['save-recording', 'transcribe-recording', 'save-native-audio', 'save-video',
+      'save-tracks', 'recording-protection']) $(control).hidden = true;
+    if (output) void api('/api/desktop/loopback-stop', JSON.stringify({id: output.id, discard: true}))
+      .catch(error => status(error.message, true));
+  }
   if (meetingId === id) {
-    if (playerUrl) URL.revokeObjectURL(playerUrl);
-    playerUrl = null;
-    reviewMedia = null;
-    for (const player of [$('player'), $('video-player')]) {
-      player.removeAttribute('src');
-      player.load();
-    }
+    reviewMedia = reviewVideo = reviewDraftId = undefined;
+    updateMeetingPlayback();
     $('review').hidden = true;
   }
   renderHistory();
+  void renderDrafts();
   status(tr("Saved item deleted"));
 };
 
@@ -1895,8 +2006,11 @@ async function pollDesktop() {
         void desktopCommand('settings', {interface_language: interfaceLanguage.value});
       }
       $('meeting-automation').hidden = false;
+      $('meeting-microphone-settings').hidden = false;
       $('hotkey').value = state.hotkey;
       $('vocabulary').value = state.vocabulary;
+      $('device-label').dataset.i18n = "Dictation microphone";
+      setText('device-label', tr("Dictation microphone"));
       $('devices').hidden = true;
       $('device').replaceChildren(...state.devices.map(([name]) => new Option(tr(name), name)));
       $('device').value = state.device;

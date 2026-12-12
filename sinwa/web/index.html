@@ -163,6 +163,7 @@
       </section>
       <div id="recovery-recordings" class="card" hidden>
         <h2 data-i18n="Recording recovery">Recording recovery</h2>
+        <p class="muted" data-i18n="Standalone recovery copies can be deleted here.">Standalone recovery copies can be deleted here.</p>
         <label for="recording-drafts" data-i18n="Local audio copies">Local audio copies</label>
         <div class="actions">
           <select id="recording-drafts"></select>
@@ -190,6 +191,13 @@
         <h2 data-i18n="Transcript">Transcript</h2>
         <p class="muted" data-i18n="Review speaker names and transcript text, then generate an editable summary.">Review speaker names and transcript text, then generate an editable summary.</p>
         <p id="speaker-warning" role="status" class="muted" hidden></p>
+        <label id="review-playback-choice" for="review-playback" hidden>
+          <span data-i18n="Playback source">Playback source</span>
+          <select id="review-playback">
+            <option value="primary" data-i18n="Full recording audio">Full recording audio</option>
+            <option value="video" data-i18n="Screen recording video">Screen recording video</option>
+          </select>
+        </label>
         <audio id="player" controls preload="metadata"></audio>
         <video id="video-player" controls preload="metadata" hidden></video>
         <div class="actions">
@@ -323,6 +331,7 @@
         <div class="settings-fields">
         <label for="provider"><span data-i18n="Provider">Provider</span></label>
         <select id="provider"><option value="local" data-i18n="Local Ollama">Local Ollama</option><option value="openai">OpenAI API</option><option value="openrouter">OpenRouter</option></select>
+        <p id="ollama-help" class="muted" hidden data-i18n="Open Ollama. To install a model, run ollama pull MODEL in PowerShell, then select Load models.">Open Ollama. To install a model, run ollama pull MODEL in PowerShell, then select Load models.</p>
         <div id="remote-settings" hidden>
           <p id="free-router-help" class="muted" hidden><span data-i18n="OpenRouter Free is recommended without Ollama. It requires an API key and is subject to availability and quotas.">OpenRouter Free is recommended without Ollama. It requires an API key and is subject to availability and quotas.</span> <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer" data-i18n="Get an API key">Get an API key</a></p>
           <label for="provider-key"><span data-i18n="API key for this session">API key for this session</span></label>
@@ -359,10 +368,15 @@
       <div class="settings-section">
         <h2><span data-i18n="Microphone &amp; dictation">Microphone &amp; dictation</span></h2>
         <div class="settings-fields">
-        <label for="device"><span data-i18n="Microphone">Microphone</span></label>
+        <label for="device"><span id="device-label" data-i18n="Microphone">Microphone</span></label>
         <select id="device"><option value="" data-i18n="System default microphone">System default microphone</option></select>
         <label id="desktop-hotkey" hidden><span data-i18n="Shortcut Ctrl + Alt +">Shortcut Ctrl + Alt +</span> <input id="hotkey" maxlength="1" size="2"></label>
         <button id="devices" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg> <span data-i18n="Find microphones">Find microphones</span></button>
+        <div id="meeting-microphone-settings" hidden>
+          <label for="meeting-device" data-i18n="Meeting microphone">Meeting microphone</label>
+          <select id="meeting-device"><option value="" data-i18n="System default microphone">System default microphone</option></select>
+          <button id="meeting-devices" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg> <span data-i18n="Find meeting microphones">Find meeting microphones</span></button>
+        </div>
         <div id="shortcut-mode-settings" hidden>
           <label for="shortcut-activation" data-i18n="Shortcut activation">Shortcut activation</label>
           <select id="shortcut-activation">

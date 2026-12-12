@@ -19,13 +19,15 @@ from .asr_cache import TranscriptCache
 from .asr_process import FileWorker, WorkerLost
 from .health import startup_health
 from .live_caption import CHUNK_BYTES, CaptionService
-from .providers import REMOTE, available_models, connection_check, installed_models, local_model, read_json, remote_generate
+from .providers import REMOTE, available_models, connection_check, installed_models, local_model, ollama_generate, remote_generate
 from .windows_loopback import mix_filter
 from .meet_companion import MeetCompanion, extension_origin
 from .meeting_summary import SCHEMA, chunks, source_rows, verified_items
 
 WEB = Path(__file__).with_name("web")
 MAX_AUDIO = 256 * 1024 * 1024
+MAX_TEXT_REQUEST = 200_000
+MAX_SUMMARY_REQUEST = 2 * 1024 * 1024
 JOBS = {}
 TEXT_JOBS = {}
 LOCK = threading.Lock()
@@ -436,10 +438,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def text_task(self, state):
         buffer = io.BytesIO()
-        self.read_body(buffer, 200_000)
+        self.read_body(buffer, MAX_SUMMARY_REQUEST)
         request = json.loads(buffer.getvalue())
         if not isinstance(request, dict):
             raise ValueError("รูปแบบคำขอไม่ถูกต้อง")
+        if request.get("task") != "summary" and buffer.tell() > MAX_TEXT_REQUEST:
+            raise ValueError("ขนาดไฟล์ไม่ถูกต้องหรือเกินขีดจำกัด")
         instructions = {
             "polish": "Polish wording in its original language. Keep the meaning, names, quantities, dates and deadlines exactly as stated. Return only the revised text.",
             "th": "Translate to Thai. Preserve names, numbers and meaning. Return only the translation.",
@@ -521,15 +525,7 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def generate_text(payload, *, timeout=180):
-        try:
-            output = read_json(OLLAMA, payload, timeout=timeout)
-        except (OSError, ValueError):
-            raise ValueError("เรียก Ollama ไม่สำเร็จ โปรดตรวจว่าเปิด Ollama และดาวน์โหลดโมเดลแล้ว") from None
-        if not isinstance(output, dict) or not isinstance(output.get("response"), str):
-            raise ValueError("Ollama ส่งผลลัพธ์ผิดรูปแบบ")
-        if output.get("done_reason") == "length":
-            raise ValueError("ผลลัพธ์ถูกตัดก่อนจบ ลองแบ่งข้อความหรือเลือกโมเดลอื่น")
-        return output["response"]
+        return ollama_generate(OLLAMA, payload, timeout=timeout)
 
 
 def main():

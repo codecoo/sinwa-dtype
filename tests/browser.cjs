@@ -326,6 +326,18 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     let automaticSummary;
     const desktopPage = await context.newPage();
     desktopPage.on('pageerror', error => errors.push(error.message));
+    await desktopPage.addInitScript(() => {
+      const record = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      window.meetingInputs = [];
+      navigator.mediaDevices.getUserMedia = options => {
+        window.meetingInputs.push(options);
+        return record({audio: true});
+      };
+      navigator.mediaDevices.enumerateDevices = async () => [
+        {kind: 'audioinput', deviceId: 'default', label: 'Default microphone'},
+        {kind: 'audioinput', deviceId: 'usb-mic', label: 'USB meeting microphone'},
+      ];
+    });
     await desktopPage.route('**/api/session', route => route.fulfill({json:{
       token:'test', desktop:true,
     }}));
@@ -365,6 +377,10 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await desktopPage.goto(baseUrl);
     assert.equal(await desktopPage.locator('html').getAttribute('lang'), 'th');
     await desktopPage.locator('[data-panel=settings]').click();
+    await desktopPage.locator('#meeting-devices').click();
+    await desktopPage.locator('#meeting-device').selectOption('usb-mic');
+    assert.equal(await desktopPage.evaluate(() => localStorage.getItem('sinwa-meeting-device')), 'usb-mic');
+    assert.equal(await desktopPage.locator('#device').inputValue(), 'System default');
     await desktopPage.locator('#meeting-automation').waitFor();
     await desktopPage.locator('#provider').selectOption('local');
     assert.equal(await desktopPage.locator('#recording-bar').isVisible(),false);
@@ -433,6 +449,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.equal(await desktopPage.locator('#recording-bar').isVisible(), false);
     meetingWindows = [{id:'meet-1', app:'Google Meet', confirmed:true}];
     await desktopPage.locator('#recording-bar').waitFor();
+    assert.deepEqual(await desktopPage.evaluate(() => window.meetingInputs.at(-1)), {audio:{deviceId:{exact:'usb-mic'}}});
     assert.equal(await desktopPage.locator('body').getAttribute('data-phase'),'recording');
     await desktopPage.waitForTimeout(600);
     meetingWindows = [{id:'meet-1', app:'Google Meet'}, {id:'zoom-1', app:'Zoom'}];
@@ -594,6 +611,9 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.match(videoDownload.suggestedFilename(), /-screen[.](mp4|webm)$/);
     assert.ok((await fs.stat(await videoDownload.path())).size > 0);
     await featurePage.locator('#transcribe-recording').click();
+    await featurePage.locator('#player').waitFor();
+    assert.equal(await featurePage.locator('#review-playback').inputValue(), 'primary');
+    await featurePage.locator('#review-playback').selectOption('video');
     await featurePage.locator('#video-player').waitFor();
     await featurePage.waitForFunction(() => document.querySelector('#video-player').readyState >= 2);
     const [screenshot] = await Promise.all([
@@ -606,9 +626,15 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await featurePage.reload();
     await featurePage.locator('[data-panel=meetings]').click();
     await featurePage.locator('#open-saved').click();
+    await featurePage.locator('#player').waitFor();
+    assert.equal(await featurePage.locator('#review-playback').inputValue(), 'primary');
+    await featurePage.locator('#review-playback').selectOption('video');
     await featurePage.locator('#video-player').waitFor();
     await featurePage.waitForFunction(() => document.querySelector('#video-player').readyState >= 2);
-    console.log('PASS timed translation, screen recording, PNG frame and saved video playback after reload');
+    await featurePage.locator('#rows button').first().click();
+    await featurePage.locator('#player').waitFor();
+    assert.equal(await featurePage.locator('#review-playback').inputValue(), 'primary');
+    console.log('PASS timed translation, PNG frame and full audio playback with separate saved video');
 
     await featurePage.locator('[data-panel=clips]').click();
     await featurePage.locator('#keep-clips').check();
@@ -677,8 +703,62 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await recoveredPage.locator('#transcribe-recording').click();
     await recoveredPage.locator('#rows textarea').first().waitFor();
     assert.equal(await recoveredPage.locator('#rows textarea').first().inputValue(), 'สวัสดีครับ');
+    // Save the transcript, leaving audio in recovery. Deleting history should purge the linked copy.
+    await recoveredPage.locator('#save').click();
+    await recoveredPage.locator('#delete-saved').waitFor();
+    assert.ok(await recoveredPage.evaluate(() => JSON.parse(localStorage.getItem('sinwa-meetings'))[0].draftId));
+    await recoveredPage.evaluate(async () => {
+      const {draftRecording} = await import('/meeting-media.js');
+      const unrelated = draftRecording('unrelated', 'audio/webm', 'unrelated.webm', () => {});
+      unrelated.add(new Blob(['other audio'], {type: 'audio/webm'}));
+      await unrelated.finish(false);
+    });
+    await recoveredPage.locator('#delete-saved').click();
+    await recoveredPage.locator('#saved-card').waitFor({state:'hidden'});
+    await recoveredPage.reload();
+    await recoveredPage.locator('[data-panel=meetings]').click();
+    assert.deepEqual(await recoveredPage.evaluate(async () =>
+      (await (await import('/meeting-media.js')).listDrafts()).map(item => item.id)), ['unrelated']);
+    await recoveredPage.evaluate(async () => {
+      const {draftRecording, meetingMedia} = await import('/meeting-media.js');
+      const name = 'meeting-2026-01-02T03-04-05.006Z';
+      const legacy = draftRecording('legacy-draft', 'audio/webm', name + '.webm', () => {});
+      legacy.add(new Blob(['legacy audio'], {type: 'audio/webm'}));
+      await legacy.finish(false);
+      await meetingMedia('readwrite', store =>
+        store.put(new File(['legacy video'], name + '-screen.mp4', {type: 'video/mp4'}), 'legacy-record'));
+      localStorage.setItem('sinwa-meetings', JSON.stringify([{
+        id: 'legacy-record', name: name + '-screen', rows: [{start: 0, end: 1, speaker: 'A', text: 'Legacy entry'}],
+      }]));
+    });
+    await recoveredPage.reload();
+    await recoveredPage.locator('[data-panel=meetings]').click();
+    await recoveredPage.locator('#open-saved').click();
+    await recoveredPage.locator('#video-player').waitFor();
+    assert.equal(await recoveredPage.locator('#rows textarea').first().inputValue(), 'Legacy entry');
+    await recoveredPage.locator('#delete-saved').click();
+    await recoveredPage.locator('#saved-card').waitFor({state:'hidden'});
+    assert.deepEqual(await recoveredPage.evaluate(async () =>
+      (await (await import('/meeting-media.js')).listDrafts()).map(item => item.id)), ['unrelated']);
+    await recoveredPage.evaluate(async () => {
+      const {draftRecording} = await import('/meeting-media.js');
+      const name = 'meeting-2026-01-02T03-04-05.007Z';
+      const copy = draftRecording('legacy-transcript-draft', 'audio/webm', name + '.webm', () => {});
+      copy.add(new Blob(['unlinked legacy audio'], {type: 'audio/webm'}));
+      await copy.finish(false);
+      localStorage.setItem('sinwa-meetings', JSON.stringify([{
+        id: 'legacy-transcript-only', name, rows: [{start: 0, end: 1, speaker: 'A', text: 'Transcript only'}],
+      }]));
+    });
+    await recoveredPage.reload();
+    await recoveredPage.locator('[data-panel=meetings]').click();
+    recoveredPage.once('dialog', dialog => dialog.accept());
+    await recoveredPage.locator('#delete-saved').click();
+    await recoveredPage.locator('#saved-card').waitFor({state:'hidden'});
+    assert.deepEqual(await recoveredPage.evaluate(async () =>
+      (await (await import('/meeting-media.js')).listDrafts()).map(item => item.id)), ['unrelated']);
     await recoveryContext.close();
-    console.log('PASS recording draft recovered and transcribed after interrupting the active renderer');
+    console.log('PASS recovery after renderer interruption, legacy media and deletion of only the linked recording');
 
     const quotaContext = await browser.newContext({permissions:['microphone']});
     const quotaPage = await quotaContext.newPage();

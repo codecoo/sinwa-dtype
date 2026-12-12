@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 
 from sinwa import server
+from sinwa.providers import OLLAMA_MISSING_MODEL
 
 
 class FakeOllama(BaseHTTPRequestHandler):
@@ -36,6 +37,48 @@ class TextTests(unittest.TestCase):
         self.addCleanup(thread.join)
         self.addCleanup(http.shutdown)
         return f"http://127.0.0.1:{http.server_port}"
+
+    def test_ollama_model_catalog_connection_and_missing_generation_error(self):
+        class Ollama(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.assert_path("/api/tags")
+                self.respond(200, {"models": [{"name": "local-test:latest"}]})
+
+            def do_POST(self):
+                self.assert_path("/api/generate")
+                payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if payload["model"] == "local-test":
+                    self.respond(200, {"response": "คำแปล"})
+                else:
+                    self.respond(404, {"error": "model 'missing' not found"})
+
+            def assert_path(self, expected):
+                if self.path != expected:
+                    raise AssertionError(self.path)
+
+            def respond(self, code, payload):
+                self.send_response(code)
+                self.end_headers()
+                self.wfile.write(json.dumps(payload).encode())
+
+        ollama = self.start_server(Ollama)
+        app = self.start_server(server.Handler)
+
+        def post(path, payload):
+            request = urllib.request.Request(app + path, data=json.dumps(payload).encode(),
+                                             headers={"X-Sinwa-Token": server.TOKEN})
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return json.load(response)
+
+        with patch.object(server, "OLLAMA", ollama + "/api/generate"):
+            self.assertEqual(post("/api/models", {"provider": "local"})["models"][0]["id"], "local-test:latest")
+            self.assertEqual(post("/api/connection", {"provider": "local", "model": "local-test"})["verified"], "model")
+            task = {"task": "th", "model": "local-test", "text": "Example text"}
+            self.assertEqual(post("/api/text", task)["text"], "คำแปล")
+            with self.assertRaises(urllib.error.HTTPError) as caught:
+                post("/api/text", {**task, "model": "missing"})
+            with caught.exception as response:
+                self.assertEqual(json.load(response)["error"], OLLAMA_MISSING_MODEL)
 
     def test_routes_task_and_unicode_to_loopback_service(self):
         ollama = self.start_server(FakeOllama)
@@ -107,6 +150,32 @@ class TextTests(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as error:
                 post("unknown")
             self.assertEqual(error.exception.code, 400)
+            model.assert_not_called()
+
+    def test_long_utf8_meeting_is_chunked_without_raising_the_general_text_limit(self):
+        app = self.start_server(server.Handler)
+        text = "เราตรวจสอบรายงานการประชุมและกำหนดงานสำหรับการติดตามครั้งถัดไป" * 3
+        rows = [{"start": index * 8, "text": text} for index in range(600)]
+
+        def request(payload):
+            return urllib.request.Request(app + "/api/text", data=json.dumps(payload, ensure_ascii=False).encode(),
+                                          headers={"X-Sinwa-Token": server.TOKEN})
+
+        summary = request({"task": "summary", "model": "local-test", "rows": rows})
+        self.assertGreater(len(summary.data), 200_000)
+        with patch.object(server.Handler, "generate_text", return_value='{"items":[]}') as model:
+            with urllib.request.urlopen(summary, timeout=5) as response:
+                self.assertEqual(json.load(response), {"items": [], "rejected": 0})
+            self.assertGreater(model.call_count, 1)
+            sent = [row for call in model.call_args_list for row in json.loads(call.args[0]["prompt"])]
+            self.assertEqual(sent[-1]["row"], len(rows))
+            self.assertEqual(len(sent), len(rows))
+            model.reset_mock()
+            large_translation = request({"task": "en", "model": "local-test", "text": text * 600})
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(large_translation, timeout=5)
+            self.assertEqual(error.exception.code, 400)
+            error.exception.close()
             model.assert_not_called()
 
     def test_live_translation_is_local_and_document_requires_remote_consent(self):

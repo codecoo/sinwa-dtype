@@ -25,16 +25,16 @@ function openLibrary() {
   });
 }
 
-export async function localLibrary(storeName, mode, operation) {
+async function libraryTransaction(stores, mode, operation) {
   const library = await openLibrary();
   try {
     return await new Promise((resolve, reject) => {
-      const transaction = library.transaction(storeName, mode);
+      const transaction = library.transaction(stores, mode);
       let request;
       transaction.oncomplete = () => resolve(request.result);
       transaction.onabort = () => reject(transaction.error);
       try {
-        request = operation(transaction.objectStore(storeName));
+        request = operation(transaction);
       } catch (error) {
         reject(error);
         transaction.abort();
@@ -43,6 +43,10 @@ export async function localLibrary(storeName, mode, operation) {
   } finally {
     library.close();
   }
+}
+
+export function localLibrary(storeName, mode, operation) {
+  return libraryTransaction(storeName, mode, transaction => operation(transaction.objectStore(storeName)));
 }
 
 export function meetingMedia(mode, operation) {
@@ -99,4 +103,12 @@ export async function restoreDraft(id) {
 
 export function removeDraft(id) {
   return draftStore('readwrite', store => store.delete(draftRange(id)));
+}
+
+export function removeMeetingMedia(meetingId, draftId) {
+  if (!draftId) return meetingMedia('readwrite', store => store.delete(meetingId));
+  return libraryTransaction(['recordings', 'drafts'], 'readwrite', transaction => {
+    transaction.objectStore('recordings').delete(meetingId);
+    return transaction.objectStore('drafts').delete(draftRange(draftId));
+  });
 }

@@ -20,7 +20,7 @@ from .desktop_view import WEBVIEW_INIT_FAILED
 from .dictation_audio import SilenceGate
 from .meeting_actions import draft_email
 from .meeting_detection import MeetingWindows, windows_meetings
-from .providers import NoRedirect, local_model, read_json
+from .providers import NoRedirect, local_model, ollama_generate
 from .recording_overlay import RecordingOverlay
 from .windows_loopback import WindowsLoopback
 from .windows_clipboard import ClipboardHistory, WindowsClipboard
@@ -35,6 +35,12 @@ SHORTCUT_INSTRUCTIONS = {
 }
 MODIFIERS = 0x0001 | 0x0002 | 0x4000  # Alt, Ctrl, no repeat
 MODEL_LOAD = threading.Lock()
+MICROPHONE_LOCK = threading.Lock()
+DICTATION_LIMIT_SECONDS = 120
+DICTATION_BLOCKS_PER_SECOND = 10
+DICTATION_MODEL_WAIT = 30
+DICTATION_AUDIO_GAP = "The microphone missed some audio. Review the recovered text."
+DICTATION_NO_AUDIO = "The microphone missed some audio and no text could be recovered. Check the input and try again."
 
 
 def shortcut_presets(encoded):
@@ -206,41 +212,111 @@ def format_shortcut(text, mode, model, instruction=""):
     from .server import OLLAMA
 
     try:
-        response = read_json(OLLAMA, {
+        response = ollama_generate(OLLAMA, {
             "model": model, "system": system, "prompt": text,
             "stream": False, "options": {"temperature": 0, "num_predict": 800},
         }, timeout=8)
-        rewritten = response.get("response", "").strip()
-        if rewritten and response.get("done_reason") != "length":
-            return rewritten, False
-    except (OSError, ValueError, AttributeError):
+        return response.strip(), False
+    except ValueError:
         pass
     return text, True
 
 
-def capture_audio(events, stop, cancel, boost, device, target, *, shortcut_mode="raw", shortcut_model="",
-                  shortcut_instruction="", filter_silence=False):
-    import sounddevice
-    from scipy.signal import resample_poly
+class DictationStop:
+    def __init__(self):
+        self.at = None
+        self.lock = threading.Lock()
 
-    chunks = queue.Queue(maxsize=200)
+    def is_set(self):
+        return self.at is not None
+
+    def set(self):
+        with self.lock:
+            if self.at is None:
+                self.at = time.monotonic()
+
+
+def capture_audio(emit, stop, cancel, boost, device, target, *, shortcut_mode="raw", shortcut_model="",
+                  shortcut_instruction="", filter_silence=False):
+    chunks = queue.Queue(maxsize=(DICTATION_LIMIT_SECONDS + 1) * DICTATION_BLOCKS_PER_SECOND)
     models = queue.SimpleQueue()
-    dropped = threading.Event()
+    audio_gap = threading.Event()
     first_frame = threading.Event()
-    gate = SilenceGate() if filter_silence else None
+    capture_limit = threading.Event()
+    tail_complete = threading.Event()
+    microphone_done = threading.Event()
+    microphone_error = None
+    closed_at = None
+    recorded_frames = 0
+    rate = 0
 
     def audio_callback(data, frames, timestamp, status):
-        if stop.is_set():
+        nonlocal recorded_frames
+        if cancel.is_set() or capture_limit.is_set() or tail_complete.is_set():
             return
+        cutoff = stop.at
+        if cutoff is not None:
+            # PortAudio timestamps share a clock. Use their difference to map
+            # the first sample onto the monotonic time of the Stop command.
+            age = timestamp.currentTime - timestamp.inputBufferAdcTime
+            if timestamp.inputBufferAdcTime <= 0 or not math.isfinite(age) or age < 0:
+                return
+            block_start = time.monotonic() - age
+            before_stop = max(0, math.ceil((cutoff - block_start) * rate))
+            if before_stop <= frames:
+                tail_complete.set()
+            frames = min(frames, before_stop)
+        frame_limit = rate * DICTATION_LIMIT_SECONDS
+        frames = min(frames, frame_limit - recorded_frames)
+        if not frames:
+            return
+        recorded_frames += frames
         if status.input_overflow:
-            dropped.set()
+            audio_gap.set()
         try:
-            chunks.put_nowait(data[:, 0].copy())
+            chunks.put_nowait(data[:frames, 0].copy())
             if not first_frame.is_set():
                 first_frame.set()
-                events.put(("recording", int(time.time() * 1000)))
+                emit(("recording", int(time.time() * 1000)))
         except queue.Full:
-            dropped.set()
+            audio_gap.set()
+        if recorded_frames >= frame_limit:
+            capture_limit.set()
+
+    def record():
+        nonlocal rate, microphone_error, closed_at
+        try:
+            import sounddevice
+
+            with MICROPHONE_LOCK:
+                if cancel.is_set() or stop.is_set():
+                    return
+                rate = int(sounddevice.query_devices(device, "input")["default_samplerate"])
+                started = time.monotonic()
+                with sounddevice.InputStream(device=device, samplerate=rate, channels=1, dtype="float32",
+                                             latency="high", blocksize=rate // DICTATION_BLOCKS_PER_SECOND,
+                                             callback=audio_callback) as microphone:
+                    # Bound the wait for the final callback, including the device's input latency.
+                    tail_wait = min(1.5, max(0.2, microphone.latency + 2 / DICTATION_BLOCKS_PER_SECOND))
+                    while not cancel.is_set():
+                        elapsed = time.monotonic() - started
+                        if capture_limit.is_set() or (not stop.is_set() and elapsed >= DICTATION_LIMIT_SECONDS):
+                            emit(("capture-limit", None))
+                            if capture_limit.is_set():
+                                break
+                            stop.set()
+                        if stop.is_set() and (tail_complete.is_set() or time.monotonic() - stop.at >= tail_wait):
+                            break
+                        if not microphone.active:
+                            raise RuntimeError("Microphone disconnected")
+                        if not stop.is_set() and not first_frame.is_set() and elapsed > 5:
+                            raise RuntimeError("No audio arrived from the microphone. Check the selected input.")
+                        cancel.wait(0.01)
+        except Exception as error:
+            microphone_error = error
+        finally:
+            closed_at = time.monotonic()
+            microphone_done.set()
 
     def prepare_stream():
         try:
@@ -251,76 +327,72 @@ def capture_audio(events, stop, cancel, boost, device, target, *, shortcut_mode=
             models.put(error)
 
     try:
-        last_partial = ""
-        if stop.is_set():
-            events.put(("result", (target, "")))
-            return
-        rate = int(sounddevice.query_devices(device, "input")["default_samplerate"])
-        divisor = math.gcd(rate, 16000)
+        from scipy.signal import resample_poly
+
+        threading.Thread(target=record, daemon=True).start()
+        while not first_frame.is_set() and not microphone_done.wait(0.01) and not cancel.is_set():
+            pass
+        if microphone_error:
+            raise microphone_error
+
         stream = None
-        offered_audio = False
-
-        def receive_stream():
-            model = models.get(timeout=0.05)
-            if isinstance(model, Exception):
-                raise model
-            return model
-
-        def feed(piece):
-            nonlocal offered_audio
-            if rate != 16000:
-                piece = resample_poly(piece, 16000 // divisor, rate // divisor)
-            partial = last_partial
-            for frame in gate.feed(piece) if gate else (piece,):
-                partial = stream.feed(frame)["text"]
-                offered_audio = True
-            return partial
-
-        started = time.monotonic()
-        deadline = started + 120
-        with sounddevice.InputStream(device=device, samplerate=rate, channels=1, dtype="float32",
-                                    blocksize=rate // 10, callback=audio_callback) as microphone:
+        if first_frame.is_set() and not cancel.is_set():
             threading.Thread(target=prepare_stream, daemon=True).start()
-            while not stop.is_set() and time.monotonic() < deadline:
-                if dropped.is_set():
-                    raise RuntimeError("Audio capture fell behind; please try again")
-                if not microphone.active:
-                    raise RuntimeError("Microphone disconnected")
-                if not first_frame.is_set() and time.monotonic() - started > 5:
-                    raise RuntimeError("No audio arrived from the microphone. Check the selected input.")
+            while not cancel.is_set():
                 try:
-                    if stream is None:
-                        stream = receive_stream()
-                    piece = chunks.get(timeout=0.05)
+                    stream = models.get(timeout=0.05)
                 except queue.Empty:
+                    if microphone_error:
+                        raise microphone_error
+                    if microphone_done.is_set() and time.monotonic() - closed_at >= DICTATION_MODEL_WAIT:
+                        raise RuntimeError("The speech recognition model did not finish loading.")
                     continue
-                partial = feed(piece)
-                if partial != last_partial and not cancel.is_set():
-                    events.put(("partial", partial))
-                    last_partial = partial
-        if dropped.is_set() and not cancel.is_set():
-            raise RuntimeError("Audio capture fell behind; please try again")
-        while stream is None and first_frame.is_set() and not cancel.is_set() and time.monotonic() < deadline:
-            try:
-                stream = receive_stream()
-            except queue.Empty:
-                continue
-        if stream is None and first_frame.is_set() and not cancel.is_set():
-            raise RuntimeError("The speech recognition model did not finish loading.")
-        while stream is not None and not cancel.is_set():
-            try:
-                feed(chunks.get_nowait())
-            except queue.Empty:
+                if isinstance(stream, Exception):
+                    raise stream
                 break
-        text = stream.finish()["text"] if offered_audio and not cancel.is_set() else ""
-        if text and shortcut_mode != "raw" and not cancel.is_set():
-            events.put(("formatting", None))
+
+        if stream is not None and not cancel.is_set():
+            gate = SilenceGate() if filter_silence else None
+            divisor = math.gcd(rate, 16000)
+            last_partial = ""
+            offered_audio = False
+            while not cancel.is_set():
+                done = microphone_done.is_set()
+                try:
+                    piece = chunks.get_nowait() if done else chunks.get(timeout=0.05)
+                except queue.Empty:
+                    if done:
+                        break
+                    continue
+                if rate != 16000:
+                    piece = resample_poly(piece, 16000 // divisor, rate // divisor)
+                for frame in gate.feed(piece) if gate else (piece,):
+                    if cancel.is_set():
+                        break
+                    partial = stream.feed(frame)["text"]
+                    offered_audio = True
+                    if partial != last_partial and not cancel.is_set():
+                        emit(("partial", partial))
+                        last_partial = partial
+            if microphone_error:
+                raise microphone_error
+            text = stream.finish()["text"] if offered_audio and not cancel.is_set() else ""
+        else:
+            text = ""
+
+        if audio_gap.is_set() and not cancel.is_set():
+            if not text.strip():
+                raise RuntimeError(DICTATION_NO_AUDIO)
+            emit(("audio-gap", None))
+        elif text and shortcut_mode != "raw" and not cancel.is_set():
+            emit(("formatting", None))
             text, used_raw = format_shortcut(text, shortcut_mode, shortcut_model, shortcut_instruction)
             if used_raw and not cancel.is_set():
-                events.put(("used-raw", None))
-        events.put(("result", (target, "" if cancel.is_set() else text)))
+                emit(("used-raw", None))
+        emit(("result", (target, "" if cancel.is_set() else text)))
     except Exception as error:
-        events.put(("error", str(error).splitlines()[-1][:320]))
+        stop.set()
+        emit(("error", (str(error).splitlines() or [type(error).__name__])[-1][:320]))
 
 
 def main():
@@ -591,7 +663,7 @@ def main():
     overlay.language = snapshot["interface_language"]
 
     shutdown = threading.Event()
-    stop = threading.Event()
+    stop = DictationStop()
     cancel = threading.Event()
     active = False
     hotkey_thread = None
@@ -631,11 +703,12 @@ def main():
 
     shortcut_recording = False
     shortcut_used_raw = False
+    capture_has_gap = False
     active_key = ""
     active_hold = None
 
     def toggle(target, *, shortcut=False, preset=None, hold=None):
-        nonlocal active, shortcut_recording, shortcut_used_raw, active_key, active_hold
+        nonlocal active, stop, cancel, shortcut_recording, shortcut_used_raw, capture_has_gap, active_key, active_hold
         if active:
             finish_recording()
             return
@@ -643,9 +716,10 @@ def main():
         active_hold = hold
         shortcut_recording = shortcut
         shortcut_used_raw = False
+        capture_has_gap = False
         active_key = str(preset + 1) if preset is not None else snapshot["hotkey"]
-        stop.clear()
-        cancel.clear()
+        stop = DictationStop()
+        cancel = threading.Event()
         update(active=True, recordingPhase="loading", captureStarted=None, message="Loading Paxa…",
                mode="shortcut" if shortcut else "app")
         if not shortcut:
@@ -662,7 +736,13 @@ def main():
             instruction = preset_instruction(presets, selected=preset, title=title)
             if instruction:
                 options.update(shortcut_mode="custom", shortcut_instruction=instruction)
-        threading.Thread(target=capture_audio, args=(events, stop, cancel, boost, device, target),
+        recording = cancel
+
+        def emit(event):
+            if not recording.is_set():
+                events.put(("dictation", (recording, event)))
+
+        threading.Thread(target=capture_audio, args=(emit, stop, recording, boost, device, target),
                          kwargs=options, daemon=True).start()
 
     def set_result(value):
@@ -672,19 +752,22 @@ def main():
         update(message=value)
 
     def finish_recording():
-        if active and not stop.is_set():
+        if active and snapshot["recordingPhase"] in ("loading", "recording"):
             stop.set()
             update(recordingPhase="stopping")
             set_message("Finishing…")
             overlay.show("Finishing dictation", "Preparing your text…", actions=("cancel",))
 
     def discard():
+        nonlocal active
         if active and not cancel.is_set():
             cancel.set()
             stop.set()
-            update(recordingPhase="stopping")
-            set_message("Cancelling…")
-            overlay.show("Cancelling dictation", "This recording will not be inserted.")
+            active = False
+            if not shortcut_recording:
+                set_result("")
+            update(active=False, message="Cancelled")
+            overlay.show("Dictation cancelled", "No text was inserted.", timeout=2500)
 
     def copy_fallback():
         if snapshot["fallback"] and not active:
@@ -699,18 +782,23 @@ def main():
         if not clipboard.finish_paste() and attempts:
             root.after(50, lambda: restore_clipboard(attempts - 1))
 
-    def deliver(target, value, retries=10):
+    def deliver(recording, target, value, retries=10):
         nonlocal active
-        if not cancel.is_set() and target and foreground() == target and modifiers_down() and retries:
-            root.after(40, lambda: deliver(target, value, retries - 1))
+        if recording is not cancel or recording.is_set():
+            return
+        if not capture_has_gap and target and foreground() == target and modifiers_down() and retries:
+            root.after(40, lambda: deliver(recording, target, value, retries - 1))
             return
         active = False
         update(active=False)
-        if cancel.is_set():
-            if not shortcut_recording:
-                set_result("")
-            set_message("Cancelled")
-            overlay.show("Dictation cancelled", "No text was inserted.", timeout=2500)
+        if capture_has_gap:
+            if shortcut_recording:
+                update(fallback=value)
+                overlay.show("Dictation ready to copy", DICTATION_AUDIO_GAP, actions=("copy", "dismiss"))
+            else:
+                set_result(value)
+                overlay.hide()
+            set_message(DICTATION_AUDIO_GAP)
             return
         multiline = "\n" in value or "\r" in value or "\t" in value
         method = snapshot["shortcut_paste"]
@@ -755,9 +843,14 @@ def main():
                     "ถอดเสียงเสร็จแล้ว" if value else "ไม่พบคำพูด")
 
     def dispatch():
-        nonlocal active, preferred_view, cancel_hotkey, shortcut_used_raw
+        nonlocal active, preferred_view, cancel_hotkey, shortcut_used_raw, capture_has_gap
         while not events.empty():
             action, payload = events.get_nowait()
+            if action == "dictation":
+                recording, event = payload
+                if recording is not cancel or recording.is_set() or not active:
+                    continue
+                action, payload = event
             if action == "toggle":
                 toggle(external_target(payload, {os.getpid(), window.pid if window else None}), shortcut=True)
             elif action == "preset":
@@ -795,7 +888,7 @@ def main():
                     assign()
                 if "interface_language" in values:
                     overlay.language = values["interface_language"]
-            elif action == "stop":
+            elif action in ("stop", "capture-limit"):
                 finish_recording()
             elif action == "discard":
                 discard()
@@ -824,18 +917,15 @@ def main():
                 overlay.show("Editing dictation", "Using your local Ollama model…", actions=("cancel",))
             elif action == "used-raw":
                 shortcut_used_raw = True
+            elif action == "audio-gap":
+                capture_has_gap = True
             elif action == "error":
                 active = False
-                update(active=False)
-                if cancel.is_set():
-                    set_message("Cancelled")
-                    overlay.show("Dictation cancelled", "No text was inserted.", timeout=2500)
-                else:
-                    set_message(payload)
-                    overlay.show("Dictation interrupted", payload, actions=("dismiss",))
+                update(active=False, message=payload)
+                overlay.show("Dictation interrupted", payload, actions=("dismiss",))
             elif action == "result":
                 target, value = payload
-                deliver(target, value)
+                deliver(cancel, target, value)
         if not shutdown.is_set():
             root.after(40, dispatch)
 

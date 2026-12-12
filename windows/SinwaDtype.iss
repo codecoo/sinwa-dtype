@@ -1,4 +1,4 @@
-#define AppVersion "0.1.13"
+#define AppVersion "0.1.14"
 
 [Setup]
 AppId=SinwaDtype.WindowsPreview
