@@ -1,0 +1,58 @@
+name: Stage verified Windows preview draft
+on:
+  push:
+    branches: [automation/stage-v0.1.13-preview.1]
+    paths: [.github/workflows/stage-windows-draft.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TESTED_RUN: '48990885346'
+      TESTED_SHA: 1351102631913ec2320207827fd255b922b31058
+      RELEASE_TAG: v0.1.13-preview.1
+    steps:
+      - name: Check the exact successful Windows run
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run view "$TESTED_RUN" --json conclusion,headSha,headBranch,workflowName |
+            jq -e --arg sha "$TESTED_SHA" '
+              .conclusion == "success" and .headSha == $sha
+              and .headBranch == "release/v0.1.13-preview.1" and .workflowName == "Windows preview"'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SinwaDtype-windows-x64
+          path: dist
+          github-token: ${{ github.token }}
+          run-id: '48990885346'
+      - name: Checksum the installer and stage a draft release
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          installer=SinwaDtype-0.1.13-windows-x64-offline-setup.exe
+          test -s "$installer"
+          test "$(head -c 2 "$installer")" = MZ
+          sha256sum "$installer" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cat > release-notes.md <<'NOTES'
+          ## Windows x64 offline preview
+
+          This test build targets Windows 10 1809 or later and Windows 11 x64. It includes Python 3.12, FFmpeg, Paxa int8, and pyannote Community-1.
+
+          Changes include the unified Sinwa icons, faster dictation start, hold-to-talk, non-activating recording controls, multiline paste, recording recovery, and bilingual meeting tools. Model and dependency notices are included in the installer.
+
+          [Successful Windows build and test log](https://github.com/codecoo/sinwa-dtype/actions/runs/48990885346)
+
+          This draft is for testing. Verify the installer against SHA256SUMS.txt before running it.
+          NOTES
+          gh release create "$RELEASE_TAG" "$installer#Windows x64 offline setup" SHA256SUMS.txt \
+            --draft --prerelease --target "$TESTED_SHA" --title "Sinwa Dtype 0.1.13 Preview" --notes-file release-notes.md
+          gh release view "$RELEASE_TAG" --json url,isDraft,targetCommitish,assets
