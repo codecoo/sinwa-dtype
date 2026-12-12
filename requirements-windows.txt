@@ -1,5 +1,6 @@
 -r requirements.txt
 sounddevice==0.5.6
+soundcard==0.4.6
 pystray==0.19.5
 Pillow>=10,<13
 pywebview==6.2.1

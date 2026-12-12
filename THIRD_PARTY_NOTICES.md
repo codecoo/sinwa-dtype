@@ -6,7 +6,7 @@ Sinwa Dtype’s [MIT license](LICENSE) applies to original project code and docu
 
 | Component | License and distribution notes |
 |---|---|
-| **Noto Sans Thai**, Thai and Latin WOFF2 subsets | SIL Open Font License 1.1. Copyright 2022 The Noto Project Authors. The landing page carries the [OFL notice](site/assets/OFL.txt). [Upstream](https://github.com/notofonts/thai) |
+| **Noto Sans Thai**, Thai and Latin WOFF2 subsets | SIL Open Font License 1.1. Copyright 2022 The Noto Project Authors. Both the app and landing page carry the [OFL notice](sinwa/web/fonts/OFL.txt). [Upstream](https://github.com/notofonts/thai) |
 | **Paxa PoopeyASR 0.3.0**, Python code | Apache-2.0. The Windows runtime contains the upstream Python package and its metadata. [Repository](https://github.com/paxalabs/paxa-poopeyasr) · [Package](https://pypi.org/project/paxa-poopeyasr/0.3.0/) |
 | **Paxa PoopeyASR 50M int8**, weights and configuration | CC BY-SA 4.0. Paxa Labs, unmodified publisher-distributed INT8 asset. The installer stages the supplied notice, license and weights together. The packaging script checks pinned hashes. [Model](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) · [Terms](https://creativecommons.org/licenses/by-sa/4.0/) |
 | **pyannote.audio 4.2.0**, Python code | MIT. [Repository](https://github.com/pyannote/pyannote-audio) · [Package](https://pypi.org/project/pyannote.audio/4.2.0/) |
@@ -17,7 +17,7 @@ Sinwa Dtype’s [MIT license](LICENSE) applies to original project code and docu
 | **PySide6 WebEngine runtime** | PyPI declares a choice of LGPL-3.0-only, GPL-2.0-only or GPL-3.0-only for `PySide6-WebEngine==6.12.1.140`. Review the exact Qt/PySide/Shiboken artifacts, Chromium and native dependencies, notices, corresponding source and replacement/relinking requirements before distributing under LGPL. [Wheel metadata](https://pypi.org/project/PySide6-WebEngine/6.12.1.140/) · [Qt LGPL obligations](https://www.qt.io/licensing/open-source-lgpl-obligations) |
 | **Transitive wheels** | Includes PyTorch CPU, NumPy, SciPy, SoundFile and their native dependencies, each under upstream terms. Declared wheel metadata can list several licenses. Follow the license and notices packaged with the exact wheel, including libraries such as libsndfile where present. |
 
-The [inventory script](windows/license-inventory.py) can generate a JSON record from a staged Python runtime, including actual distribution versions and discovered notice files. A missing declaration or file must be investigated against the upstream artifact. The inventory does not cover every native dependency and is not binary clearance. The exact Windows installer and complete corresponding source for its Qt/Chromium and FFmpeg native components still require artifact-level review. This audit did not reissue the existing preview.
+The Windows build writes `windows/runtime-x64/THIRD-PARTY-INVENTORY.json` from the staged Python distributions, including their actual versions and discovered notice files. A missing declaration or file must be investigated against the upstream artifact. The inventory does not cover every native dependency and is not binary clearance. The exact Windows installer and complete corresponding source for its Qt/Chromium and FFmpeg native components still require artifact-level review. This audit did not reissue the existing preview.
 
 ## Optional or external components
 

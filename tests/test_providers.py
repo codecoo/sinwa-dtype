@@ -10,7 +10,8 @@ class ProviderTests(unittest.TestCase):
         entries = {"data": [{"id": "org/wave", "architecture": {"output_modalities": ["audio"]}},
                             {"id": "org/chat", "name": "Chat", "architecture": {"output_modalities": ["text"]}}]}
         with patch("sinwa.providers.read_json", return_value=entries) as read:
-            self.assertEqual(available_models("openrouter", "example-key", "local"), [{"id": "org/chat", "name": "Chat"}])
+            self.assertEqual(available_models("openrouter", "example-key", "local"), [{"id": "org/chat", "name": "Chat"},
+                {"id": "openrouter/free", "name": "Free Models Router"}])
             read.assert_called_once_with("https://openrouter.ai/api/v1/models/user", secret="example-key", timeout=12)
         with patch("sinwa.providers.read_json", return_value={"data": [{"id": "gpt-example"}, {"id": "text-embedding-example"}]}) as read:
             self.assertEqual(available_models("openai", "example-key", "local"), [{"id": "gpt-example", "name": "gpt-example"}])
@@ -40,4 +41,6 @@ class ProviderTests(unittest.TestCase):
     def test_detects_meeting_titles_without_exporting_them(self):
         self.assertEqual(classify_titles(["Meet - abc-defg-hij - Google Chrome"]), "Google Meet")
         self.assertEqual(classify_titles(["General | Microsoft Teams"]), "Microsoft Teams")
+        self.assertEqual(classify_titles(["Zoom Meeting"]), "Zoom")
+        self.assertEqual(classify_titles(["Zoom Workplace", "Zoom Meeting notes - Microsoft Word"]), "")
         self.assertEqual(classify_titles(["Meeting minutes - Microsoft Word"]), "")

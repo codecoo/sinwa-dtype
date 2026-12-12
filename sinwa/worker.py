@@ -1,11 +1,13 @@
 """Load model data on demand and process uploaded audio locally."""
 
 import functools
+from contextlib import redirect_stdout
 import json
 import os
 import sys
 from pathlib import Path
 
+from .asr_addons import transcribe_file
 from .models import PYANNOTE_REPO, access_help, bundled_model
 from .transcript import make_rows
 
@@ -45,33 +47,78 @@ def load_waveform(source):
     return {"waveform": torch.from_numpy(samples.T.copy()), "sample_rate": rate}
 
 
-def transcribe(source, boost, separate, progress=lambda _: None):
-    progress("loading_asr")
-    model = asr_model()
-    progress("transcribing")
-    result = model.transcribe(source, boost=boost or None)
+def speaker_turns(source, expected_speakers, progress):
+    progress("loading_speakers")
+    pipeline = speaker_model()
+    progress("diarizing")
+    options = {"num_speakers": expected_speakers} if expected_speakers is not None else {}
+    output = pipeline(load_waveform(source), **options)
+    return [(segment.start, segment.end, speaker)
+            for segment, speaker in output.exclusive_speaker_diarization]
+
+
+def transcribe(source, boost, separate, progress=lambda _: None, expected_speakers=None, engine="paxa", language=None):
+    warnings = []
     turns = []
-    if separate and result["words"]:
-        progress("loading_speakers")
-        pipeline = speaker_model()
-        progress("diarizing")
-        output = pipeline(load_waveform(source))
-        turns = [
-            (segment.start, segment.end, speaker)
-            for segment, speaker in output.exclusive_speaker_diarization
-        ]
+
+    def identify():
+        try:
+            result = speaker_turns(source, expected_speakers, progress)
+            if not result:
+                warnings.append("No speaker labels were found. You can name speakers in the transcript.")
+            return result
+        except Exception as error:
+            print(f"Speaker diarization: {type(error).__name__}", file=sys.stderr)
+            warnings.append("Speaker identification failed. You can name speakers in the transcript.")
+            return []
+
+    if engine == "paxa":
+        progress("loading_asr")
+        model = asr_model()
+        progress("transcribing")
+        result = model.transcribe(source, boost=boost or None)
+        if separate and result["words"]:
+            turns = identify()
+    else:
+        if separate:
+            turns = identify()
+        result = transcribe_file(engine, source, turns, progress, language)
     progress("formatting")
-    return {"text": result["text"], "rows": make_rows(result["words"], turns)}
+    response = {"text": result["text"], "rows": make_rows(result["words"], turns)}
+    if result.get("language"):
+        response["language"] = result["language"]
+    if warnings:
+        response["warnings"] = warnings
+    return response
+
+
+def transcribe_job(source, destination, options):
+    def progress(stage):
+        Path(destination).with_name("stage").write_text(stage, encoding="ascii")
+
+    result = transcribe(source, progress=progress, **options)
+    Path(destination).write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+
+
+def serve():
+    protocol = sys.stdout
+    for request in sys.stdin:
+        try:
+            with redirect_stdout(sys.stderr):
+                transcribe_job(*json.loads(request))
+            reply = {"ok": True}
+        except Exception as error:
+            reply = {"error": f"{type(error).__name__}: {error}"[-500:]}
+        print(json.dumps(reply), file=protocol, flush=True)
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--serve"]:
+        serve()
+        sys.exit(0)
     source, destination, options = sys.argv[1:]
     try:
-        def progress(stage):
-            Path(destination).with_name("stage").write_text(stage, encoding="ascii")
-
-        result = transcribe(source, progress=progress, **json.loads(options))
+        transcribe_job(source, destination, json.loads(options))
     except Exception as error:
         print(f"{type(error).__name__}: {error}", file=sys.stderr)
         sys.exit(1)
-    Path(destination).write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")

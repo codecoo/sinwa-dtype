@@ -43,13 +43,14 @@ jobs:
       - name: Unit and browser tests
         shell: pwsh
         run: |
-          python -m unittest discover -s tests -v
+          $TestPython = "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe"
+          & $TestPython -m unittest discover -s tests -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm install --no-save --no-package-lock playwright
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npx playwright install chromium
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests/smoke.py
+          & $TestPython tests/smoke.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Stage private Python runtime
         shell: pwsh

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="th">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,167 +23,432 @@
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15m-12 0 .7 11a2 2 0 0 0 2 2h3.6a2 2 0 0 0 2-2l.7-11M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></symbol>
     <symbol id="i-language" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.7 12h16.6M12 3.5c-2 2.4-3 5.3-3 8.5s1 6.1 3 8.5c2-2.4 3-5.3 3-8.5s-1-6.1-3-8.5Z"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.8 5 3.5 7.7 8.5 8.5-5 .8-7.7 3.5-8.5 8.5-.8-5-3.5-7.7-8.5-8.5 5-.8 7.7-3.5 8.5-8.5Z"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4m-3.5 3.5L12 4l3.5 3.5M7 10H6a2 2 0 0 0-2 2v5a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-5a2 2 0 0 0-2-2h-1"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 9a2 2 0 0 1 2-2h2l1.4-2h5.2L16 7h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3"/></symbol>
     <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 9a8.5 8.5 0 1 1 0 6m0-10v4h4m4-3v6l3.2 2"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m4.3 7.3 7.7 6 7.7-6"/></symbol>
   </svg>
-  <aside class="sidebar">
-    <div class="brand"><img src="/brand.png" alt="" width="26" height="26"> <span>Sinwa Dtype</span></div>
-    <nav aria-label="หน้าหลัก">
-      <button type="button" data-panel="dictation" aria-current="page"><svg aria-hidden="true"><use href="#i-mic"/></svg> พิมพ์ด้วยเสียง</button>
-      <button type="button" data-panel="meetings"><svg aria-hidden="true"><use href="#i-people"/></svg> ประชุม</button>
-      <button type="button" data-panel="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg> ตั้งค่า</button>
-    </nav>
-    <p class="local"><span></span> ถอดเสียงบนเครื่อง</p>
-  </aside>
-  <main>
-    <div id="activity" class="activity" hidden aria-live="polite">
-      <span class="activity-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      <span id="activity-label"></span>
-      <span id="job-detail"></span>
-      <button id="cancel-text" type="button" hidden><svg aria-hidden="true"><use href="#i-close"/></svg> ยกเลิกงานข้อความ</button>
+  <a class="skip-link" href="#main-content" data-i18n="Skip to workspace">Skip to workspace</a>
+  <div class="app-bar">
+    <div class="app-identity">
+      <div class="brand"><img src="/brand.png" alt="" width="26" height="26"> <span>Sinwa Dtype</span></div>
+      <p class="local"><span></span> <span data-i18n="Local transcription">Local transcription</span></p>
     </div>
+    <nav aria-label="Main navigation" data-i18n-aria-label="Main navigation">
+      <button type="button" data-panel="dictation" aria-current="page"><svg aria-hidden="true"><use href="#i-mic"/></svg> <span data-i18n="Dictation">Dictation</span></button>
+      <button type="button" data-panel="meetings"><svg aria-hidden="true"><use href="#i-people"/></svg> <span data-i18n="Meetings">Meetings</span></button>
+      <button type="button" data-panel="clips"><svg aria-hidden="true"><use href="#i-copy"/></svg> <span data-i18n="Clips">Clips</span></button>
+      <button type="button" data-panel="settings"><svg aria-hidden="true"><use href="#i-settings"/></svg> <span data-i18n="Settings">Settings</span></button>
+    </nav>
+    <div class="app-language">
+      <label for="interface-language"><span data-i18n="Interface language">Interface language</span></label>
+      <select id="interface-language"><option value="en">English</option><option value="th" lang="th">ไทย</option></select>
+    </div>
+  </div>
+  <main id="main-content" tabindex="-1">
     <div id="meeting-detected" class="meeting-detected" hidden>
       <span id="meeting-detected-label"></span>
-      <button id="open-detected" type="button"><svg aria-hidden="true"><use href="#i-people"/></svg> เปิดโหมดประชุม</button>
+      <button id="open-detected" type="button"><svg aria-hidden="true"><use href="#i-people"/></svg> <span data-i18n="Open Meetings">Open Meetings</span></button>
     </div>
     <p id="status" role="status" aria-live="polite"></p>
     <section id="dictation" class="panel">
-      <header><div><h1>พิมพ์ด้วยเสียง</h1><p>ถอดเสียงภาษาไทยและอังกฤษ</p></div><kbd id="shortcut">Alt + Shift + D</kbd></header>
+      <header class="page-header"><div><h1><span data-i18n="Dictation">Dictation</span></h1><p><span data-i18n="Capture speech in Thai or English.">Capture speech in Thai or English.</span></p></div><kbd id="shortcut">Alt + Shift + D</kbd></header>
       <div class="capture">
-        <button id="mic" type="button" class="mic" aria-label="เริ่มอัดเสียง"><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
-        <p id="mic-state" role="status">พร้อมรับเสียง</p>
+        <button id="mic" type="button" class="mic" aria-label="Start recording" data-i18n-aria-label="Start recording"><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
+        <div class="capture-copy">
+          <h2 id="mic-title" data-i18n="Start recording">Start recording</h2>
+          <p id="mic-state"><span data-i18n="Ready to record">Ready to record</span></p>
+        </div>
         <input type="file" id="mic-file" accept="audio/*,video/*" hidden>
-        <button id="mic-import" type="button" class="secondary">ถอดจากไฟล์เสียง</button>
+        <button id="mic-import" type="button" class="secondary"><svg aria-hidden="true"><use href="#i-upload"/></svg><span data-i18n="Import audio">Import audio</span></button>
       </div>
       <div id="fallback-card" class="card fallback-card" hidden>
-        <h2>ข้อความจากคีย์ลัด</h2>
-        <p>หน้าต่างเดิมรับข้อความไม่ได้ คุณคัดลอกไปวางได้เอง</p>
-        <textarea id="fallback-text" rows="3" aria-label="ข้อความสำรองจากคีย์ลัด" readonly></textarea>
-        <div class="actions"><button id="copy-fallback" type="button"><svg aria-hidden="true"><use href="#i-copy"/></svg> คัดลอกข้อความสำรอง</button></div>
+        <h2><span data-i18n="Dictation held for you">Dictation held for you</span></h2>
+        <p><span data-i18n="Copy the transcript if the original field did not receive it.">Copy the transcript if the original field did not receive it.</span></p>
+        <textarea id="fallback-text" rows="3" aria-label="Saved dictation from shortcut" data-i18n-aria-label="Saved dictation from shortcut" readonly></textarea>
+        <div class="actions"><button id="copy-fallback" type="button"><svg aria-hidden="true"><use href="#i-copy"/></svg> <span data-i18n="Copy saved dictation">Copy saved dictation</span></button></div>
       </div>
-      <div class="card">
-        <label for="dictated">ข้อความที่ถอด</label>
-        <textarea id="dictated" rows="5" placeholder="ข้อความจะปรากฏที่นี่เมื่อถอดเสียงเสร็จ"></textarea>
-        <div class="actions">
-          <button id="copy" type="button"><svg aria-hidden="true"><use href="#i-copy"/></svg> คัดลอก</button>
-          <select data-desktop-only id="language" aria-label="ภาษาเป้าหมาย"><option value="en">อังกฤษ</option><option value="th">ไทย</option></select>
-          <button data-desktop-only id="polish" type="button"><svg aria-hidden="true"><use href="#i-spark"/></svg> เกลาข้อความ</button>
-          <button data-desktop-only id="translate" type="button" class="primary"><svg aria-hidden="true"><use href="#i-language"/></svg> แปลข้อความ</button>
+      <div class="card transcript-sheet">
+        <div class="sheet-heading">
+        <label for="dictated"><span data-i18n="Transcript">Transcript</span></label>
+        <div class="actions sheet-tools">
+          <button id="copy" type="button"><svg aria-hidden="true"><use href="#i-copy"/></svg> <span data-i18n="Copy">Copy</span></button>
+          <select data-desktop-only id="language" aria-label="Target language" data-i18n-aria-label="Target language"><option value="en" data-i18n="English">English</option><option value="th" data-i18n="Thai">Thai</option></select>
+          <button data-desktop-only id="polish" type="button"><svg aria-hidden="true"><use href="#i-spark"/></svg> <span data-i18n="Polish">Polish</span></button>
+          <button data-desktop-only id="translate" type="button" class="primary"><svg aria-hidden="true"><use href="#i-language"/></svg> <span data-i18n="Translate">Translate</span></button>
         </div>
-        <label id="polished-label" for="polished" hidden>ข้อความที่เกลาแล้ว</label>
+        </div>
+        <textarea id="dictated" rows="7" placeholder="Your transcript appears here." data-i18n-placeholder="Your transcript appears here."></textarea>
+        <div id="dictation-dictionary" class="actions" hidden>
+          <button id="review-dictation-words" type="button" data-i18n="Review name corrections">Review name corrections</button>
+          <button id="undo-dictation-words" type="button" hidden data-i18n="Undo name corrections">Undo name corrections</button>
+        </div>
+        <label id="polished-label" for="polished" hidden><span data-i18n="Polished text">Polished text</span></label>
         <textarea id="polished" rows="4" hidden></textarea>
-        <label id="translation-label" for="translation" hidden>คำแปล</label>
+        <label id="translation-label" for="translation" hidden><span data-i18n="Translation">Translation</span></label>
         <textarea id="translation" rows="4" hidden></textarea>
+        <details data-desktop-only class="meeting-translate">
+          <summary data-i18n="Document assistant">Document assistant</summary>
+          <label for="document-instructions" data-i18n="Describe your document">Describe your document</label>
+          <textarea id="document-instructions" maxlength="1500" rows="3"></textarea>
+          <div class="actions">
+            <button type="button" id="draft-document" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> <span data-i18n="Generate draft">Generate draft</span></button>
+            <button type="button" id="document-download" data-i18n="Download Markdown" hidden>Download Markdown</button>
+          </div>
+          <label id="document-draft-label" for="document-draft" data-i18n="Draft" hidden>Draft</label>
+          <textarea id="document-draft" rows="6" hidden></textarea>
+        </details>
       </div>
     </section>
     <section id="meetings" class="panel" hidden>
-      <header><div><h1>ประชุม</h1><p>ถอดไฟล์ ตรวจแก้ และส่งออกพร้อมเวลา</p></div></header>
-      <div class="card">
-        <h2>บันทึกเสียง</h2>
-        <label class="check"><input id="include-system" type="checkbox"> รวมเสียงที่แชร์จากแท็บหรือหน้าจอ</label>
+      <header class="page-header"><div><h1><span data-i18n="Meetings">Meetings</span></h1><p><span data-i18n="Record, review and export a timestamped transcript.">Record, review and export a timestamped transcript.</span></p></div></header>
+      <div class="meeting-workbench">
+      <div class="meeting-step">
+        <h2><span data-i18n="Record a meeting">Record a meeting</span></h2>
+        <div class="meeting-controls">
+        <label class="check"><input id="include-system" type="checkbox"> <span data-i18n="Include audio from a shared tab or screen">Include audio from a shared tab or screen</span></label>
+        <label class="check" id="native-audio-setting" hidden><input id="include-native-audio" type="checkbox"> <span data-i18n="Include Windows output audio from all apps">Include Windows output audio from all apps</span></label>
+        <label class="check"><input id="include-video" type="checkbox"> <span data-i18n="Record the shared screen">Record the shared screen</span></label>
+        <label class="check"><input id="include-live-caption" type="checkbox"> <span data-i18n="Live captions">Live captions</span></label>
+        <label class="check"><input id="include-live-speakers" type="checkbox"> <span data-i18n="Preview speaker labels (experimental)">Preview speaker labels (experimental)</span></label>
+        <label for="live-translation-language" data-i18n="Live translation">Live translation</label>
+        <select id="live-translation-language" aria-describedby="live-translation-help">
+          <option value="" data-i18n="Off">Off</option>
+          <option value="en" data-i18n="English">English</option>
+          <option value="th" data-i18n="Thai">Thai</option>
+        </select>
+        <p id="live-translation-help" class="muted" data-i18n="Translates completed caption segments with local Ollama.">Translates completed caption segments with local Ollama.</p>
         <div class="actions start-actions">
-          <button id="record-meeting" class="primary" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg> <span>อัดเสียงประชุม</span></button>
-          <select id="save-tracks" aria-label="บันทึกแทร็กแยก" hidden>
-            <option value="">บันทึกแทร็กแยก</option><option value="1">ไมโครโฟน</option><option value="2">เสียงที่แชร์</option>
+          <button id="record-meeting" class="primary" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg> <span data-i18n="Record meeting">Record meeting</span></button>
+          <select id="save-tracks" aria-label="Save an individual track" data-i18n-aria-label="Save an individual track" hidden>
+            <option value="" data-i18n="Save an individual track">Save an individual track</option><option value="1" data-i18n="Microphone">Microphone</option><option value="2" data-i18n="Shared audio">Shared audio</option>
           </select>
-          <button id="save-recording" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg> บันทึกไฟล์เสียง</button>
+          <button id="save-recording" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Save recording">Save recording</span></button>
+          <button id="save-native-audio" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Save Windows audio track">Save Windows audio track</span></button>
+          <button id="save-video" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Save screen video">Save screen video</span></button>
+          <button id="transcribe-recording" type="button" hidden><svg aria-hidden="true"><use href="#i-notes"/></svg> <span data-i18n="Transcribe recording">Transcribe recording</span></button>
+        </div>
+        <div id="recording-protection" class="recording-protection" hidden>
+          <p role="status" data-i18n="Save the current files before starting another recording.">Save the current files before starting another recording.</p>
+          <button id="replace-recording" type="button"><span data-i18n="Record without saving">Record without saving</span></button>
+        </div>
         </div>
       </div>
-      <div class="card">
-        <h2>ถอดเสียง</h2>
-        <label for="meeting-file">ไฟล์เสียงหรือวิดีโอ</label>
+      <div class="meeting-step">
+        <h2><span data-i18n="Transcribe a file">Transcribe a file</span></h2>
+        <div class="meeting-controls">
+        <label for="meeting-file"><span data-i18n="Audio or video file">Audio or video file</span></label>
         <input id="meeting-file" type="file" accept="audio/*,video/*,.m4a,.mp4,.wav">
-        <label data-desktop-only class="check"><input id="separate" type="checkbox"> แยกผู้พูดด้วย pyannote</label>
-        <div class="actions start-actions"><button id="process-meeting" type="button" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> ถอดเสียงประชุม</button></div>
+        <p class="muted" data-i18n="Speakers are identified automatically with pyannote.">Speakers are identified automatically with pyannote.</p>
+        <details id="expected-speakers-setting">
+          <summary data-i18n="Speaker options">Speaker options</summary>
+          <label for="expected-speakers" data-i18n="Expected speakers">Expected speakers</label>
+          <select id="expected-speakers">
+            <option value="" data-i18n="Detect automatically">Detect automatically</option>
+            <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+            <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+          </select>
+        </details>
+        <div class="actions start-actions"><button id="process-meeting" type="button" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> <span data-i18n="Transcribe selected file">Transcribe selected file</span></button></div>
+        </div>
       </div>
+      </div>
+      <section id="live-caption" class="card live-caption" hidden>
+        <h2 data-i18n="Live captions">Live captions</h2>
+        <p id="live-caption-status" role="status"></p>
+        <p id="live-speaker-status" class="muted" role="status"></p>
+        <p id="live-translation-status" role="status"></p>
+        <div id="live-caption-lines" tabindex="0" role="region" aria-label="Live preview" data-i18n-aria-label="Live preview"><p id="live-caption-draft"></p></div>
+      </section>
+      <div id="recovery-recordings" class="card" hidden>
+        <h2 data-i18n="Recording recovery">Recording recovery</h2>
+        <label for="recording-drafts" data-i18n="Local audio copies">Local audio copies</label>
+        <div class="actions">
+          <select id="recording-drafts"></select>
+          <button id="recover-recording" type="button"><svg aria-hidden="true"><use href="#i-history"/></svg> <span data-i18n="Recover audio">Recover audio</span></button>
+          <button id="delete-recording-draft" type="button"><svg aria-hidden="true"><use href="#i-trash"/></svg> <span data-i18n="Delete recovery copy">Delete recovery copy</span></button>
+        </div>
+      </div>
+      <div class="history-section">
+      <div class="history-heading">
+      <h2 data-i18n="Meeting history">Meeting history</h2>
       <div class="actions">
-        <button id="export-history" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg> ส่งออกประวัติ</button>
-        <button id="import-history" type="button"><svg aria-hidden="true"><use href="#i-upload"/></svg> นำเข้าประวัติ</button>
+        <button id="export-history" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Export history">Export history</span></button>
+        <button id="import-history" type="button"><svg aria-hidden="true"><use href="#i-upload"/></svg> <span data-i18n="Import history">Import history</span></button>
         <input id="history-file" type="file" accept=".json,application/json" hidden>
       </div>
-      <div id="saved-card" class="card" hidden>
-        <label for="saved-meetings">บทถอดเสียงที่บันทึกไว้</label>
-        <select id="saved-meetings"></select>
-        <button id="open-saved" type="button"><svg aria-hidden="true"><use href="#i-folder"/></svg> เปิด</button>
-        <button id="delete-saved" type="button"><svg aria-hidden="true"><use href="#i-trash"/></svg> ลบรายการ</button>
       </div>
-      <div id="review" class="card" hidden>
+      <div id="saved-card" class="history-list" hidden>
+        <label for="saved-meetings"><span data-i18n="Saved transcripts">Saved transcripts</span></label>
+        <select id="saved-meetings"></select>
+        <button id="open-saved" type="button"><svg aria-hidden="true"><use href="#i-folder"/></svg> <span data-i18n="Open">Open</span></button>
+        <button id="delete-saved" type="button"><svg aria-hidden="true"><use href="#i-trash"/></svg> <span data-i18n="Delete">Delete</span></button>
+      </div>
+      </div>
+      <div id="review" class="card transcript-sheet meeting-review" hidden>
+        <h2 data-i18n="Transcript">Transcript</h2>
+        <p class="muted" data-i18n="Review speaker names and transcript text, then generate an editable summary.">Review speaker names and transcript text, then generate an editable summary.</p>
+        <p id="speaker-warning" role="status" class="muted" hidden></p>
         <audio id="player" controls preload="metadata"></audio>
+        <video id="video-player" controls preload="metadata" hidden></video>
+        <div class="actions">
+          <button id="capture-frame" type="button" hidden><svg aria-hidden="true"><use href="#i-camera"/></svg> <span data-i18n="Save current frame">Save current frame</span></button>
+          <button id="share-media" type="button" hidden><svg aria-hidden="true"><use href="#i-share"/></svg> <span data-i18n="Share recording">Share recording</span></button>
+          <button id="export-media" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Download recording">Download recording</span></button>
+          <label id="retain-media-label" class="check" hidden><input type="checkbox" id="retain-media"> <span data-i18n="Keep recording with this meeting on this device">Keep recording with this meeting on this device</span></label>
+        </div>
+        <label class="check"><input id="rename-speaker-group" type="checkbox" checked> <span data-i18n="Rename matching speaker labels together">Rename matching speaker labels together</span></label>
+        <div id="meeting-dictionary" class="actions" hidden>
+          <button id="review-meeting-words" type="button" data-i18n="Review name corrections">Review name corrections</button>
+          <button id="undo-meeting-words" type="button" hidden data-i18n="Undo name corrections">Undo name corrections</button>
+        </div>
         <div id="rows"></div>
         <div class="actions">
-          <select id="format" aria-label="รูปแบบส่งออก"><option value="md">Markdown</option><option value="txt">ข้อความ</option><option value="srt">SRT</option></select>
-          <button id="export" type="button"><svg aria-hidden="true"><use href="#i-download"/></svg> ส่งออก</button>
-          <button id="save" type="button"><svg aria-hidden="true"><use href="#i-history"/></svg> บันทึกบทถอดเสียง</button>
-          <button data-desktop-only id="summarize" type="button" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> สรุปประชุม</button>
+          <select id="format" aria-label="Export format" data-i18n-aria-label="Export format"><option value="md">Markdown</option><option value="txt" data-i18n="Plain text">Plain text</option><option value="srt">SRT</option></select>
+          <button id="export" type="button"><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Export">Export</span></button>
+          <button id="save" type="button"><svg aria-hidden="true"><use href="#i-history"/></svg> <span data-i18n="Save to history">Save to history</span></button>
+          <select data-desktop-only id="summary-language" aria-label="Summary language" data-i18n-aria-label="Summary language"><option value="th" data-i18n="Thai">Thai</option><option value="en" data-i18n="English">English</option></select>
+          <button data-desktop-only id="summarize" type="button" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> <span data-i18n="Summarize meeting">Summarize meeting</span></button>
         </div>
-        <label id="summary-label" for="summary" hidden>สรุปประชุม</label>
+        <label id="summary-label" for="summary" hidden><span data-i18n="Summarize meeting">Summarize meeting</span></label>
         <div id="summary-sources" hidden></div>
         <textarea id="summary" rows="6" hidden></textarea>
+        <button id="export-summary" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Export summary">Export summary</span></button>
+        <details class="meeting-translate" id="meeting-follow-up">
+          <summary data-i18n="Prepare a follow-up email">Prepare a follow-up email</summary>
+          <p class="muted" data-i18n="Draft from your reviewed summary, edit the result, then open your mail app.">Draft from your reviewed summary, edit the result, then open your mail app.</p>
+          <label for="follow-up-instructions" data-i18n="Instructions for the draft">Instructions for the draft</label>
+          <input id="follow-up-instructions" maxlength="500">
+          <button type="button" id="draft-follow-up"><svg aria-hidden="true"><use href="#i-mail"/></svg> <span data-i18n="Draft follow-up">Draft follow-up</span></button>
+          <label id="follow-up-draft-label" for="follow-up-draft" data-i18n="Editable email draft">Editable email draft</label>
+          <textarea id="follow-up-draft" rows="6"></textarea>
+          <label for="follow-up-to" data-i18n="Recipients">Recipients</label>
+          <input id="follow-up-to" type="text" placeholder="name@example.com" maxlength="512">
+          <label for="follow-up-subject" data-i18n="Subject">Subject</label>
+          <input id="follow-up-subject" maxlength="180">
+          <div class="actions">
+            <button type="button" id="copy-follow-up" data-i18n="Copy draft">Copy draft</button>
+            <button type="button" id="open-follow-up" hidden><svg aria-hidden="true"><use href="#i-mail"/></svg> <span data-i18n="Open email draft">Open email draft</span></button>
+          </div>
+        </details>
+        <details id="meeting-translation-panel" class="meeting-translate" data-desktop-only>
+          <summary><span data-i18n="Translate transcript">Translate transcript</span></summary>
+          <div class="actions">
+            <select id="meeting-language" aria-label="Target language" data-i18n-aria-label="Target language"><option value="en" data-i18n="English">English</option><option value="th" data-i18n="Thai">Thai</option></select>
+            <button id="translate-meeting" type="button"><svg aria-hidden="true"><use href="#i-language"/></svg> <span data-i18n="Translate">Translate</span></button>
+          </div>
+          <label id="meeting-translation-label" for="meeting-translation" hidden data-i18n="Translation">Translation</label>
+          <textarea id="meeting-translation" rows="6" hidden></textarea>
+        </details>
+      </div>
+    </section>
+    <section id="clips" class="panel" hidden>
+      <header class="page-header"><div><h1 data-i18n="Clips">Clips</h1><p data-i18n="Save and find items you explicitly add on this device.">Save and find items you explicitly add on this device.</p></div></header>
+      <div class="card" id="system-clips" hidden>
+        <h2 data-i18n="Windows clipboard history">Windows clipboard history</h2>
+        <label class="check"><input type="checkbox" id="keep-system-clips"> <span data-i18n="Collect new Windows clipboard items during this session">Collect new Windows clipboard items during this session</span></label>
+        <div class="actions"><button id="refresh-system-clips" type="button" data-i18n="Load clipboard items">Load clipboard items</button><button id="clear-system-clips" type="button" data-i18n="Clear Windows clipboard history">Clear Windows clipboard history</button></div>
+        <ul id="system-clip-list"></ul>
+      </div>
+      <div class="card">
+        <label class="check"><input type="checkbox" id="keep-clips"> <span data-i18n="Allow adding clips">Allow adding clips</span></label>
+        <div id="clip-capture" hidden>
+          <label for="clip-entry" data-i18n="Paste or enter text">Paste or enter text</label>
+          <textarea id="clip-entry" rows="3"></textarea>
+          <div class="actions">
+            <button type="button" class="primary" id="add-clip" data-i18n="Save clip">Save clip</button>
+            <button type="button" id="choose-clip-file" data-i18n="Add image or file">Add image or file</button>
+            <input type="file" id="clip-file" hidden>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sheet-heading">
+          <label for="search-clips" data-i18n="Search clips">Search clips</label>
+          <button type="button" id="clear-clips" data-i18n="Clear clips">Clear clips</button>
+        </div>
+        <input type="search" id="search-clips">
+        <p id="clips-empty" class="muted" data-i18n="No matching clips">No matching clips</p>
+        <ul id="clip-list"></ul>
       </div>
     </section>
     <section id="settings" class="panel" hidden>
-      <header><div><h1>ตั้งค่า</h1><p>ไมโครโฟน พจนานุกรม และโมเดลข้อความ</p></div></header>
-      <div class="settings-grid">
-      <div class="card settings-card" data-desktop-only>
-        <h2>โมเดลแปล เกลาข้อความ และสรุป</h2>
-        <label for="provider">ผู้ให้บริการ</label>
-        <select id="provider"><option value="local">Ollama ในเครื่อง</option><option value="openai">OpenAI API</option><option value="openrouter">OpenRouter</option></select>
-        <div id="remote-settings" hidden>
-          <label for="provider-key">API key สำหรับเซสชันนี้</label>
-          <input id="provider-key" type="password" autocomplete="off" spellcheck="false">
-          <p class="muted">Sinwa จะขอยืนยันก่อนส่งข้อความหรือบทถอดออกไป</p>
+      <header class="page-header"><div><h1><span data-i18n="Settings">Settings</span></h1><p><span data-i18n="Manage audio, vocabulary and text models.">Manage audio, vocabulary and text models.</span></p></div></header>
+      <div class="settings-sheet">
+      <div class="settings-section">
+        <h2 data-i18n="Speech recognition">Speech recognition</h2>
+        <div class="settings-fields">
+          <label for="asr-engine" data-i18n="File transcription engine">File transcription engine</label>
+          <select id="asr-engine" aria-describedby="asr-scope active-asr-engine">
+            <option value="paxa">Paxa PoopeyASR int8</option>
+            <option value="whisper">Whisper Small</option>
+            <option value="openthai">OpenThai 2.0 ONNX int8</option>
+            <option value="gemma">Gemma 4 E2B LiteRT</option>
+          </select>
+          <div id="asr-language-settings" hidden>
+            <label for="asr-language" data-i18n="Whisper input language">Whisper input language</label>
+            <select id="asr-language">
+              <option value="" data-i18n="Detect automatically">Detect automatically</option>
+              <option value="th" data-i18n="Thai">Thai</option>
+              <option value="en" data-i18n="English">English</option>
+              <option value="zh">中文</option><option value="ja">日本語</option><option value="ko">한국어</option>
+              <option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option>
+              <option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option>
+            </select>
+          </div>
+          <p id="asr-scope" class="muted" data-i18n="The microphone shortcut and live captions use the bundled Paxa model.">The microphone shortcut and live captions use the bundled Paxa model.</p>
+          <details id="asr-guide" hidden>
+            <summary data-i18n="Install the optional engine">Install the optional engine</summary>
+            <ol id="asr-instructions"></ol>
+          </details>
+          <div class="actions">
+            <button id="check-asr" type="button" data-i18n="Check model files">Check model files</button>
+            <button id="apply-asr" type="button" data-i18n="Use for file transcription" disabled>Use for file transcription</button>
+          </div>
+          <p id="active-asr-engine" class="muted"></p>
+          <p id="asr-readiness" role="status" class="muted"></p>
+          <div class="actions">
+            <label for="asr-test-file" data-i18n="Choose a short audio file to test">Choose a short audio file to test</label>
+            <input id="asr-test-file" type="file" accept="audio/*,.wav,.m4a">
+            <button id="test-asr" type="button"><svg aria-hidden="true"><use href="#i-check"/></svg> <span data-i18n="Test transcription">Test transcription</span></button>
+          </div>
+          <textarea id="asr-test-result" rows="4" readonly hidden aria-label="Test transcript" data-i18n-aria-label="Test transcript"></textarea>
+          <label class="check"><input type="checkbox" id="use-asr-cache"> <span data-i18n="Reuse recent transcripts from memory">Reuse recent transcripts from memory</span></label>
+          <button id="clear-asr-cache" type="button" data-i18n="Clear transcript cache">Clear transcript cache</button>
         </div>
-        <label for="model-choices">เลือกโมเดล</label>
+      </div>
+      <div class="settings-section" data-desktop-only>
+        <h2><span data-i18n="Text models">Text models</span></h2>
+        <div class="settings-fields">
+        <label for="provider"><span data-i18n="Provider">Provider</span></label>
+        <select id="provider"><option value="local" data-i18n="Local Ollama">Local Ollama</option><option value="openai">OpenAI API</option><option value="openrouter">OpenRouter</option></select>
+        <div id="remote-settings" hidden>
+          <p id="free-router-help" class="muted" hidden><span data-i18n="OpenRouter Free is recommended without Ollama. It requires an API key and is subject to availability and quotas.">OpenRouter Free is recommended without Ollama. It requires an API key and is subject to availability and quotas.</span> <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer" data-i18n="Get an API key">Get an API key</a></p>
+          <label for="provider-key"><span data-i18n="API key for this session">API key for this session</span></label>
+          <input id="provider-key" type="password" autocomplete="off" spellcheck="false">
+          <p class="muted"><span data-i18n="Sinwa asks before sending text to an external provider.">Sinwa asks before sending text to an external provider.</span></p>
+        </div>
+        <label for="model-choices"><span data-i18n="Model">Model</span></label>
         <div class="model-picker">
           <select id="model-choices"></select>
-          <button type="button" id="refresh-models">โหลดรายการ</button>
+          <button type="button" id="refresh-models"><span data-i18n="Load models">Load models</span></button>
         </div>
         <div id="model-filter-group" hidden>
-          <label for="model-filter">ค้นหาในรายการ</label>
-          <input id="model-filter" type="search" autocomplete="off" placeholder="พิมพ์ชื่อหรือรหัสโมเดล">
+          <label for="model-filter"><span data-i18n="Filter models">Filter models</span></label>
+          <input id="model-filter" type="search" autocomplete="off" placeholder="Search by model name or ID" data-i18n-placeholder="Search by model name or ID">
         </div>
         <p id="model-status" class="muted" role="status"></p>
         <details id="manual-model" hidden>
-          <summary>ระบุรหัสโมเดลเอง</summary>
-          <label for="model">รหัสโมเดล</label>
+          <summary><span data-i18n="Enter a model ID manually">Enter a model ID manually</span></summary>
+          <label for="model"><span data-i18n="Model ID">Model ID</span></label>
           <input id="model" maxlength="200" autocomplete="off" spellcheck="false">
         </details>
-        <div class="actions start-actions"><button id="test-provider" type="button"><svg aria-hidden="true"><use href="#i-check"/></svg> ทดสอบการเชื่อมต่อ</button></div>
+        <div class="actions start-actions"><button id="test-provider" type="button"><svg aria-hidden="true"><use href="#i-check"/></svg> <span data-i18n="Test connection">Test connection</span></button></div>
+        </div>
       </div>
-      <div class="card settings-card">
-        <h2>การเชื่อมต่อและความพร้อม</h2>
+      <div class="settings-section">
+        <h2><span data-i18n="System check">System check</span></h2>
+        <div class="settings-fields">
         <div class="actions start-actions">
-          <button id="health-check" type="button"><svg aria-hidden="true"><use href="#i-check"/></svg> ตรวจความพร้อมล่าสุด</button>
+          <button id="health-check" type="button"><svg aria-hidden="true"><use href="#i-check"/></svg> <span data-i18n="Check readiness">Check readiness</span></button>
         </div>
         <ul id="health-result" hidden aria-live="polite"></ul>
+        </div>
       </div>
-      <div class="card settings-card">
-        <h2>ไมโครโฟนและพิมพ์ด้วยเสียง</h2>
-        <label for="device">ไมโครโฟน</label>
-        <select id="device"><option value="">ไมโครโฟนเริ่มต้น</option></select>
-        <label id="desktop-hotkey" hidden>คีย์ลัด Ctrl + Alt + <input id="hotkey" maxlength="1" size="2"></label>
-        <button id="devices" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg> ตรวจหาไมโครโฟน</button>
-        <label for="vocabulary">ชื่อและคำศัพท์เฉพาะ</label>
-        <textarea id="vocabulary" rows="5" placeholder="หนึ่งคำหรือวลีต่อบรรทัด"></textarea>
+      <div class="settings-section">
+        <h2><span data-i18n="Microphone &amp; dictation">Microphone &amp; dictation</span></h2>
+        <div class="settings-fields">
+        <label for="device"><span data-i18n="Microphone">Microphone</span></label>
+        <select id="device"><option value="" data-i18n="System default microphone">System default microphone</option></select>
+        <label id="desktop-hotkey" hidden><span data-i18n="Shortcut Ctrl + Alt +">Shortcut Ctrl + Alt +</span> <input id="hotkey" maxlength="1" size="2"></label>
+        <button id="devices" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg> <span data-i18n="Find microphones">Find microphones</span></button>
+        <div id="shortcut-mode-settings" hidden>
+          <label for="shortcut-activation" data-i18n="Shortcut activation">Shortcut activation</label>
+          <select id="shortcut-activation">
+            <option value="toggle" data-i18n="Press to start or stop">Press to start or stop</option>
+            <option value="hold" data-i18n="Hold to talk">Hold to talk</option>
+          </select>
+          <label for="shortcut-paste" data-i18n="Text insertion">Text insertion</label>
+          <select id="shortcut-paste">
+            <option value="auto" data-i18n="Automatic insertion">Automatic insertion</option>
+            <option value="direct" data-i18n="Direct typing for single lines">Direct typing for single lines</option>
+            <option value="clipboard" data-i18n="Paste via clipboard">Paste via clipboard</option>
+          </select>
+          <label class="check"><input id="dictation-silence" type="checkbox"> <span data-i18n="Skip long quiet gaps in dictation">Skip long quiet gaps in dictation</span></label>
+          <label for="shortcut-mode" data-i18n="Shortcut output">Shortcut output</label>
+          <select id="shortcut-mode" aria-describedby="shortcut-mode-hint">
+            <option value="raw" data-i18n="Transcribe directly">Transcribe directly</option>
+            <option value="polish" data-i18n="Polish before inserting">Polish before inserting</option>
+            <option value="en" data-i18n="Translate to English">Translate to English</option>
+            <option value="th" data-i18n="Translate to Thai">Translate to Thai</option>
+          </select>
+          <p id="shortcut-mode-hint" class="muted" data-i18n="Ctrl+Alt+Esc cancels. Editing modes use your local Ollama model.">Ctrl+Alt+Esc cancels. Editing modes use your local Ollama model.</p>
+        </div>
+        <details id="shortcut-presets-panel" hidden>
+          <summary data-i18n="Custom dictation presets">Custom dictation presets</summary>
+          <p class="muted" data-i18n="Use an assigned key or match a window title. Multiline output is available to copy.">Use an assigned key or match a window title. Multiline output is available to copy.</p>
+          <label for="preset-instruction-1">Ctrl+Alt+1</label>
+          <textarea id="preset-instruction-1" maxlength="500" rows="2" placeholder="Instruction for the local model" data-i18n-placeholder="Instruction for the local model"></textarea>
+          <label for="preset-window-1" data-i18n="Window title contains">Window title contains</label>
+          <input id="preset-window-1" maxlength="80" autocomplete="off">
+          <label for="preset-instruction-2">Ctrl+Alt+2</label>
+          <textarea id="preset-instruction-2" maxlength="500" rows="2" placeholder="Instruction for the local model" data-i18n-placeholder="Instruction for the local model"></textarea>
+          <label for="preset-window-2" data-i18n="Window title contains">Window title contains</label>
+          <input id="preset-window-2" maxlength="80" autocomplete="off">
+          <label for="preset-instruction-3">Ctrl+Alt+3</label>
+          <textarea id="preset-instruction-3" maxlength="500" rows="2" placeholder="Instruction for the local model" data-i18n-placeholder="Instruction for the local model"></textarea>
+          <label for="preset-window-3" data-i18n="Window title contains">Window title contains</label>
+          <input id="preset-window-3" maxlength="80" autocomplete="off">
+          <button id="save-shortcut-presets" type="button" data-i18n="Save dictation presets">Save dictation presets</button>
+        </details>
+        <label for="vocabulary"><span data-i18n="Names and custom vocabulary">Names and custom vocabulary</span></label>
+        <textarea id="vocabulary" rows="5" placeholder="One word or phrase per line" data-i18n-placeholder="One word or phrase per line"></textarea>
+        <label for="name-dictionary" data-i18n="Name corrections">Name corrections</label>
+        <textarea id="name-dictionary" rows="3" maxlength="2500" placeholder="Wrong spelling => correct spelling" data-i18n-placeholder="Wrong spelling => correct spelling" aria-describedby="name-dictionary-hint"></textarea>
+        <p id="name-dictionary-hint" class="muted" data-i18n="One correction per line. Review matches in the transcript before applying.">One correction per line. Review matches in the transcript before applying.</p>
+        </div>
       </div>
-      <div class="card settings-card">
-          <h2>การบันทึกประชุม</h2>
-          <label for="meeting-limit">เวลาสูงสุดต่อครั้ง</label>
-          <select id="meeting-limit"><option value="15">15 นาที</option><option value="30">30 นาที</option><option value="60">60 นาที</option><option value="90">90 นาที</option></select>
+      <div class="settings-section">
+          <h2><span data-i18n="Meeting recording">Meeting recording</span></h2>
+        <div class="settings-fields">
+          <label for="meeting-limit"><span data-i18n="Recording limit">Recording limit</span></label>
+          <select id="meeting-limit"><option value="15" data-i18n="15 minutes">15 minutes</option><option value="30" data-i18n="30 minutes">30 minutes</option><option value="60" data-i18n="60 minutes">60 minutes</option><option value="90" data-i18n="90 minutes">90 minutes</option></select>
+          <label class="check"><input type="checkbox" id="auto-transcribe"> <span data-i18n="Transcribe automatically after recording">Transcribe automatically after recording</span></label>
+          <label class="check"><input type="checkbox" id="auto-summary"> <span data-i18n="Summarize automatically with local Ollama">Summarize automatically with local Ollama</span></label>
+          <label for="summary-language-default" data-i18n="Default summary language">Default summary language</label>
+          <select id="summary-language-default"><option value="th" data-i18n="Thai">Thai</option><option value="en" data-i18n="English">English</option></select>
           <div id="meeting-automation" hidden>
-            <label class="check"><input type="checkbox" id="detect-meetings"> ตรวจจับหน้าต่าง Teams และ Google Meet</label>
-            <label class="check"><input type="checkbox" id="auto-meeting"> เริ่มและหยุดอัดไมค์อัตโนมัติเมื่อพบหรือไม่พบหน้าต่าง</label>
-            <p class="muted">ใช้ชื่อหน้าต่างเป็นสัญญาณ จึงอาจตรวจพบขณะเปิดแอปโดยยังไม่ได้เข้าประชุม</p>
+            <label class="check"><input type="checkbox" id="detect-meetings"> <span data-i18n="Detect Zoom, Teams and Google Meet windows">Detect Zoom, Teams and Google Meet windows</span></label>
+            <label class="check"><input type="checkbox" id="auto-meeting"> <span data-i18n="Start and stop microphone recording automatically">Start and stop microphone recording automatically</span></label>
+            <label class="check"><input type="checkbox" id="auto-title-hints"> <span data-i18n="Allow automatic recording from unconfirmed window titles">Allow automatic recording from unconfirmed window titles</span></label>
+            <button id="pair-meet" type="button" data-i18n="Pair Google Meet extension">Pair Google Meet extension</button>
+            <textarea id="meet-pair-code" rows="3" readonly hidden aria-label="Meet pairing code" data-i18n-aria-label="Meet pairing code"></textarea>
+            <p class="muted"><span data-i18n="Detection uses window titles and may trigger before you join a meeting.">Detection uses window titles and may trigger before you join a meeting.</span></p>
           </div>
+        </div>
       </div>
       </div>
     </section>
   </main>
-  <div id="recording-bar" class="recording-bar" hidden>
-    <span class="dot"></span><span id="elapsed">00:00</span>
-    <button id="stop" type="button"><svg aria-hidden="true"><use href="#i-stop"/></svg> หยุด</button>
-    <button id="discard" type="button"><svg aria-hidden="true"><use href="#i-close"/></svg> ยกเลิก</button>
+  <div id="activity-announcement" class="visually-hidden" role="status" aria-atomic="true"></div>
+  <div id="activity" class="activity" hidden>
+    <div class="activity-state">
+      <span class="activity-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <strong id="activity-label"></strong>
+    </div>
+    <div id="recording-bar" class="recording-bar" hidden>
+      <time id="elapsed" aria-hidden="true">00:00</time>
+      <button id="stop" class="stop-button" type="button"><svg aria-hidden="true"><use href="#i-stop"/></svg> <span data-i18n="Stop">Stop</span></button>
+      <button id="discard" type="button"><svg aria-hidden="true"><use href="#i-close"/></svg> <span data-i18n="Discard">Discard</span></button>
+    </div>
+    <div class="activity-task">
+      <span class="activity-task-label" data-i18n="Processing">Processing</span>
+      <span id="job-detail"></span>
+      <time id="job-time" aria-hidden="true"></time>
+      <button id="cancel-job" type="button" hidden><svg aria-hidden="true"><use href="#i-close"/></svg> <span data-i18n="Cancel transcription">Cancel transcription</span></button>
+      <button id="cancel-text" type="button" hidden><svg aria-hidden="true"><use href="#i-close"/></svg> <span data-i18n="Cancel text task">Cancel text task</span></button>
+    </div>
   </div>
-  <button id="cancel-job" type="button" class="cancel-job" hidden><svg aria-hidden="true"><use href="#i-close"/></svg> ยกเลิกการถอดเสียง</button>
 </body>
 </html>

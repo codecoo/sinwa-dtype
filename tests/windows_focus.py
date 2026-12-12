@@ -4,12 +4,15 @@ import ctypes
 import queue
 import sys
 import threading
+import tkinter as tk
 import time
 from ctypes import wintypes
 from pathlib import Path
 
 sys.path.insert(0, str(Path.cwd()))
-from sinwa.windows import foreground, hotkeys, insert_unicode
+from sinwa.recording_overlay import RecordingOverlay
+from sinwa.windows import foreground, hotkeys, insert_unicode, send_keys
+from sinwa.windows_clipboard import WindowsClipboard
 
 user = ctypes.windll.user32
 user.CreateWindowExW.argtypes = [
@@ -22,8 +25,9 @@ user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 for name in ("DestroyWindow", "SetFocus", "SetForegroundWindow"):
     getattr(user, name).argtypes = [wintypes.HWND]
 
-def edit(x):
-    window = user.CreateWindowExW(0, "Edit", "", 0x10CF0080, x, 80, 320, 140, None, None, None, None)
+def edit(x, multiline=False):
+    style = 0x10CF0080 | (4 if multiline else 0)
+    window = user.CreateWindowExW(0, "Edit", "", style, x, 80, 320, 140, None, None, None, None)
     assert window, "Win32 EDIT window could not be created"
     return window
 
@@ -57,10 +61,31 @@ def key(code, down):
     user.keybd_event(code, 0, 0 if down else 2, 0)
 
 
-first, second = edit(100), edit(500)
+def click(widget, root):
+    root.update_idletasks()
+    origin = wintypes.POINT()
+    user.GetCursorPos(ctypes.byref(origin))
+    try:
+        user.SetCursorPos(widget.winfo_rootx() + widget.winfo_width() // 2,
+                          widget.winfo_rooty() + widget.winfo_height() // 2)
+        user.mouse_event(2, 0, 0, 0, 0)
+        user.mouse_event(4, 0, 0, 0, 0)
+        for _ in range(25):
+            root.update()
+            time.sleep(0.02)
+    finally:
+        user.SetCursorPos(origin.x, origin.y)
+
+
+first, second = edit(100), edit(500, multiline=True)
 signals, shutdown = queue.Queue(), threading.Event()
-thread = threading.Thread(target=hotkeys, args=("J", signals, shutdown), daemon=True)
+thread = threading.Thread(target=hotkeys, args=("J", signals, shutdown, (0,)), daemon=True)
 thread.start()
+root = tk.Tk()
+root.withdraw()
+clicked = []
+overlay = RecordingOverlay(root, tk, lambda: clicked.append("stop"),
+                           lambda: clicked.append("cancel"), lambda: clicked.append("copy"))
 try:
     origin = focus(first)
     deadline = time.monotonic() + 5
@@ -76,6 +101,25 @@ try:
         except queue.Empty:
             pass
     assert action == "toggle" and target == origin, (action, origin)
+    overlay.show("Recording", "Test dictation", actions=("stop", "cancel"), target=first)
+    root.update()
+    assert foreground() == origin
+    click(overlay.stop, root)
+    click(overlay.cancel, root)
+    assert clicked == ["stop", "cancel"], clicked
+    assert foreground() == origin, "The overlay changed the original target"
+    overlay.hide()
+    for code in (0x11, 0x12, 0x1B):
+        key(code, True)
+    for code in (0x1B, 0x12, 0x11):
+        key(code, False)
+    assert signals.get(timeout=5) == ("discard", None)
+    for code in (0x11, 0x12, ord("1")):
+        key(code, True)
+    for code in (ord("1"), 0x12, 0x11):
+        key(code, False)
+    assert signals.get(timeout=5) == ("preset", (0, origin))
+
     text = "ทดสอบ Sinwa"
     assert insert_unicode(target, text)
     for _ in range(20):
@@ -91,8 +135,48 @@ try:
     assert foreground() == other
     assert not insert_unicode(target, "closed window")
     assert contents(second) == ""
-    print("PASS global hotkey, Thai Unicode insertion, changed and closed targets")
+
+    shutdown.set()
+    thread.join(3)
+    assert not thread.is_alive()
+    shutdown = threading.Event()
+    thread = threading.Thread(target=hotkeys, args=("J", signals, shutdown, (), "hold"), daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 5
+    held = None
+    while held is None and time.monotonic() < deadline:
+        for code in (0x11, 0x12, ord("J")):
+            key(code, True)
+        try:
+            held = signals.get(timeout=0.25)
+        except queue.Empty:
+            for code in (ord("J"), 0x12, 0x11):
+                key(code, False)
+    try:
+        assert held == ("hold", (1, other)), held
+        assert signals.empty()
+    finally:
+        for code in (ord("J"), 0x12, 0x11):
+            key(code, False)
+    assert signals.get(timeout=5) == ("release", 1)
+    clipboard = WindowsClipboard(root.winfo_id())
+    if clipboard.begin_paste("ภาษาไทย\nEnglish"):
+        try:
+            assert send_keys(other, ((0x11, 0, 0), (0x56, 0, 0), (0x56, 0, 2), (0x11, 0, 2)))
+            for _ in range(25):
+                pump()
+                if contents(second) == "ภาษาไทย\r\nEnglish":
+                    break
+                time.sleep(0.02)
+            assert contents(second) == "ภาษาไทย\r\nEnglish", contents(second)
+        finally:
+            assert clipboard.finish_paste(), "The clipboard is still busy"
+        print("PASS native multiline clipboard paste")
+    else:
+        print("SKIP native multiline paste because the current clipboard cannot be preserved")
+    print("PASS global hotkeys, hold and release, non-activating controls, Thai text and changed targets")
 finally:
+    root.destroy()
     shutdown.set()
     thread.join(3)
     for window in (first, second):

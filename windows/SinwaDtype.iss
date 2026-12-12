@@ -1,4 +1,4 @@
-#define AppVersion "0.1.12"
+#define AppVersion "0.1.13"
 
 [Setup]
 AppId=SinwaDtype.WindowsPreview
@@ -11,17 +11,19 @@ AppVersion={#AppVersion}
 PrivilegesRequired=lowest
 MinVersion=10.0.17763
 OutputDir=..\dist
-Compression=lzma2/fast
+Compression=lzma2/normal
 SolidCompression=yes
 SetupIconFile=..\sinwa\web\sinwa.ico
 
 [Files]
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\sinwa\*"; DestDir: "{app}\sinwa"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "__pycache__,*.pyc,\web\paxa\*"
 Source: "..\models\paxa\*"; DestDir: "{app}\models\paxa"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "Launch.pyw"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "..\models\community-1\*"; DestDir: "{app}\models\community-1"; Flags: recursesubdirs createallsubdirs ignoreversion
-Source: "runtime-x64\*"; DestDir: "{app}\windows\runtime-x64"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "__pycache__,*.pyc"
+Source: "runtime-x64\*"; DestDir: "{app}\windows\runtime-x64"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "__pycache__,*.pyc,\Doc\*,\Lib\test\*,\Tools\*,\include\*,\libs\*"
 Source: "ffmpeg-x64\*"; DestDir: "{app}\windows\ffmpeg-x64"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "Start-Sinwa.cmd"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "Check-Setup.cmd"; DestDir: "{app}\windows"; Flags: ignoreversion

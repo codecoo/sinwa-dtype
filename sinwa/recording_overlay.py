@@ -1,0 +1,145 @@
+"""Non-activating Windows controls for dictation outside the main window."""
+
+import ctypes
+from ctypes import wintypes
+import time
+
+
+THAI = {
+    "Stop": "หยุด",
+    "Cancel": "ยกเลิก",
+    "Copy text": "คัดลอกข้อความ",
+    "Dismiss": "ปิด",
+    "Recording": "กำลังอัดเสียง",
+    "Preparing microphone": "กำลังเตรียมไมโครโฟน",
+    "Loading the speech model…": "กำลังโหลดโมเดลถอดเสียง…",
+    "Finishing dictation": "กำลังหยุดอัด",
+    "Preparing your text…": "กำลังเตรียมข้อความ…",
+    "Cancelling dictation": "กำลังยกเลิกการอัด",
+    "This recording will not be inserted.": "ระบบจะไม่นำข้อความจากการอัดนี้ไปวาง",
+    "Copied to clipboard": "คัดลอกข้อความแล้ว",
+    "Paste the text wherever you need it.": "วางข้อความในแอปที่ต้องการได้เลย",
+    "Dictation cancelled": "ยกเลิกการอัดแล้ว",
+    "No text was inserted.": "ไม่มีข้อความถูกวาง",
+    "Copy formatted text and paste it in the app when ready.": "คัดลอกข้อความที่จัดรูปแบบแล้วไปวางเมื่อพร้อม",
+    "Dictation ready to copy": "ข้อความพร้อมคัดลอก",
+    "The original text field could not receive it.": "ช่องข้อความเดิมรับข้อความไม่ได้",
+    "The local model was unavailable. Copy the original transcript.": "โมเดลในเครื่องไม่พร้อม คัดลอกบทถอดต้นฉบับได้",
+    "The local model was unavailable. Inserted the original transcript.": "โมเดลในเครื่องไม่พร้อม จึงวางบทถอดต้นฉบับ",
+    "Text inserted": "วางข้อความแล้ว",
+    "Paste requested": "ส่งคำสั่งวางข้อความแล้ว",
+    "Copy the transcript if the original field did not receive it.": "ถ้าช่องเดิมไม่ได้รับข้อความ ให้กดคัดลอก",
+    "Release shortcut to stop": "ปล่อยคีย์ลัดเพื่อหยุด",
+    "Dictation is complete.": "ถอดเสียงเสร็จแล้ว",
+    "No speech detected": "ไม่พบคำพูด",
+    "Try again when your microphone is ready.": "ตรวจไมโครโฟนแล้วลองอีกครั้ง",
+    "No audio arrived from the microphone. Check the selected input.": "ไมโครโฟนไม่ส่งเสียงเข้าแอป ตรวจอุปกรณ์ที่เลือก",
+    "Editing dictation": "กำลังแก้ข้อความ",
+    "Using your local Ollama model…": "กำลังใช้โมเดล Ollama ในเครื่อง…",
+    "Dictation interrupted": "การถอดเสียงหยุดชะงัก",
+    "Ctrl+Alt+{key} to stop": "กด Ctrl+Alt+{key} เพื่อหยุด",
+    "Ctrl+Alt+Esc to cancel": "กด Ctrl+Alt+Esc เพื่อยกเลิก",
+}
+
+
+class MonitorInfo(ctypes.Structure):
+    _fields_ = [
+        ("size", wintypes.DWORD), ("monitor", wintypes.RECT),
+        ("work", wintypes.RECT), ("flags", wintypes.DWORD),
+    ]
+
+
+class RecordingOverlay:
+    def __init__(self, root, tk, stop, cancel, copy):
+        self.window = tk.Toplevel(root)
+        self.window.withdraw()
+        self.window.overrideredirect(True)
+        self.window.configure(bg="#15271e", padx=14, pady=12)
+        self.window.wm_attributes("-topmost", True)
+        self.window.wm_attributes("-toolwindow", True)
+        self.timer = None
+        self.monitor_target = None
+        self.started = None
+        self.language = "en"
+
+        self.title = tk.Label(self.window, bg="#15271e", fg="#f6fcf5", anchor="w",
+                              font=("Segoe UI", 11, "bold"))
+        self.title.grid(row=0, column=0, columnspan=3, sticky="ew")
+        self.hint = tk.Label(self.window, bg="#15271e", fg="#c4dad0", anchor="w",
+                             justify="left", wraplength=310, font=("Segoe UI", 9))
+        self.hint.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(3, 8))
+        self.stop = self._button(tk, "Stop", stop, primary=True)
+        self.cancel = self._button(tk, "Cancel", cancel)
+        self.copy = self._button(tk, "Copy text", copy, primary=True)
+        self.dismiss = self._button(tk, "Dismiss", self.hide)
+        self.buttons = {"stop": "Stop", "cancel": "Cancel", "copy": "Copy text", "dismiss": "Dismiss"}
+
+        self.window.update_idletasks()
+        self.user = ctypes.windll.user32
+        self.user.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+        self.user.GetAncestor.restype = wintypes.HWND
+        self.handle = self.user.GetAncestor(self.window.winfo_id(), 2) or self.window.winfo_id()
+        self.user.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+        self.user.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
+        self.user.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int,
+                                          ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        self.user.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        self.user.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+        self.user.MonitorFromWindow.restype = wintypes.HANDLE
+        self.user.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MonitorInfo)]
+        style = self.user.GetWindowLongW(self.handle, -20)
+        self.user.SetWindowLongW(self.handle, -20, style | 0x08000000 | 0x00000080)
+
+    def _button(self, tk, label, action, primary=False):
+        return tk.Button(self.window, text=label, command=action, takefocus=False, cursor="hand2",
+                         bg="#c2ed9e" if primary else "#294334",
+                         fg="#15271e" if primary else "#f6fcf5",
+                         activebackground="#a6d184" if primary else "#375642",
+                         activeforeground="#15271e" if primary else "#ffffff",
+                         relief="flat", padx=14, pady=5, font=("Segoe UI", 10))
+
+    def translate(self, text):
+        return THAI.get(text, text) if self.language == "th" else text
+
+    def show(self, title, hint, *, actions=(), target=None, started=None, timeout=None):
+        self._stop_timer()
+        self.monitor_target = target or self.monitor_target
+        self.started = started
+        self.title.configure(text=self.translate(title))
+        self.hint.configure(text=self.translate(hint))
+        for name, label in self.buttons.items():
+            button = getattr(self, name)
+            button.configure(text=self.translate(label))
+            button.grid_remove()
+        for column, name in enumerate(actions):
+            getattr(self, name).grid(row=2, column=column, sticky="w", padx=(0, 8))
+        self.window.update_idletasks()
+        width, height = self.window.winfo_reqwidth(), self.window.winfo_reqheight()
+        monitor = self.user.MonitorFromWindow(self.monitor_target, 2)  # MONITOR_DEFAULTTONEAREST
+        info = MonitorInfo(size=ctypes.sizeof(MonitorInfo))
+        if monitor and self.user.GetMonitorInfoW(monitor, ctypes.byref(info)):
+            x, y = max(info.work.left, info.work.right - width - 20), info.work.top + 20
+        else:
+            x, y = max(0, self.window.winfo_screenwidth() - width - 20), 20
+        # Keep the original text field focused even when showing or clicking buttons.
+        self.user.SetWindowPos(self.handle, -1, x, y, width, height, 0x0010 | 0x0040)
+        if started is not None:
+            self._tick()
+        elif timeout:
+            self.timer = self.window.after(timeout, self.hide)
+
+    def _tick(self):
+        seconds = max(0, int(time.time() - self.started / 1000))
+        minutes, seconds = divmod(seconds, 60)
+        self.title.configure(text=f"● {self.translate('Recording')}   {minutes:02d}:{seconds:02d}")
+        self.timer = self.window.after(250, self._tick)
+
+    def _stop_timer(self):
+        if self.timer is not None:
+            self.window.after_cancel(self.timer)
+            self.timer = None
+
+    def hide(self):
+        self._stop_timer()
+        self.user.ShowWindow(self.handle, 0)
+        self.monitor_target = None

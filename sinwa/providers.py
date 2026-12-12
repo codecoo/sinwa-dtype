@@ -10,6 +10,7 @@ REMOTE = {
     "openai": "https://api.openai.com/v1/chat/completions",
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
 }
+OPENROUTER_FREE = "openrouter/free"
 MODEL_LISTS = {
     "openai": "https://api.openai.com/v1/models",
     "openrouter": "https://openrouter.ai/api/v1/models/user",
@@ -62,7 +63,7 @@ def available_models(provider, key, ollama_url):
         entries = result["data"]
         if not isinstance(entries, list):
             raise ValueError("Invalid model list")
-        models = {}
+        models = {OPENROUTER_FREE: {"id": OPENROUTER_FREE, "name": "Free Models Router"}} if provider == "openrouter" else {}
         for entry in entries:
             if not isinstance(entry, dict):
                 continue
@@ -95,6 +96,8 @@ def remote_generate(provider, key, payload):
     }
     if "format" in payload:
         body["response_format"] = {"type": "json_object"}
+        if provider == "openrouter" and payload["model"] == OPENROUTER_FREE:
+            body["provider"] = {"require_parameters": True}
         body["messages"][0]["content"] += (
             " Return JSON matching this schema: " + json.dumps(payload["format"])
         )

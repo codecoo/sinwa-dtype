@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Sinwa Page Capture",
+  "description": "Save a scrolling screenshot of the active page to your device.",
+  "version": "0.1.0",
+  "permissions": ["activeTab", "scripting", "downloads"],
+  "action": {"default_popup": "popup.html"}
+}

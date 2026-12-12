@@ -1,0 +1,102 @@
+// Media stays in the current Windows renderer profile instead of the JSON archive.
+function openLibrary() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('sinwa-meeting-media', 3);
+    let blocked = false;
+    request.onupgradeneeded = event => {
+      if (event.oldVersion < 1) request.result.createObjectStore('recordings');
+      if (event.oldVersion < 2) request.result.createObjectStore('clips', {keyPath: 'id'});
+      if (event.oldVersion < 3) {
+        const drafts = request.result.createObjectStore('drafts', {keyPath: ['id', 'index']});
+        drafts.createIndex('kind', 'kind');
+      }
+    };
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error('Another Sinwa window is using an older media library.'));
+    };
+    request.onsuccess = () => {
+      const library = request.result;
+      library.onversionchange = () => library.close();
+      if (blocked) library.close();
+      else resolve(library);
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function localLibrary(storeName, mode, operation) {
+  const library = await openLibrary();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = library.transaction(storeName, mode);
+      let request;
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onabort = () => reject(transaction.error);
+      try {
+        request = operation(transaction.objectStore(storeName));
+      } catch (error) {
+        reject(error);
+        transaction.abort();
+      }
+    });
+  } finally {
+    library.close();
+  }
+}
+
+export function meetingMedia(mode, operation) {
+  return localLibrary('recordings', mode, operation);
+}
+
+const draftStore = (mode, action) => localLibrary('drafts', mode, action);
+
+export function draftRecording(id, type, name, notifyFailure) {
+  let tail = Promise.resolve();
+  let index = 0;
+  let failed = false;
+  const created = Date.now();
+  return {
+    add(blob) {
+      const position = index++;
+      tail = tail.then(async () => {
+        if (failed) return;
+        if (position === 0) {
+          // The metadata and media share the same database transaction.
+          await draftStore('readwrite', store => {
+            const mimeType = blob.type || type;
+            const filename = mimeType.includes('mp4') ? name.replace(/\.webm$/, '.m4a') : name;
+            store.put({id, index: -1, kind: 'recording', type: mimeType, name: filename, created});
+            return store.put({id, index: 0, blob});
+          });
+        } else {
+          await draftStore('readwrite', store => store.put({id, index: position, blob}));
+        }
+      }).catch(() => {
+        failed = true;
+        notifyFailure();
+      });
+    },
+    finish(discard) {
+      return discard ? tail.then(() => removeDraft(id)) : tail;
+    },
+  };
+}
+
+export function listDrafts() {
+  return draftStore('readonly', store => store.index('kind').getAll('recording'));
+}
+
+function draftRange(id) {
+  return IDBKeyRange.bound([id, -1], [id, Number.MAX_SAFE_INTEGER]);
+}
+
+export async function restoreDraft(id) {
+  const [info, ...chunks] = await draftStore('readonly', store => store.getAll(draftRange(id)));
+  if (!info || !chunks.length) throw new Error("No audio was recovered from this draft.");
+  return new File(chunks.map(chunk => chunk.blob), info.name, {type: info.type});
+}
+
+export function removeDraft(id) {
+  return draftStore('readwrite', store => store.delete(draftRange(id)));
+}
