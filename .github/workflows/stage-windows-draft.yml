@@ -1,7 +1,7 @@
 name: Stage verified Windows preview draft
 on:
   push:
-    branches: [automation/stage-v0.1.13-preview.1]
+    branches: [automation/stage-v0.1.14-preview.1]
     paths: [.github/workflows/stage-windows-draft.yml]
 permissions:
   actions: read
@@ -13,9 +13,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TESTED_RUN: '48990885346'
-      TESTED_SHA: 1351102631913ec2320207827fd255b922b31058
-      RELEASE_TAG: v0.1.13-preview.1
+      TESTED_RUN: '49000540775'
+      TESTED_SHA: 977dff0d64dd1862c7c0f38131e0307d02f56b98
+      RELEASE_TAG: v0.1.14-preview.1
     steps:
       - name: Check the exact successful Windows run
         shell: bash
@@ -24,19 +24,19 @@ jobs:
           gh run view "$TESTED_RUN" --json conclusion,headSha,headBranch,workflowName |
             jq -e --arg sha "$TESTED_SHA" '
               .conclusion == "success" and .headSha == $sha
-              and .headBranch == "release/v0.1.13-preview.1" and .workflowName == "Windows preview"'
+              and .headBranch == "release/v0.1.14-preview.1" and .workflowName == "Windows preview"'
       - uses: actions/download-artifact@v4
         with:
           name: SinwaDtype-windows-x64
           path: dist
           github-token: ${{ github.token }}
-          run-id: '48990885346'
+          run-id: '49000540775'
       - name: Checksum the installer and stage a draft release
         shell: bash
         run: |
           set -euo pipefail
           cd dist
-          installer=SinwaDtype-0.1.13-windows-x64-offline-setup.exe
+          installer=SinwaDtype-0.1.14-windows-x64-offline-setup.exe
           test -s "$installer"
           test "$(head -c 2 "$installer")" = MZ
           sha256sum "$installer" > SHA256SUMS.txt
@@ -45,14 +45,17 @@ jobs:
           cat > release-notes.md <<'NOTES'
           ## Windows x64 offline preview
 
-          This test build targets Windows 10 1809 or later and Windows 11 x64. It includes Python 3.12, FFmpeg, Paxa int8, and pyannote Community-1.
+          For Windows 10 1809 or later and Windows 11 x64. The setup includes Python 3.12, FFmpeg, Paxa PoopeyASR int8, and pyannote Community-1.
 
-          Changes include the unified Sinwa icons, faster dictation start, hold-to-talk, non-activating recording controls, multiline paste, recording recovery, and bilingual meeting tools. Model and dependency notices are included in the installer.
+          - Dictation closes the microphone independently of speech recognition. Stop keeps buffered audio captured before the button press. Cancel discards the transcript. The recording limit and model-loading wait are separate.
+          - Local Ollama reports unreachable service, missing models, timeouts, and insufficient memory separately. Meeting summaries retry with a smaller context after a memory error.
+          - Meetings remember a separate microphone choice, retain full audio alongside screen video, and remove linked recovery recordings when you delete an archived meeting.
+          - Long Thai transcripts can reach the meeting-summary batching step.
 
-          [Successful Windows build and test log](https://github.com/codecoo/sinwa-dtype/actions/runs/48990885346)
+          Source commit `977dff0d64dd1862c7c0f38131e0307d02f56b98`. [Windows CI and install smoke tests](https://github.com/codecoo/sinwa-dtype/actions/runs/49000540775).
 
-          This draft is for testing. Verify the installer against SHA256SUMS.txt before running it.
+          Draft for testing. Physical Windows microphones, live Teams and Meet calls, and the third-party binaries in this installer still need review before public distribution.
           NOTES
           gh release create "$RELEASE_TAG" "$installer#Windows x64 offline setup" SHA256SUMS.txt \
-            --draft --prerelease --target "$TESTED_SHA" --title "Sinwa Dtype 0.1.13 Preview" --notes-file release-notes.md
+            --draft --prerelease --target "$TESTED_SHA" --title "Sinwa Dtype 0.1.14 Preview" --notes-file release-notes.md
           gh release view "$RELEASE_TAG" --json url,isDraft,targetCommitish,assets
