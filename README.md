@@ -1,42 +1,61 @@
+<p align="center"><img src="site/assets/logo.png" alt="" width="96"></p>
+
 # Sinwa Dtype
 
-แอปสำหรับถอดเสียงไทย–อังกฤษจากไมค์หรือไฟล์ประชุม ประมวลผลในเครื่องและเปิดผ่านหน้าต่างเดสก์ท็อปบน Windows
+**Local Thai and English dictation and meeting transcription for Windows.**
 
-รุ่นต้นแบบนี้มีหน้าพิมพ์ด้วยเสียง หน้าประชุม และหน้าตั้งค่า คีย์ลัด Alt+Shift+D ใช้เมื่อหน้าแอปมีโฟกัส ระบบแสดงบทถอดเสียงเมื่อหยุดอัด แล้วคัดลอกไปวางได้ รายละเอียดเดสก์ท็อปและสถานะทดสอบอยู่ใน [Roadmap](ROADMAP.md) และ [ผลทดสอบ](TEST_REPORT.md)
+Use a global shortcut to dictate into the app you’re working in. Record or import a meeting, review who said what, and export the transcript. Speech recognition and speaker identification run on your device.
 
-## Windows Preview
+[Product website](https://sinwa-dtype-product.jokeyalpaca256.chatgpt.site) · [Download Windows Preview](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.12-preview.1) · [Windows guide](windows/README.md) · [Roadmap](ROADMAP.md) · [Report an issue](https://github.com/codecoo/sinwa-dtype/issues)
 
-รุ่นทดสอบรองรับ Windows 10 1809 ขึ้นไปและ Windows 11 ชุด x64 สำหรับเดสก์ท็อปติดตั้ง Python, FFmpeg และโมเดล Paxa/pyannote พร้อมใช้ ดู [วิธีติดตั้งและรายการทดสอบบนเครื่องจริง](windows/README.md)
+## Quick start
 
-## ติดตั้งจากซอร์ส
+1. On Windows 10 version 1809 or later, or Windows 11 **x64**, download the **offline setup** from the release page. The release also provides a SHA-256 checksum.
+2. Launch **Sinwa Dtype Preview** and use **Settings → System check** to check the microphone and local runtime.
+3. In a text field, press **Ctrl+Alt+D** to start or stop dictation. Press **Ctrl+Alt+Esc** to cancel. To transcribe a meeting instead, open **Meetings** and record or import audio.
 
-1. ติดตั้ง Python 3.11 หรือ 3.12 และ FFmpeg ให้เรียก `ffmpeg` ได้จากเทอร์มินัล
-2. ยอมรับเงื่อนไขของ [Paxa PoopeyASR](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) ด้วยบัญชี Hugging Face ของคุณ หากจะใช้แยกผู้พูด ให้ยอมรับเงื่อนไขของ [pyannote Community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) ด้วย
-3. สร้าง virtual environment ติดตั้งแพ็กเกจ และเข้าสู่ระบบ Hugging Face
+The public installer is **0.1.12 Preview**. The source checkout may include changes ahead of the public installer. See the [Windows guide](windows/README.md) and [test report](TEST_REPORT.md) for source features and Windows verification status.
 
-บน Windows ให้ใช้ตัวติดตั้ง x64 หรือรัน `windows/Install.ps1 -Meetings` แล้วเปิดด้วย `windows/Start-Sinwa.cmd` รายละเอียดการตั้งค่าโมเดลอยู่ใน [คู่มือ Windows](windows/README.md)
+## Features
 
-บน Linux หรือ macOS
+| Workflow | What you can do |
+|---|---|
+| **Dictation** | Dictate Thai and English, add names and vocabulary, and copy the transcript if the target field changes. |
+| **Meetings** | Record or import WAV, M4A, or MP4. Review and edit timestamped lines and speaker labels. Export TXT, Markdown, or SRT. |
+| **Text models** | Use Ollama for local translation, rewriting and summaries. OpenAI and OpenRouter are optional for manually requested text tasks. |
+| **Speech models** | Start with bundled Paxa PoopeyASR int8. Optional speech engines are covered in the [model review](docs/HANDY_ENGLISH_MODELS.md). |
+
+## Privacy
+
+Speech recognition and speaker identification run locally. Sinwa asks before sending text to an online provider. Meeting history and recording recovery are stored locally in the app profile. See the [Windows guide](windows/README.md) for recording storage, recovery and export.
+
+## Develop from source
+
+**Windows.** Install Python 3.12 x64 and FFmpeg, then run the following from the repository root in PowerShell. When using models outside the offline package, accept the terms for [Paxa](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) and [pyannote Community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) in the same Hugging Face account you use during setup.
+
+```powershell
+.\windows\Install.ps1 -Meetings
+.\windows\Setup-Models.cmd --meetings
+.\windows\Start-Sinwa.cmd
+```
+
+**Linux or macOS development.** Install Python 3.12 and FFmpeg on your PATH. Use a Hugging Face read token with access to the model repositories.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements-meetings.txt
 .venv/bin/hf auth login
+.venv/bin/python -m sinwa.models --meetings
 .venv/bin/python -m sinwa.server
 ```
 
-สำหรับการรันเซิร์ฟเวอร์พัฒนาบน Linux/macOS เปิด http://127.0.0.1:8765 แล้วอนุญาตให้เบราว์เซอร์ใช้ไมค์ ระบบโหลดโมเดลครั้งแรกเมื่อกดถอดเสียง หากต้องการแยกผู้พูด ใช้ `requirements-meetings.txt` แทน `requirements.txt` แอปอ่าน WAV ที่ FFmpeg แปลงไว้แล้วและส่ง waveform ให้ pyannote โดยตรง
+Open `http://127.0.0.1:8765` for local development. For an offline run, set `HF_HUB_OFFLINE=1` after downloading the weights. See the [Windows troubleshooting guide](windows/README.md) for runtime and model setup.
 
-หลังดาวน์โหลดโมเดลครบแล้ว สามารถตั้งตัวแปร `HF_HUB_OFFLINE=1` ก่อนเริ่มเซิร์ฟเวอร์เพื่อให้ Hugging Face ใช้ cache เท่านั้น กำหนดพอร์ตอื่นได้ผ่าน `SINWA_PORT` ข้อมูลที่เลือกบันทึกจะอยู่ในเบราว์เซอร์แยกตามพอร์ตและโปรไฟล์
+### Product website
 
-## ใช้งาน
+The bilingual landing page and logo assets are in `site/`. See the [icon design guide](docs/ICON_DESIGN.md). To review the standalone website locally, run `python -m http.server 3000 --bind 127.0.0.1 --directory site` and open `http://127.0.0.1:3000`.
 
-- **พิมพ์ด้วยเสียง** กดปุ่มไมค์หรือ Alt+Shift+D เพื่อเริ่มและหยุด แก้ข้อความและกดคัดลอกได้ ตั้งคำศัพท์เฉพาะในหน้าตั้งค่า
-- **ประชุม** เลือก WAV, M4A หรือ MP4 ขนาดไม่เกิน 256 MiB ถอดเสียง แก้ข้อความและชื่อผู้พูด แล้วส่งออก TXT, Markdown หรือ SRT การเล่นต้นฉบับขึ้นกับรูปแบบที่เบราว์เซอร์รองรับ ปุ่มบันทึกเก็บเฉพาะบทถอดเสียง จึงเล่นเสียงย้อนหลังไม่ได้เมื่อเปิดรายการที่บันทึกอีกครั้ง
-- **แปลและสรุป** ติดตั้ง Ollama ดาวน์โหลดโมเดลทั่วไปที่รองรับภาษาไทย และใส่ชื่อโมเดลในหน้าตั้งค่า แอปเรียก Ollama ที่ `127.0.0.1:11434` หากต้องการจำกัดให้ Ollama ใช้เฉพาะโมเดลในเครื่อง ให้เริ่ม Ollama โดยตั้ง `OLLAMA_NO_CLOUD=1`
-- ไฟล์อัปโหลดและไฟล์แปลงอยู่ในไดเรกทอรีชั่วคราวของงานและถูกล้างเมื่อจบงาน ประวัติในเบราว์เซอร์บันทึกเมื่อกดบันทึกเท่านั้น
-
-## ทดสอบ
+### Tests
 
 ```bash
 python -m unittest discover -s tests -v
@@ -45,29 +64,8 @@ npx playwright install chromium
 python tests/smoke.py
 ```
 
-หากใช้ Chromium ที่ติดตั้งไว้แล้ว ให้ตั้ง `CHROMIUM_PATH` ให้ชี้ไปยัง executable ชุดทดสอบเบราว์เซอร์ใช้ FFmpeg จริงและผลถอดเสียงจำลองเพื่อให้รันได้โดยไม่ต้องดาวน์โหลดโมเดล
+The browser suite uses real FFmpeg with test speech providers. Set `CHROMIUM_PATH` to reuse a local Chromium installation. See [test results](TEST_REPORT.md) for real-model checks and remaining Windows checks.
 
-ถอดเสียงด้วย [Paxa PoopeyASR by Paxa Labs](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) โค้ด Paxa ใช้ Apache 2.0 และน้ำหนักโมเดลใช้ CC BY-SA 4.0 ดาวน์โหลดโมเดลตามเงื่อนไขของผู้ให้บริการแต่ละราย
+## License
 
-## แก้ข้อผิดพลาดสิทธิ์ Hugging Face
-
-1. ลงชื่อเข้าใช้ Hugging Face แล้วกดยอมรับเงื่อนไขบน [หน้า Paxa](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) และ [หน้า pyannote Community-1](https://huggingface.co/pyannote/speaker-diarization-community-1) หากต้องการแยกผู้พูด ตรวจว่าหน้าระบุว่าบัญชีของคุณเข้าถึงได้ สิทธิ์ผูกกับบัญชีผู้ใช้แต่ละคน
-2. สร้าง token แบบ **Read** ที่ [Access Tokens](https://huggingface.co/settings/tokens) ด้วยบัญชีเดียวกัน หากใช้ **Fine-grained** ให้เปิดสิทธิ์ **Read access to contents of all public gated repos you can access** จากนั้นรัน `hf auth login` ใน virtual environment และวาง token ที่ prompt ของเทอร์มินัล
-3. รัน `hf auth whoami` เพื่อยืนยันบัญชี แล้วรัน `python -m sinwa.models --meetings` เพื่อตรวจสิทธิ์ทั้งสองโมเดล ตัด `--meetings` ออกหากใช้เฉพาะ Paxa คำสั่งตรวจสิทธิ์ผ่านข้อมูลกำกับของไฟล์ config โดยไม่ดาวน์โหลด weights
-4. หากยังได้ 401/403 ให้ตรวจว่ามีตัวแปร `HF_TOKEN` เก่าหรือไม่ เพราะมีลำดับก่อน token ที่บันทึกจาก CLI หากไม่ได้ตั้งใจใช้ตัวแปรนี้ ให้ลบด้วย `Remove-Item Env:HF_TOKEN` ใน PowerShell หรือ `unset HF_TOKEN` ใน Bash แล้วตรวจอีกครั้ง เปิดแอปจาก environment เดียวกันและลองไฟล์สั้นเพื่อดาวน์โหลด weights และยืนยันการถอดจริง
-
-สำหรับ Cloud ที่เขียนใน home directory ไม่ได้ ให้ตั้ง `HF_HOME` และ `PYTHAINLP_DATA` เป็นไดเรกทอรีที่เขียนได้ภายนอกรีโปก่อนเริ่มแอป ใช้ค่า `HF_HOME` เดียวกับตอนล็อกอิน ส่วน Hugging Face CLI รุ่นที่มี **Log in with your browser** รองรับการยืนยันผ่านเบราว์เซอร์โดยใช้ device code
-
-## วัดความแม่นยำและเวลาถอดเสียง
-
-เตรียมไฟล์ WAV แบบ PCM mono 16 kHz และ JSON ที่เก็บ `file` เทียบกับตำแหน่งของ JSON พร้อมคำถอดอ้างอิง `reference` แต่ละรายการกำหนด `boost` และ `separate` เพิ่มได้ หากแยกผู้พูด ระบุ `expected_speakers` ไว้เพื่อเทียบจำนวนป้ายที่พบ
-
-```json
-[{"id":"thai-example","file":"thai.wav","reference":"วันนี้เราทดสอบการถอดเสียง"}]
-```
-
-```bash
-python -m sinwa.benchmark cases.json --output report.json
-```
-
-รายงานแสดง CER เวลาโหลดโมเดล เวลาประมวลผลต่อคลิป และอัตราส่วนเวลาประมวลผลต่อความยาวเสียง เลือกเก็บรายงานในเครื่องเพราะมีข้อความอ้างอิงและผลถอดเสียง
+Sinwa Dtype’s original source code is licensed under the [MIT License](LICENSE). Third-party models, fonts, dependencies and runtime components retain their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md) and the [Handy English model review](docs/HANDY_ENGLISH_MODELS.md).
