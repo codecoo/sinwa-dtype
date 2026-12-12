@@ -105,9 +105,10 @@ try:
     root.update()
     assert foreground() == origin
     click(overlay.stop, root)
+    assert foreground() == origin, ("Stop moved focus", origin, foreground(), overlay.handle)
     click(overlay.cancel, root)
     assert clicked == ["stop", "cancel"], clicked
-    assert foreground() == origin, "The overlay changed the original target"
+    assert foreground() == origin, ("Cancel moved focus", origin, foreground(), overlay.handle)
     overlay.hide()
     for code in (0x11, 0x12, 0x1B):
         key(code, True)

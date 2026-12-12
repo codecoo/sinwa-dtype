@@ -87,8 +87,24 @@ class RecordingOverlay:
         self.user.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
         self.user.MonitorFromWindow.restype = wintypes.HANDLE
         self.user.GetMonitorInfoW.argtypes = [wintypes.HANDLE, ctypes.POINTER(MonitorInfo)]
-        style = self.user.GetWindowLongW(self.handle, -20)
-        self.user.SetWindowLongW(self.handle, -20, style | 0x08000000 | 0x00000080)
+        self.controls = ctypes.WinDLL("comctl32")
+        procedure = ctypes.WINFUNCTYPE(
+            ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM,
+            ctypes.c_size_t, ctypes.c_size_t,
+        )
+        self.controls.SetWindowSubclass.argtypes = [wintypes.HWND, procedure, ctypes.c_size_t, ctypes.c_size_t]
+        self.controls.SetWindowSubclass.restype = wintypes.BOOL
+        self.controls.RemoveWindowSubclass.argtypes = [wintypes.HWND, procedure, ctypes.c_size_t]
+        self.controls.DefSubclassProc.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        self.controls.DefSubclassProc.restype = ctypes.c_ssize_t
+        self.activation_filter = procedure(self._filter_activation)
+
+    def _filter_activation(self, handle, message, wparam, lparam, subclass, _):
+        if message == 0x0021:  # WM_MOUSEACTIVATE
+            return 3  # MA_NOACTIVATE: deliver the click without activating.
+        if message == 0x0082:  # WM_NCDESTROY
+            self.controls.RemoveWindowSubclass(handle, self.activation_filter, subclass)
+        return self.controls.DefSubclassProc(handle, message, wparam, lparam)
 
     def _button(self, tk, label, action, primary=False):
         return tk.Button(self.window, text=label, command=action, takefocus=False, cursor="hand2",
@@ -114,6 +130,12 @@ class RecordingOverlay:
         for column, name in enumerate(actions):
             getattr(self, name).grid(row=2, column=column, sticky="w", padx=(0, 8))
         self.window.update_idletasks()
+        client = self.window.winfo_id()
+        self.handle = self.user.GetAncestor(client, 2) or client
+        style = self.user.GetWindowLongW(self.handle, -20)
+        self.user.SetWindowLongW(self.handle, -20, style | 0x08000000 | 0x00000080)
+        for handle in {self.handle, client, *(getattr(self, name).winfo_id() for name in actions)}:
+            self.controls.SetWindowSubclass(handle, self.activation_filter, 1, 0)
         width, height = self.window.winfo_reqwidth(), self.window.winfo_reqheight()
         monitor = self.user.MonitorFromWindow(self.monitor_target, 2)  # MONITOR_DEFAULTTONEAREST
         info = MonitorInfo(size=ctypes.sizeof(MonitorInfo))

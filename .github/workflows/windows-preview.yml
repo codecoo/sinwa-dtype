@@ -11,7 +11,18 @@ on:
 permissions:
   contents: read
 jobs:
+  windows-focus:
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify global shortcut and non-activating recording controls
+        run: python tests/windows_focus.py
   windows:
+    needs: windows-focus
     runs-on: windows-2025
     timeout-minutes: 30
     steps:
