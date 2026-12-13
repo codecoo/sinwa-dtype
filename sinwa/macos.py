@@ -2,10 +2,11 @@
 
 import argparse
 import os
-import platform
+import subprocess
 import sys
 import webbrowser
 from pathlib import Path
+from platform import machine
 from threading import Thread
 
 from .health import startup_health
@@ -15,7 +16,7 @@ from .server import Handler, SinwaServer
 
 class MacHandler(Handler):
     platform = "macos"
-    speaker_labels = platform.machine() == "arm64"
+    speaker_labels = machine() == "arm64"
 
 
 def check_setup(support):
@@ -50,7 +51,7 @@ def main():
     support = Path(os.environ.get("SINWA_MAC_SUPPORT", Path.home() / "Library/Application Support/SinwaDtype"))
     webview = check_setup(support)
     if args.check:
-        print(f"Sinwa macOS setup is ready ({platform.machine()}).")
+        print(f"Sinwa macOS setup is ready ({machine()}).")
         return
     try:
         server = SinwaServer(("127.0.0.1", 8765), MacHandler)
@@ -79,4 +80,14 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (Exception, SystemExit) as error:
+        failed = not isinstance(error, SystemExit) or error.code not in (None, 0)
+        if failed and os.environ.get("SINWA_MAC_FINDER") == "1":
+            subprocess.run([
+                "/usr/bin/osascript", "-e",
+                'display alert "Sinwa Dtype could not start" message "Quit any other Sinwa window. '
+                'If the problem continues, see sinwa.log in Library/Application Support/SinwaDtype."',
+            ], check=False)
+        raise

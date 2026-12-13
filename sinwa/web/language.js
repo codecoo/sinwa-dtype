@@ -428,6 +428,7 @@ const thai = {
   "The history file must be 5 MB or smaller.": "ไฟล์ประวัติต้องมีขนาดไม่เกิน 5 MB",
   "The local service failed. Check free space and run Check Setup.": "บริการในเครื่องทำงานไม่สำเร็จ โปรดตรวจพื้นที่ว่างและ Check Setup",
   "The microphone stopped working.": "ไมโครโฟนหยุดทำงาน",
+  "Paxa is included in the Mac app.": "Paxa ติดตั้งมาพร้อมแอป Mac แล้ว",
   "Allow microphone access in macOS System Settings → Privacy & Security → Microphone, then try again.": "อนุญาตไมโครโฟนใน System Settings → Privacy & Security → Microphone ของ macOS แล้วลองอีกครั้ง",
   "This Mac window supports microphone recording. Screen sharing requires a compatible browser.": "หน้าต่างนี้อัดเสียงจากไมค์ได้ การแชร์หน้าจอต้องใช้เบราว์เซอร์ที่รองรับ",
   "Automatic speaker identification requires Apple Silicon. You can label speakers manually.": "การแยกผู้พูดอัตโนมัติต้องใช้ Apple Silicon คุณยังระบุชื่อผู้พูดเองได้",

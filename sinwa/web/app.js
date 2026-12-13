@@ -885,7 +885,7 @@ async function showAsrSettings() {
   $('apply-asr').disabled = true;
   showActiveAsr();
   if (engine === 'paxa') {
-    setText('asr-readiness', tr("Paxa is included in the Windows offline installer."));
+    setText('asr-readiness', tr(macos ? "Paxa is included in the Mac app." : "Paxa is included in the Windows offline installer."));
     $('test-asr').disabled = false;
     $('apply-asr').disabled = engine === activeAsrEngine;
     return;
@@ -2109,6 +2109,7 @@ session.then(({desktop, platform, speakerLabels}) => {
   native = Boolean(desktop);
   macos = platform === 'macos';
   if (macos) {
+    setText('shortcut', 'Option + Shift + D');
     if (!navigator.mediaDevices?.getDisplayMedia) {
       for (const field of ['include-system', 'include-video']) {
         $(field).checked = false;
