@@ -17,12 +17,8 @@ support="${SINWA_MAC_SUPPORT:-$HOME/Library/Application Support/SinwaDtype}"
 applications="${SINWA_MAC_APPLICATIONS:-$HOME/Applications}"
 python="${SINWA_MAC_PYTHON:-$(command -v python3.12 || true)}"
 ffmpeg="$(command -v ffmpeg || true)"
-if [[ -z "$python" || -z "$ffmpeg" ]]; then
-  printf '%s\n' 'Install Python 3.12 and FFmpeg first (brew install python@3.12 ffmpeg), then run the installer again.' >&2
-  exit 1
-fi
-if ! "$ffmpeg" -version >/dev/null; then
-  printf '%s\n' 'FFmpeg could not run. Repair FFmpeg before installing Sinwa.' >&2
+if [[ -z "$python" ]]; then
+  printf '%s\n' 'Install native Python 3.12 from python.org or Homebrew, then run the installer again.' >&2
   exit 1
 fi
 cpu=x86_64
@@ -41,6 +37,16 @@ applications="$(cd "$applications" && pwd -P)"
 venv="$support/python-3.12-$cpu"
 "$python" -m venv "$venv"
 "$venv/bin/python" -m pip install --only-binary=torch,torchaudio,torchcodec -r "$root/macos/$requirements"
+if [[ -z "$ffmpeg" ]] || ! "$ffmpeg" -version >/dev/null 2>&1; then
+  "$venv/bin/python" -m pip install --only-binary=:all: imageio-ffmpeg==0.6.0
+  executable="$(env -u IMAGEIO_FFMPEG_EXE "$venv/bin/python" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')"
+  ln -sfn "$executable" "$venv/bin/ffmpeg"
+  ffmpeg="$venv/bin/ffmpeg"
+fi
+if ! "$ffmpeg" -version >/dev/null; then
+  printf '%s\n' 'FFmpeg could not run. Install FFmpeg for your Mac architecture and try again.' >&2
+  exit 1
+fi
 
 stage="$(mktemp -d "$applications/.sinwa-install.XXXXXX")"
 destination="$applications/Sinwa Dtype.app"

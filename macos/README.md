@@ -4,14 +4,13 @@ The desktop preview supports macOS 14 Sonoma or later. Both Apple Silicon and In
 
 ## Install from source
 
-Use a native Python 3.12 installation and FFmpeg. If you use Homebrew, run:
+Install a native Python 3.12 first. You can use the [macOS universal2 installer from Python.org](https://www.python.org/downloads/release/python-31210/) or Homebrew.
 
 ```bash
-brew install python@3.12 ffmpeg
 bash macos/install.sh
 ```
 
-Run the installer from the Sinwa Dtype source folder. It installs **Sinwa Dtype.app** in **Home → Applications** for your user account and sets up an isolated Python environment. The first install downloads dependencies and verifies the model files against pinned SHA-256 hashes. Dictation, transcription and supported speaker identification can use the installed models offline. For translation and editing, select Ollama or an online provider in **Settings → Text models**.
+Run the installer from the Sinwa Dtype source folder. It installs **Sinwa Dtype.app** in **Home → Applications** for your user account and sets up an isolated Python environment. It uses FFmpeg from your PATH when available and installs a prebuilt FFmpeg through the [imageio-ffmpeg wheel](https://pypi.org/project/imageio-ffmpeg/0.6.0/) otherwise. The first install downloads dependencies and verifies the model files against pinned SHA-256 hashes. Dictation, transcription and supported speaker identification can use the installed models offline. For translation and editing, select Ollama or an online provider in **Settings → Text models**.
 
 ## Microphone and meetings
 

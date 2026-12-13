@@ -37,7 +37,6 @@ jobs:
           export SINWA_MAC_APPLICATIONS="$RUNNER_TEMP/Sinwa Test Apps"
           printf 'SINWA_MAC_SUPPORT=%s\nSINWA_MAC_APPLICATIONS=%s\n' \
             "$SINWA_MAC_SUPPORT" "$SINWA_MAC_APPLICATIONS" >> "$GITHUB_ENV"
-          if ! command -v ffmpeg; then brew install ffmpeg; fi
           bash macos/install.sh
       - name: Verify desktop launch, installed models, and transcription
         shell: bash
