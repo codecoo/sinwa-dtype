@@ -1,7 +1,7 @@
 name: Stage verified Windows preview draft
 on:
   push:
-    branches: [automation/stage-v0.1.14-preview.1]
+    branches: [automation/stage-v0.1.15-preview.1]
     paths: [.github/workflows/stage-windows-draft.yml]
 permissions:
   actions: read
@@ -13,9 +13,9 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TESTED_RUN: '49001062795'
-      TESTED_SHA: 242834bf234979a069a3ac275b0289693ac5d478
-      RELEASE_TAG: v0.1.14-preview.1
+      TESTED_RUN: '49073527105'
+      TESTED_SHA: 4b21a66cf037916a89e041df302275f875075835
+      RELEASE_TAG: v0.1.15-preview.1
     steps:
       - name: Check the exact successful Windows run
         shell: bash
@@ -24,19 +24,19 @@ jobs:
           gh run view "$TESTED_RUN" --json conclusion,headSha,headBranch,workflowName |
             jq -e --arg sha "$TESTED_SHA" '
               .conclusion == "success" and .headSha == $sha
-              and .headBranch == "release/v0.1.14-preview.1" and .workflowName == "Windows preview"'
+              and .headBranch == "release/v0.1.15-preview.1" and .workflowName == "Windows preview"'
       - uses: actions/download-artifact@v4
         with:
           name: SinwaDtype-windows-x64
           path: dist
           github-token: ${{ github.token }}
-          run-id: '49001062795'
+          run-id: '49073527105'
       - name: Checksum the installer and stage a draft release
         shell: bash
         run: |
           set -euo pipefail
           cd dist
-          installer=SinwaDtype-0.1.14-windows-x64-offline-setup.exe
+          installer=SinwaDtype-0.1.15-windows-x64-offline-setup.exe
           test -s "$installer"
           test "$(head -c 2 "$installer")" = MZ
           sha256sum "$installer" > SHA256SUMS.txt
@@ -45,17 +45,18 @@ jobs:
           cat > release-notes.md <<'NOTES'
           ## Windows x64 offline preview
 
-          For Windows 10 1809 or later and Windows 11 x64. The setup includes Python 3.12, FFmpeg, Paxa PoopeyASR int8, and pyannote Community-1.
+          For Windows 10 1809 or later and Windows 11 x64. The setup includes a private Python 3.12 runtime, FFmpeg, Paxa PoopeyASR int8, and pyannote Community-1.
 
-          - Dictation closes the microphone independently of speech recognition. Stop keeps buffered audio captured before the button press. Cancel discards the transcript. The recording limit and model-loading wait are separate.
-          - Local Ollama reports unreachable service, missing models, timeouts, and insufficient memory separately. Meeting summaries retry with a smaller context after a memory error.
-          - Meetings remember a separate microphone choice, retain full audio alongside screen video, and remove linked recovery recordings when you delete an archived meeting.
-          - Long Thai transcripts can reach the meeting-summary batching step.
+          - Dictation defaults to decoding the full recording after Stop. Live transcript preview remains available in Settings.
+          - The redesigned Dictation workspace shows recording state, source text, polished text, and translations, with separate copy controls and inline feedback.
+          - If the microphone disconnects, the app can transcribe captured audio and asks you to review the recovered text. Cancel clears the live preview.
+          - Choosing a new target language clears the prior translation. Settings separates the Ollama connection check from a sample translation.
+          - Meeting workflows retain full audio alongside video and remove linked recovery audio when you delete a meeting from history.
 
-          Source commit `242834bf234979a069a3ac275b0289693ac5d478`. [Windows CI and install smoke tests](https://github.com/codecoo/sinwa-dtype/actions/runs/49001062795).
+          Source commit `4b21a66cf037916a89e041df302275f875075835`. [Windows build and install tests](https://github.com/codecoo/sinwa-dtype/actions/runs/49073527105).
 
-          Draft for testing. Physical Windows microphones, live Teams and Meet calls, and the third-party binaries in this installer still need review before public distribution.
+          Draft for testing. Verify the installer against SHA256SUMS.txt before running it. Physical microphones and local Ollama installations still need verification on users' Windows systems.
           NOTES
           gh release create "$RELEASE_TAG" "$installer#Windows x64 offline setup" SHA256SUMS.txt \
-            --draft --prerelease --target "$TESTED_SHA" --title "Sinwa Dtype 0.1.14 Preview" --notes-file release-notes.md
+            --draft --prerelease --target "$TESTED_SHA" --title "Sinwa Dtype 0.1.15 Preview" --notes-file release-notes.md
           gh release view "$RELEASE_TAG" --json url,isDraft,targetCommitish,assets
