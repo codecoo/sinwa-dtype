@@ -9,6 +9,7 @@ const session = fetch('/api/session').then(async response => {
   return response.json();
 });
 let native = false;
+let macos = false;
 let nativeActive = false;
 let nativeRenderer = '';
 let nativePhase = 'idle';
@@ -23,6 +24,8 @@ let detectedMeetingId = '';
 let meetingCandidates = [];
 let autoAttempted = false;
 let nativeRevision = -1;
+let dictationRevision = 0;
+let translationRevision = 0;
 let recordingFile;
 let recordingDraftId;
 let recordingLoopback;
@@ -62,6 +65,8 @@ function setMicControl(active) {
 function renderActivity() {
   const phase = capture ? (capture.stopping ? 'stopping' : 'recording') : nativeActive ? nativePhase :
     requestingMic ? 'preparing' : job || textJobs ? 'processing' : completed ? 'complete' : 'idle';
+  $('dictation-capture').dataset.state = nativeActive || (capture && !capture.meeting) ? phase :
+    job?.dictation ? 'processing' : 'idle';
   if (document.body.dataset.phase === phase && $('activity-label').dataset.locale === document.documentElement.lang) return;
   $('activity-label').dataset.locale = document.documentElement.lang;
   document.body.dataset.phase = phase;
@@ -177,7 +182,7 @@ function vocabularyHeader() {
 async function transcribe(file, meeting, onResult, {engine = 'paxa', test = false, loopback} = {}) {
   if (job) return status(tr("A transcription is already running."), true);
   const id = crypto.randomUUID();
-  const current = {id, cancelled: false};
+  const current = {id, cancelled: false, dictation: !meeting && !test};
   job = current;
   renderActivity();
   $('cancel-job').hidden = false;
@@ -214,13 +219,26 @@ async function transcribe(file, meeting, onResult, {engine = 'paxa', test = fals
   }
 }
 
-function showDictation(data) {
-  $('dictated').value = data.text;
-  resetDictionaryUndo('dictation');
+function clearDictationTranslation() {
+  translationRevision++;
   $('translation').hidden = $('translation-label').hidden = true;
   $('translation').value = '';
+  if (!textJobs) $('dictation-text-status').hidden = true;
+}
+
+function clearDictationTransforms() {
+  dictationRevision++;
+  clearDictationTranslation();
   $('polished').hidden = $('polished-label').hidden = true;
   $('polished').value = '';
+  if (!textJobs) $('dictation-text-status').hidden = true;
+}
+
+function showDictation(data) {
+  if ($('dictated').value === data.text) return;
+  $('dictated').value = data.text;
+  resetDictionaryUndo('dictation');
+  clearDictationTransforms();
 }
 
 function startLiveCaption(input) {
@@ -597,7 +615,9 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
     if (outputSession) void api('/api/desktop/loopback-stop', JSON.stringify({id: outputSession, discard: true})).catch(() => {});
     for (const source of [stream, shared]) source?.getTracks().forEach(track => track.stop());
     if (mixer) void mixer.close();
-    status(error.message, true);
+    status(macos && error.name === 'NotAllowedError' && !stream && !shareAudio && !recordVideo
+      ? tr("Allow microphone access in macOS System Settings → Privacy & Security → Microphone, then try again.")
+      : error.message, true);
   } finally {
     requestingMic = false;
     renderActivity();
@@ -788,6 +808,7 @@ function meetingText(format) {
 function textProvider() {
   const provider = $('provider').value;
   const config = {provider, model: $('model').value.trim()};
+  if (!config.model) throw new Error(tr("Choose a text model in Settings."));
   if (provider === 'local') return config;
   const apiKey = $('provider-key').value.trim();
   if (!apiKey) throw new Error(tr("Enter an API key in Settings."));
@@ -798,6 +819,7 @@ function textProvider() {
 
 let modelCatalog = [];
 let modelRequest = 0;
+let modelTestRevision = 0;
 let modelListLoaded = false;
 let providerReady = false;
 
@@ -976,6 +998,7 @@ function resetModelList() {
 
 function showProvider() {
   const local = $('provider').value === 'local';
+  clearModelTest();
   $('ollama-help').hidden = !local;
   $('remote-settings').hidden = local;
   $('free-router-help').hidden = $('provider').value !== 'openrouter';
@@ -1019,15 +1042,17 @@ $('provider').onchange = () => {
   showProvider();
   if ($('provider').value === 'local') void refreshModels();
 };
-$('provider-key').oninput = resetModelList;
+$('provider-key').oninput = () => { clearModelTest(); resetModelList(); };
 $('refresh-models').onclick = refreshModels;
 $('model-filter').oninput = renderModels;
 $('model-choices').onchange = () => {
+  clearModelTest();
   $('model').value = $('model-choices').value;
   localStorage.setItem('sinwa-model-' + $('provider').value, $('model').value);
   if (native && $('provider').value === 'local') void syncShortcutMode();
 };
 $('model').oninput = () => {
+  clearModelTest();
   localStorage.setItem('sinwa-model-' + $('provider').value, $('model').value.trim());
   renderModels();
 };
@@ -1112,9 +1137,9 @@ function meetingSignal(windows) {
   }
 }
 
-async function textTask(button, task, text, output, isCurrent = () => true) {
-  if (!text.trim()) return status(tr("Enter text to continue."), true);
-  if (textJobs) return status(tr("A text task is already running."), true);
+async function textTask(button, task, text, output, isCurrent = () => true, report = status) {
+  if (!text.trim()) return report(tr("Enter text to continue."), true);
+  if (textJobs) return report(tr("A text task is already running."), true);
   button.disabled = true;
   textJobs++;
   const id = crypto.randomUUID();
@@ -1123,21 +1148,28 @@ async function textTask(button, task, text, output, isCurrent = () => true) {
   $('cancel-text').disabled = false;
   const stopProgress = observeProgress(id);
   renderActivity();
-  status(tr("Processing text…"));
+  report(tr("Processing text…"));
   try {
     const config = textProvider();
-    if (!config) return status(tr("Text submission cancelled"));
+    if (!config) return report(tr("Text submission cancelled"));
     const data = await api('/api/text', JSON.stringify({task, text, ...config}), {
       'Content-Type': 'application/json', 'X-Job': id,
     });
-    if (!isCurrent()) return status(tr("The transcript changed. Translate it again."));
-    $(output).value = data.text;
-    $(output).hidden = $(output + '-label').hidden = false;
+    if (!isCurrent()) return report(tr("The source text changed. Run the text action again."), true);
+    if (typeof data?.text !== 'string' || !data.text.trim()) {
+      throw new Error(tr("The text model returned no text. Try another model."));
+    }
+    const result = $(output);
+    result.value = data.text.trim();
+    result.hidden = $(output + '-label').hidden = false;
     if (output === 'document-draft') $('document-download').hidden = false;
-    finished();
-    status(tr("Text processing complete"));
+    if (!result.closest('.panel')?.hidden && [document.body, button].includes(document.activeElement)) {
+      result.scrollIntoView({block: 'nearest'});
+    }
+    if (report === status) finished();
+    report(tr("Text processing complete"));
   } catch (error) {
-    status(error.message, true);
+    report(error.message, true);
   } finally {
     stopProgress();
     textJobs--;
@@ -1547,17 +1579,37 @@ $('cancel-job').onclick = async () => {
     status(error.message, true);
   }
 };
-$('copy').onclick = async () => {
+async function copyDictationField(field) {
   try {
-    await navigator.clipboard.writeText($('dictated').value);
+    await navigator.clipboard.writeText(field.value);
     status(tr("Copied to clipboard"));
   } catch {
-    $('dictated').select();
+    field.select();
     status(tr("Text selected. Press Ctrl+C to copy."), true);
   }
-};
-$('polish').onclick = () => textTask($('polish'), 'polish', $('dictated').value, 'polished');
-$('translate').onclick = () => textTask($('translate'), $('language').value, $('dictated').value, 'translation');
+}
+$('copy').onclick = () => copyDictationField($('dictated'));
+for (const button of document.querySelectorAll('[data-result]')) {
+  button.onclick = () => copyDictationField($(button.dataset.result));
+}
+function transformDictation(button, task, output) {
+  status('');
+  const source = $('dictated').value;
+  const revision = dictationRevision;
+  const requestedLanguage = translationRevision;
+  const report = (message, error) => {
+    const feedback = $('dictation-text-status');
+    feedback.hidden = false;
+    feedback.classList.toggle('error', Boolean(error));
+    setText(feedback.id, localizeMessage(message));
+  };
+  return textTask(button, task, source, output, () => revision === dictationRevision &&
+    source === $('dictated').value && (task === 'polish' || requestedLanguage === translationRevision), report);
+}
+$('polish').onclick = () => transformDictation($('polish'), 'polish', 'polished');
+$('translate').onclick = () => transformDictation($('translate'), $('language').value, 'translation');
+$('language').addEventListener('change', clearDictationTranslation);
+$('dictated').addEventListener('input', clearDictationTransforms);
 $('draft-document').onclick = () => {
   const instructions = $('document-instructions').value.trim();
   if (!instructions) return status(tr("Describe the document you want to draft."), true);
@@ -1957,6 +2009,15 @@ $('save-shortcut-presets').onclick = async () => {
 };
 
 $('shortcut-mode').onchange = syncShortcutMode;
+$('dictation-recognition').onchange = async () => {
+  const input = $('dictation-recognition');
+  const previous = input.dataset.savedMode;
+  input.disabled = true;
+  if (await desktopCommand('settings', {dictation_recognition: input.value})) input.dataset.savedMode = input.value;
+  else input.value = previous;
+  $('dictation-silence-setting').hidden = input.value !== 'live';
+  input.disabled = false;
+};
 for (const [field, setting, fallback] of [
   ['shortcut-activation', 'shortcut_activation', 'toggle'],
   ['shortcut-paste', 'shortcut_paste', 'auto'],
@@ -2002,6 +2063,9 @@ async function pollDesktop() {
       $('shortcut-activation').value = state.shortcut_activation || 'toggle';
       $('shortcut-paste').value = state.shortcut_paste || 'auto';
       $('dictation-silence').checked = state.dictation_silence === 'on';
+      const recognition = $('dictation-recognition');
+      recognition.value = recognition.dataset.savedMode = state.dictation_recognition === 'live' ? 'live' : 'quality';
+      $('dictation-silence-setting').hidden = recognition.value !== 'live';
       if (state.interface_language && state.interface_language !== interfaceLanguage.value) {
         void desktopCommand('settings', {interface_language: interfaceLanguage.value});
       }
@@ -2025,11 +2089,13 @@ async function pollDesktop() {
     }
     if (state.revision !== nativeRevision) {
       nativeRevision = state.revision;
-      if (state.text || (state.active && state.mode !== 'shortcut')) showDictation(state);
+      if (state.mode === 'app' || state.text) showDictation(state);
     }
     if (!capture) {
       lastNativeMessage = state.message;
       setText('mic-state', localizeMessage(state.message));
+      setText('mic-warning', localizeMessage(state.inputWarning));
+      $('mic-warning').hidden = !state.inputWarning;
       if (wasActive !== nativeActive) setMicControl(nativeActive);
       $('recording-bar').hidden = !state.active;
       setText('elapsed', state.active && state.captureStarted ?
@@ -2039,8 +2105,24 @@ async function pollDesktop() {
   setTimeout(pollDesktop, nativeActive ? 220 : document.hidden ? 1600 : 800);
 }
 
-session.then(({desktop}) => {
+session.then(({desktop, platform, speakerLabels}) => {
   native = Boolean(desktop);
+  macos = platform === 'macos';
+  if (macos) {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      for (const field of ['include-system', 'include-video']) {
+        $(field).checked = false;
+        $(field).disabled = true;
+      }
+      $('mac-screen-note').hidden = false;
+    }
+    if (speakerLabels === false) {
+      $('include-live-speakers').checked = false;
+      $('include-live-speakers').disabled = true;
+      $('expected-speakers-setting').hidden = true;
+      $('mac-speaker-note').hidden = false;
+    }
+  }
   if (native) {
     $('system-clips').hidden = false;
     $('open-follow-up').hidden = false;
@@ -2093,6 +2175,7 @@ $('test-provider').onclick = async () => {
       apiKey: $('provider-key').value.trim(),
     }), {'Content-Type': 'application/json'});
     if (request === modelRequest) $('model-status').textContent = {
+      installed:tr("Model is installed. Use Test translation to check its output."),
       model:tr("Model is accessible"), key:tr("API key validated"), service:tr("Ollama is reachable"),
     }[verified];
   } catch (error) {
@@ -2100,6 +2183,26 @@ $('test-provider').onclick = async () => {
   } finally {
     button.disabled = false;
   }
+};
+
+function clearModelTest() {
+  modelTestRevision++;
+  $('model-test-output').hidden = $('model-test-output-label').hidden = $('model-test-status').hidden = true;
+  $('model-test-output').value = '';
+}
+
+$('test-generation').onclick = () => {
+  clearModelTest();
+  const revision = modelTestRevision;
+  const current = () => revision === modelTestRevision;
+  return textTask($('test-generation'), 'th', 'The meeting starts at nine.', 'model-test-output', current,
+    (message, error) => {
+      if (!current()) return;
+      const feedback = $('model-test-status');
+      feedback.hidden = false;
+      feedback.classList.toggle('error', Boolean(error));
+      setText(feedback.id, localizeMessage(message));
+    });
 };
 
 $('cancel-text').onclick = async () => {

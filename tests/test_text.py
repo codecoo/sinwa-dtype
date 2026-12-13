@@ -72,7 +72,7 @@ class TextTests(unittest.TestCase):
 
         with patch.object(server, "OLLAMA", ollama + "/api/generate"):
             self.assertEqual(post("/api/models", {"provider": "local"})["models"][0]["id"], "local-test:latest")
-            self.assertEqual(post("/api/connection", {"provider": "local", "model": "local-test"})["verified"], "model")
+            self.assertEqual(post("/api/connection", {"provider": "local", "model": "local-test"})["verified"], "installed")
             task = {"task": "th", "model": "local-test", "text": "Example text"}
             self.assertEqual(post("/api/text", task)["text"], "คำแปล")
             with self.assertRaises(urllib.error.HTTPError) as caught:

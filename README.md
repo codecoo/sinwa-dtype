@@ -14,7 +14,7 @@ Use a global shortcut to dictate into the app you’re working in. Record or imp
 2. Launch **Sinwa Dtype Preview** and use **Settings → System check** to check the microphone and local runtime.
 3. In a text field, press **Ctrl+Alt+D** to start or stop dictation. Press **Ctrl+Alt+Esc** to cancel. To transcribe a meeting instead, open **Meetings** and record or import audio.
 
-The public installer is **0.1.12 Preview**. The source checkout may include changes ahead of the public installer. See the [Windows guide](windows/README.md) and [test report](TEST_REPORT.md) for source features and Windows verification status.
+The public installer is **0.1.12 Preview**. The source checkout contains newer workflows. See the [Windows guide](windows/README.md) and [test report](docs/SPEAKLY_E2E_REPORT.md) for source features and Windows verification status.
 
 ## Features
 
@@ -23,7 +23,7 @@ The public installer is **0.1.12 Preview**. The source checkout may include chan
 | **Dictation** | Dictate Thai and English, add names and vocabulary, and copy the transcript if the target field changes. |
 | **Meetings** | Record or import WAV, M4A, or MP4. Review and edit timestamped lines and speaker labels. Export TXT, Markdown, or SRT. |
 | **Text models** | Use Ollama for local translation, rewriting and summaries. OpenAI and OpenRouter are optional for manually requested text tasks. |
-| **Speech models** | Start with bundled Paxa PoopeyASR int8. Optional speech engines are covered in the [model review](docs/HANDY_ENGLISH_MODELS.md). |
+| **Speech models** | Start with bundled Paxa PoopeyASR int8. Source builds provide setup and testing controls for optional user-installed speech engines. |
 
 ## Privacy
 
@@ -39,7 +39,9 @@ Speech recognition and speaker identification run locally. Sinwa asks before sen
 .\windows\Start-Sinwa.cmd
 ```
 
-**Linux or macOS development.** Install Python 3.12 and FFmpeg on your PATH. Use a Hugging Face read token with access to the model repositories.
+**macOS desktop preview.** Install Sinwa Dtype.app for macOS 14 or later. Apple Silicon and Intel installation commands, model support and microphone permissions are covered in the [macOS setup guide](macos/README.md).
+
+**Linux development.** Install Python 3.12 and FFmpeg on your PATH. Use a Hugging Face read token with access to the model repositories.
 
 ```bash
 python3 -m venv .venv
@@ -53,7 +55,7 @@ Open `http://127.0.0.1:8765` for local development. For an offline run, set `HF_
 
 ### Product website
 
-The bilingual landing page and logo assets are in `site/`. See the [icon design guide](docs/ICON_DESIGN.md). To review the standalone website locally, run `python -m http.server 3000 --bind 127.0.0.1 --directory site` and open `http://127.0.0.1:3000`.
+The bilingual landing page and logo assets are in `site/`. To review the standalone website locally, run `python -m http.server 3000 --bind 127.0.0.1 --directory site` and open `http://127.0.0.1:3000`.
 
 ### Tests
 
@@ -64,7 +66,7 @@ npx playwright install chromium
 python tests/smoke.py
 ```
 
-The browser suite uses real FFmpeg with test speech providers. Set `CHROMIUM_PATH` to reuse a local Chromium installation. See [test results](TEST_REPORT.md) for real-model checks and remaining Windows checks.
+The browser suite uses real FFmpeg with test speech providers. Set `CHROMIUM_PATH` to reuse a local Chromium installation. See [E2E results](docs/SPEAKLY_E2E_REPORT.md) for real-model checks and remaining Windows checks.
 
 ## License
 

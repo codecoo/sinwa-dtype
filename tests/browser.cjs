@@ -97,28 +97,59 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('#provider-key').fill('fixture-key');
     await page.locator('[data-panel=dictation]').click();
     let freeRequests = 0;
-    await page.route('**/api/text', route => {
+    let releaseText;
+    const delayedText = new Promise(resolve => { releaseText = resolve; });
+    await page.route('**/api/text', async route => {
       const body = route.request().postDataJSON();
       assert.equal(body.provider, 'openrouter');
       assert.equal(body.model, 'openrouter/free');
       assert.equal(body.allowRemote, true);
       freeRequests++;
-      return route.fulfill({json:{text:'Free router response'}});
+      if (freeRequests === 4) await delayedText;
+      const text = body.task === 'en' ? 'Hello' : freeRequests === 1 ? '  ' : 'Free router response';
+      return route.fulfill({json:{text}});
     });
     page.once('dialog', dialog => dialog.dismiss());
     await page.locator('#polish').click();
-    await waitStatus('Text submission cancelled');
+    await page.waitForFunction(() => document.querySelector('#dictation-text-status').textContent === 'Text submission cancelled');
     assert.equal(freeRequests, 0);
     page.once('dialog', dialog => dialog.accept());
     await page.locator('#polish').click();
+    await page.waitForFunction(() => document.querySelector('#dictation-text-status').textContent === 'The text model returned no text. Try another model.');
+    assert.equal(await page.locator('#polished').isVisible(), false);
+    assert.match(await page.locator('#dictation-text-status').textContent(), /returned no text/);
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#polish').click();
     await page.locator('#polished').waitFor();
-    assert.equal(freeRequests, 1);
+    assert.equal(freeRequests, 2);
     assert.equal(await page.locator('#polished').inputValue(), 'Free router response');
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#translate').click();
+    await page.locator('#translation').waitFor();
+    assert.equal(await page.locator('#translation').inputValue(), 'Hello');
+    await page.getByRole('button', {name:'Copy translation'}).click();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'Hello');
+    await page.locator('#language').selectOption('th');
+    assert.equal(await page.locator('#translation').isVisible(), false);
+    assert.equal(await page.locator('#polished').isVisible(), true);
+    await page.locator('#language').selectOption('en');
+    page.once('dialog', dialog => dialog.accept());
+    await Promise.all([page.waitForRequest('**/api/text'), page.locator('#translate').click()]);
+    await page.locator('#dictated').fill('บทถอดใหม่');
+    releaseText();
+    await page.waitForFunction(() => document.querySelector('#dictation-text-status').textContent === 'The source text changed. Run the text action again.');
+    assert.equal(await page.locator('#translation').isVisible(), false);
+    await page.locator('#dictated').fill('สวัสดีครับ Hello');
     await page.unroute('**/api/text');
     await page.locator('[data-panel=settings]').click();
+    await page.route('**/api/models', route => route.fulfill({json:{models:[
+      {id:'fixture:latest', name:'Fixture'},
+    ]}}));
     await page.locator('#provider').selectOption('local');
+    await page.locator('#model-choices').selectOption('fixture:latest');
+    await page.unroute('**/api/models');
     await page.locator('[data-panel=dictation]').click();
-    console.log('PASS Free Models Router only sends text after consent');
+    console.log('PASS text consent, empty response feedback, polish and translation results');
     await page.locator('#interface-language').selectOption('th');
     assert.equal(await page.locator('html').getAttribute('lang'), 'th');
     assert.equal(await page.locator('#dictation h1').textContent(), 'พิมพ์ด้วยเสียง');
@@ -352,6 +383,11 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     });
     await desktopPage.route('**/api/text', route => {
       const payload = route.request().postDataJSON();
+      if (payload.text === 'The meeting starts at nine.') {
+        assert.equal(payload.model, 'typhoon:latest');
+        assert.equal(payload.task, 'th');
+        return route.fulfill({json:{text:'การประชุมเริ่มเวลาเก้าโมง'}});
+      }
       if (payload.task === 'summary') {
         automaticSummary = payload;
         return route.fulfill({json:{items:[], rejected:0}});
@@ -364,6 +400,10 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
       assert.match(payload.text, /Review the draft/);
       return route.fulfill({json:{text:'ตรวจร่างเอกสาร'}});
 
+    });
+    await desktopPage.route('**/api/connection', route => {
+      assert.equal(route.request().postDataJSON().model, 'typhoon:latest');
+      return route.fulfill({json:{verified:'installed'}});
     });
     await desktopPage.route('**/api/models', route => {
       const {provider, apiKey} = route.request().postDataJSON();
@@ -382,6 +422,12 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.equal(await desktopPage.evaluate(() => localStorage.getItem('sinwa-meeting-device')), 'usb-mic');
     assert.equal(await desktopPage.locator('#device').inputValue(), 'System default');
     await desktopPage.locator('#meeting-automation').waitFor();
+    assert.equal(await desktopPage.locator('#dictation-recognition').inputValue(), 'quality');
+    await desktopPage.locator('#dictation-recognition').selectOption('live');
+    await desktopPage.locator('#dictation-silence-setting').waitFor();
+    assert.equal(shortcutSettings.dictation_recognition, 'live');
+    await desktopPage.locator('#dictation-recognition').selectOption('quality');
+    await desktopPage.locator('#dictation-silence-setting').waitFor({state:'hidden'});
     await desktopPage.locator('#provider').selectOption('local');
     assert.equal(await desktopPage.locator('#recording-bar').isVisible(),false);
     await desktopPage.locator('#model-choices option[value="typhoon:latest"]').waitFor({state:'attached'});
@@ -389,12 +435,20 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.equal(await desktopPage.locator('#model-choices option').count(), 2);
     await desktopPage.locator('#model-choices').selectOption('typhoon:latest');
     assert.equal(await desktopPage.locator('#model').inputValue(),'typhoon:latest');
+    await desktopPage.locator('#test-provider').click();
+    await desktopPage.waitForFunction(() => document.querySelector('#model-status').textContent.includes('พบโมเดลที่ติดตั้งแล้ว'));
+    assert.equal(await desktopPage.locator('#model-test-output').isVisible(), false);
+    await desktopPage.locator('#test-generation').click();
+    await desktopPage.locator('#model-test-output').waitFor();
+    assert.equal(await desktopPage.locator('#model-test-output').inputValue(), 'การประชุมเริ่มเวลาเก้าโมง');
     await Promise.all([
       desktopPage.waitForResponse(response => response.url().endsWith('/api/desktop/settings') &&
         response.request().postDataJSON().shortcut_mode === 'polish'),
       desktopPage.locator('#shortcut-mode').selectOption('polish'),
     ]);
     assert.deepEqual(shortcutSettings, {shortcut_mode:'polish', shortcut_model:'typhoon:latest'});
+    await desktopPage.locator('#dictation-recognition').selectOption('live');
+    await desktopPage.locator('#dictation-silence-setting').waitFor();
     for (const [field, name, value] of [
       ['shortcut-activation','shortcut_activation','hold'],
       ['shortcut-paste','shortcut_paste','clipboard'],
@@ -560,6 +614,17 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.equal(await desktopPage.locator('#discard').isDisabled(), true);
     nativeRecording = {};
     await desktopPage.locator('#recording-bar').waitFor({state:'hidden'});
+    await desktopPage.locator('[data-panel=dictation]').click();
+    nativeRecording = {mode:'app',active:true,recordingPhase:'recording',text:'ข้อความระหว่างอัด',revision:1};
+    await desktopPage.waitForFunction(() => document.querySelector('#dictated').value === 'ข้อความระหว่างอัด');
+    assert.equal(await desktopPage.locator('#dictation-capture').getAttribute('data-state'), 'recording');
+    await desktopPage.route('**/api/desktop/discard', route => {
+      nativeRecording = {mode:'app',active:false,text:'',revision:2,message:'Cancelled'};
+      return route.fulfill({json:{}});
+    });
+    await desktopPage.locator('#discard').click();
+    await desktopPage.waitForFunction(() => document.querySelector('#dictated').value === '');
+    assert.equal(await desktopPage.locator('#dictation-capture').getAttribute('data-state'), 'idle');
     await desktopPage.close();
     console.log('PASS meeting detection, provider list/filter, per-provider selection, shortcut fallback and responsive settings');
     const featurePage = await context.newPage();

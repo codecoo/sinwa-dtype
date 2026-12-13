@@ -1,0 +1,82 @@
+"""Run the installed macOS app with the shared local transcription service."""
+
+import argparse
+import os
+import platform
+import sys
+import webbrowser
+from pathlib import Path
+from threading import Thread
+
+from .health import startup_health
+from .models import bundled_model
+from .server import Handler, SinwaServer
+
+
+class MacHandler(Handler):
+    platform = "macos"
+    speaker_labels = platform.machine() == "arm64"
+
+
+def check_setup(support):
+    support.mkdir(parents=True, exist_ok=True)
+    health = startup_health(support)
+    ready = {entry["name"] for entry in health["checks"] if entry["ready"]}
+    necessary = {"ui", "ffmpeg", "storage", "paxa"}
+    if MacHandler.speaker_labels:
+        necessary.add("community-1")
+    missing = necessary - ready
+    for model in {"paxa", "community-1"} & necessary:
+        if bundled_model(model) is None:
+            missing.add(model)
+    if missing:
+        raise SystemExit("Sinwa setup is incomplete. Run the installer again. Missing: " + ", ".join(sorted(missing)))
+    import poopeyasr  # Check native imports before opening the app.
+    import webview
+    if MacHandler.speaker_labels:
+        import pyannote.audio
+
+    return webview
+
+
+def main():
+    if sys.platform != "darwin":
+        raise SystemExit("The Sinwa Mac launcher requires macOS.")
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--check", action="store_true", help="Verify the installed runtime without opening the app.")
+    modes.add_argument("--browser", action="store_true", help="Open the local app in the default browser.")
+    args = parser.parse_args()
+    support = Path(os.environ.get("SINWA_MAC_SUPPORT", Path.home() / "Library/Application Support/SinwaDtype"))
+    webview = check_setup(support)
+    if args.check:
+        print(f"Sinwa macOS setup is ready ({platform.machine()}).")
+        return
+    try:
+        server = SinwaServer(("127.0.0.1", 8765), MacHandler)
+    except OSError as error:
+        raise SystemExit(f"Could not start Sinwa on port 8765. Close the other app using it. ({error})") from None
+    with server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        if args.browser:
+            if not webbrowser.open(url):
+                raise SystemExit(f"Could not open the browser. Open {url} manually after starting Sinwa.")
+            print(f"Sinwa Dtype at {url}. Press Ctrl+C to quit.", flush=True)
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+            return
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            webview.settings["ALLOW_DOWNLOADS"] = True
+            webview.create_window("Sinwa Dtype", url, width=1080, height=760, min_size=(520, 480))
+            webview.start(private_mode=False)
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+if __name__ == "__main__":
+    main()

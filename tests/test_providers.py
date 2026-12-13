@@ -4,7 +4,7 @@ import urllib.error
 from unittest.mock import patch
 
 from sinwa.meeting_detection import classify_titles
-from sinwa.providers import (OLLAMA_FAILED, OLLAMA_INVALID, OLLAMA_MEMORY, OLLAMA_MISSING_MODEL,
+from sinwa.providers import (EMPTY_TEXT_RESPONSE, OLLAMA_FAILED, OLLAMA_INVALID, OLLAMA_MEMORY, OLLAMA_MISSING_MODEL,
                              OLLAMA_TIMEOUT, OLLAMA_UNREACHABLE, OLLAMA_UNSUPPORTED, available_models,
                              connection_check, installed_models, local_model, ollama_generate, remote_generate)
 
@@ -30,7 +30,7 @@ class ProviderTests(unittest.TestCase):
 
     def test_ollama_connection_accepts_default_tag_alias(self):
         with patch("sinwa.providers.installed_models", return_value=["owner/model:latest"]):
-            self.assertEqual(connection_check("local", "owner/model", None, "loopback")["verified"], "model")
+            self.assertEqual(connection_check("local", "owner/model", None, "loopback")["verified"], "installed")
             with self.assertRaisesRegex(ValueError, "not installed"):
                 connection_check("local", "owner/model:other", None, "loopback")
 
@@ -66,6 +66,24 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(read.call_args.args[1], {**payload, "options": {"num_ctx": 8192, "num_predict": 2048}})
         self.assertEqual(read.call_args.kwargs["timeout"], 9)
         self.assertEqual(payload["options"]["num_ctx"], 16384)
+
+    def test_ollama_retries_a_nonthinking_model_without_the_think_option(self):
+        unsupported = urllib.error.HTTPError("loopback", 400, "error", {},
+                                               io.BytesIO(b'{"error":"test does not support thinking"}'))
+        payload = {"model": "test", "think": False}
+        with patch("sinwa.providers.read_json", side_effect=[unsupported, {"response": "result"}]) as read:
+            self.assertEqual(ollama_generate("loopback", payload), "result")
+        self.assertEqual(read.call_count, 2)
+        self.assertEqual(read.call_args.args[1], {"model": "test"})
+
+    def test_remote_empty_result_is_reported_instead_of_returned_as_success(self):
+        for content in (None, " "):
+            with self.subTest(content=content), patch("sinwa.providers.read_json", return_value={"choices": [
+                {"message": {"content": content}, "finish_reason": "stop"},
+            ]}):
+                with self.assertRaises(ValueError) as caught:
+                    remote_generate("openrouter", "example-key", {"model": "test", "system": "Translate", "prompt": "Text"})
+                self.assertEqual(str(caught.exception), EMPTY_TEXT_RESPONSE)
 
     def test_remote_routes_only_to_named_provider(self):
         with patch("sinwa.providers.read_json", return_value={"choices": [

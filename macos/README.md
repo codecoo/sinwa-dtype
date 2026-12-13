@@ -1,0 +1,30 @@
+# Install Sinwa Dtype on Mac
+
+The desktop preview supports macOS 14 Sonoma or later. Both Apple Silicon and Intel use Paxa PoopeyASR int8 for dictation and file transcription. Apple Silicon also includes pyannote Community-1 for automatic speaker identification.
+
+## Install from source
+
+Use a native Python 3.12 installation and FFmpeg. If you use Homebrew, run:
+
+```bash
+brew install python@3.12 ffmpeg
+bash macos/install.sh
+```
+
+Run the installer from the Sinwa Dtype source folder. It installs **Sinwa Dtype.app** in **Home → Applications** for your user account and sets up an isolated Python environment. The first install downloads dependencies and verifies the model files against pinned SHA-256 hashes. Dictation, transcription and supported speaker identification can use the installed models offline. For translation and editing, select Ollama or an online provider in **Settings → Text models**.
+
+## Microphone and meetings
+
+Open **Sinwa Dtype** in Finder and allow microphone access when macOS asks. If access was denied, check **System Settings → Privacy & Security → Microphone** and reopen the app. Dictation and meetings can record from the selected microphone. The keyboard shortcut **Alt/Option + Shift + D** is active while Sinwa is focused. Windows global hotkeys, the tray and Windows system-output capture are platform-specific.
+
+On Intel, meeting transcription, manual speaker labels and summaries remain available. Automatic speaker identification uses a newer PyTorch build available for Apple Silicon.
+
+For a browser that supports screen sharing, quit Sinwa before starting this terminal command. The browser maintains its own local recording history.
+
+```bash
+"$HOME/Applications/Sinwa Dtype.app/Contents/MacOS/SinwaDtype" --browser
+```
+
+## Troubleshooting
+
+Run the application launcher with `--check` to check Python imports, FFmpeg and the installed model files. If the Finder launch fails, see `~/Library/Application Support/SinwaDtype/sinwa.log`. Sinwa uses port 8765 for a stable local origin, so close other Sinwa instances before opening another one.

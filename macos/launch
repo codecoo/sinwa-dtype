@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+resources="$(cd "$(dirname "$0")/../Resources" && pwd -P)"
+support="$(cat "$resources/support-path")"
+runtime="$(cat "$resources/python-path")"
+export PATH="$(cat "$resources/ffmpeg-path"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export PYTHONUTF8=1 PYTHONNOUSERSITE=1
+export PYTHAINLP_DATA="$support/pythainlp"
+export HF_HUB_OFFLINE=1
+export SINWA_MAC_SUPPORT="$support"
+mkdir -p "$PYTHAINLP_DATA"
+cd "$resources"
+if [[ $# -eq 0 && ! -t 1 ]]; then
+  if ! "$runtime" -m sinwa.macos >>"$support/sinwa.log" 2>&1; then
+    /usr/bin/osascript -e 'display alert "Sinwa Dtype could not start" message "Quit any other Sinwa window. If the problem continues, see sinwa.log in Library/Application Support/SinwaDtype." buttons {"OK"} default button "OK"' || true
+    exit 1
+  fi
+else
+  exec "$runtime" -m sinwa.macos "$@"
+fi

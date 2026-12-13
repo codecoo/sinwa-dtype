@@ -51,6 +51,8 @@ class SinwaServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     desktop = False
+    platform = None
+    speaker_labels = True
     content_policy = "default-src 'self'; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'"
     def allowed_host(self):
         return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
@@ -92,7 +94,10 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/" and parsed.query == "view=browser":
             return self.respond(404, {"error": "Browser Mode is disabled"})
         if route == "/api/session":
-            return self.respond(200, {"token": TOKEN, "desktop": self.desktop})
+            session = {"token": TOKEN, "desktop": self.desktop}
+            if self.platform:
+                session.update(platform=self.platform, speakerLabels=self.speaker_labels)
+            return self.respond(200, session)
         files = {
             "/": ("index.html", "text/html; charset=utf-8"),
             "/icon.svg": ("icon.svg", "image/svg+xml"),
@@ -280,7 +285,7 @@ class Handler(BaseHTTPRequestHandler):
             if expected and (len(expected) != 1 or expected not in "12345678"):
                 raise ValueError("Choose between one and eight expected speakers.")
             return self.respond(200, {"id": CAPTIONS.start(
-                self.vocabulary(), speakers=self.headers.get("X-Live-Speakers") == "1",
+                self.vocabulary(), speakers=self.speaker_labels and self.headers.get("X-Live-Speakers") == "1",
                 translate=self.headers.get("X-Live-Translation") == "1",
                 expected=int(expected) if expected else None,
             )})
@@ -335,6 +340,7 @@ class Handler(BaseHTTPRequestHandler):
         expected = self.headers.get("X-Expected-Speakers")
         if expected and (expected not in tuple(map(str, range(1, 9))) or not separate):
             raise ValueError("Choose between one and eight expected speakers.")
+        separate = separate and self.speaker_labels
         identifier = self.headers.get("X-Loopback-Id")
         output_track = None
         offset = 0
@@ -367,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
                 options = {"boost": boost, "separate": separate, "engine": engine}
                 if language:
                     options["language"] = language
-                if expected:
+                if expected and separate:
                     options["expected_speakers"] = int(expected)
                 cache_key = None
                 if digest is not None:
@@ -520,7 +526,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("กรุณาระบุภาษาปลายทางและข้อความ")
         state["stage"] = "generating"
         return {"text": generate({
-            "model": model, "system": instructions[task], "prompt": text, "stream": False,
+            "model": model, "system": instructions[task], "prompt": text, "stream": False, "think": False,
+            "options": {"temperature": 0},
         })}
 
     @staticmethod

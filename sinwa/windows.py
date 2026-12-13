@@ -41,6 +41,10 @@ DICTATION_BLOCKS_PER_SECOND = 10
 DICTATION_MODEL_WAIT = 30
 DICTATION_AUDIO_GAP = "The microphone missed some audio. Review the recovered text."
 DICTATION_NO_AUDIO = "The microphone missed some audio and no text could be recovered. Check the input and try again."
+DICTATION_QUIET = "Microphone audio was very quiet. Check the selected microphone and its input volume in Windows."
+DICTATION_CLIPPED = "Microphone audio clipped. Lower its input volume in Windows or move farther away."
+DICTATION_MIC_CHANGED = "The selected dictation microphone is unavailable. Choose an available input in Settings."
+DICTATION_MIC_RECOVERED = "The microphone disconnected. Review the text recovered from the recorded audio."
 
 
 def shortcut_presets(encoded):
@@ -214,7 +218,7 @@ def format_shortcut(text, mode, model, instruction=""):
     try:
         response = ollama_generate(OLLAMA, {
             "model": model, "system": system, "prompt": text,
-            "stream": False, "options": {"temperature": 0, "num_predict": 800},
+            "stream": False, "think": False, "options": {"temperature": 0, "num_predict": 800},
         }, timeout=8)
         return response.strip(), False
     except ValueError:
@@ -237,7 +241,7 @@ class DictationStop:
 
 
 def capture_audio(emit, stop, cancel, boost, device, target, *, shortcut_mode="raw", shortcut_model="",
-                  shortcut_instruction="", filter_silence=False):
+                  shortcut_instruction="", filter_silence=False, recognition_mode="quality", expected_device=None):
     chunks = queue.Queue(maxsize=(DICTATION_LIMIT_SECONDS + 1) * DICTATION_BLOCKS_PER_SECOND)
     models = queue.SimpleQueue()
     audio_gap = threading.Event()
@@ -291,7 +295,15 @@ def capture_audio(emit, stop, cancel, boost, device, target, *, shortcut_mode="r
             with MICROPHONE_LOCK:
                 if cancel.is_set() or stop.is_set():
                     return
-                rate = int(sounddevice.query_devices(device, "input")["default_samplerate"])
+                try:
+                    selected = sounddevice.query_devices(device, "input")
+                except sounddevice.PortAudioError as error:
+                    if expected_device is not None:
+                        raise ValueError(DICTATION_MIC_CHANGED) from error
+                    raise
+                if expected_device is not None and selected["name"] != expected_device:
+                    raise ValueError(DICTATION_MIC_CHANGED)
+                rate = int(selected["default_samplerate"])
                 started = time.monotonic()
                 with sounddevice.InputStream(device=device, samplerate=rate, channels=1, dtype="float32",
                                              latency="high", blocksize=rate // DICTATION_BLOCKS_PER_SECOND,
@@ -314,15 +326,18 @@ def capture_audio(emit, stop, cancel, boost, device, target, *, shortcut_mode="r
                         cancel.wait(0.01)
         except Exception as error:
             microphone_error = error
+            if first_frame.is_set() and not cancel.is_set():
+                emit(("capture-ended", None))
         finally:
             closed_at = time.monotonic()
             microphone_done.set()
 
-    def prepare_stream():
+    def prepare_recognizer():
         try:
             with MODEL_LOAD:
                 if not cancel.is_set():
-                    models.put(asr_model().stream(boost=boost or None))
+                    model = asr_model()
+                    models.put(model.stream(boost=boost or None) if recognition_mode == "live" else model)
         except Exception as error:
             models.put(error)
 
@@ -332,30 +347,30 @@ def capture_audio(emit, stop, cancel, boost, device, target, *, shortcut_mode="r
         threading.Thread(target=record, daemon=True).start()
         while not first_frame.is_set() and not microphone_done.wait(0.01) and not cancel.is_set():
             pass
-        if microphone_error:
+        if microphone_error and not first_frame.is_set():
             raise microphone_error
 
-        stream = None
+        recognizer = None
         if first_frame.is_set() and not cancel.is_set():
-            threading.Thread(target=prepare_stream, daemon=True).start()
+            threading.Thread(target=prepare_recognizer, daemon=True).start()
             while not cancel.is_set():
                 try:
-                    stream = models.get(timeout=0.05)
+                    recognizer = models.get(timeout=0.05)
                 except queue.Empty:
-                    if microphone_error:
-                        raise microphone_error
                     if microphone_done.is_set() and time.monotonic() - closed_at >= DICTATION_MODEL_WAIT:
                         raise RuntimeError("The speech recognition model did not finish loading.")
                     continue
-                if isinstance(stream, Exception):
-                    raise stream
+                if isinstance(recognizer, Exception):
+                    raise recognizer
                 break
 
-        if stream is not None and not cancel.is_set():
-            gate = SilenceGate() if filter_silence else None
+        if recognizer is not None and not cancel.is_set():
+            live = recognition_mode == "live"
+            gate = SilenceGate() if live and filter_silence else None
             divisor = math.gcd(rate, 16000)
             last_partial = ""
             offered_audio = False
+            pieces = []
             while not cancel.is_set():
                 done = microphone_done.is_set()
                 try:
@@ -364,26 +379,48 @@ def capture_audio(emit, stop, cancel, boost, device, target, *, shortcut_mode="r
                     if done:
                         break
                     continue
+                if not live:
+                    pieces.append(piece)
+                    continue
                 if rate != 16000:
                     piece = resample_poly(piece, 16000 // divisor, rate // divisor)
                 for frame in gate.feed(piece) if gate else (piece,):
                     if cancel.is_set():
                         break
-                    partial = stream.feed(frame)["text"]
+                    partial = recognizer.feed(frame)["text"]
                     offered_audio = True
                     if partial != last_partial and not cancel.is_set():
                         emit(("partial", partial))
                         last_partial = partial
-            if microphone_error:
-                raise microphone_error
-            text = stream.finish()["text"] if offered_audio and not cancel.is_set() else ""
+            text = ""
+            if not cancel.is_set():
+                if live and offered_audio:
+                    text = recognizer.finish()["text"]
+                elif pieces:
+                    import numpy as np
+
+                    # Keep the complete waveform for Paxa's non-streaming decoder,
+                    # with one resampling pass to avoid seams between microphone blocks.
+                    audio = np.concatenate(pieces)
+                    pieces.clear()
+                    magnitude = np.abs(audio)
+                    peak = float(magnitude.max())
+                    if peak < 0.008:
+                        emit(("input-warning", DICTATION_QUIET))
+                    elif np.count_nonzero(magnitude >= 0.99) >= audio.size * 0.01:
+                        emit(("input-warning", DICTATION_CLIPPED))
+                    if peak > 0:
+                        if rate != 16000:
+                            audio = resample_poly(audio, 16000 // divisor, rate // divisor)
+                        if not cancel.is_set():
+                            text = recognizer.transcribe(audio, boost=boost or None)["text"]
         else:
             text = ""
 
-        if audio_gap.is_set() and not cancel.is_set():
+        if (microphone_error or audio_gap.is_set()) and not cancel.is_set():
             if not text.strip():
-                raise RuntimeError(DICTATION_NO_AUDIO)
-            emit(("audio-gap", None))
+                raise microphone_error or RuntimeError(DICTATION_NO_AUDIO)
+            emit(("audio-gap", DICTATION_MIC_RECOVERED if microphone_error else None))
         elif text and shortcut_mode != "raw" and not cancel.is_set():
             emit(("formatting", None))
             text, used_raw = format_shortcut(text, shortcut_mode, shortcut_model, shortcut_instruction)
@@ -458,6 +495,7 @@ def main():
                 "shortcut_activation": preferences.get("shortcut_activation", "toggle"),
                 "shortcut_paste": preferences.get("shortcut_paste", "auto"),
                 "dictation_silence": preferences.get("dictation_silence", "off"),
+                "dictation_recognition": preferences.get("dictation_recognition", "quality"),
                 "shortcut_presets": saved_presets,
                 "interface_language": preferences.get("interface_language", "en")}
     snapshot_lock = threading.Lock()
@@ -539,7 +577,8 @@ def main():
                 if not isinstance(values, dict):
                     raise ValueError("Invalid settings")
                 permitted = {"device", "vocabulary", "hotkey", "shortcut_mode", "shortcut_model", "shortcut_presets",
-                             "interface_language", "shortcut_activation", "shortcut_paste", "dictation_silence"}
+                             "interface_language", "shortcut_activation", "shortcut_paste", "dictation_silence",
+                             "dictation_recognition"}
                 if not values or not values.keys() <= permitted or any(
                     not isinstance(value, str) or len(value) > 6000 for value in values.values()
                 ):
@@ -553,7 +592,8 @@ def main():
                     raise ValueError("Invalid shortcut mode")
                 if (values.get("shortcut_activation", "toggle") not in ("toggle", "hold")
                         or values.get("shortcut_paste", "auto") not in ("auto", "direct", "clipboard")
-                        or values.get("dictation_silence", "off") not in ("on", "off")):
+                        or values.get("dictation_silence", "off") not in ("on", "off")
+                        or values.get("dictation_recognition", "quality") not in ("quality", "live")):
                     raise ValueError("Invalid dictation settings.")
                 if "shortcut_presets" in values:
                     shortcut_presets(values["shortcut_presets"])
@@ -703,32 +743,40 @@ def main():
 
     shortcut_recording = False
     shortcut_used_raw = False
-    capture_has_gap = False
+    capture_warning = ""
     active_key = ""
     active_hold = None
 
     def toggle(target, *, shortcut=False, preset=None, hold=None):
-        nonlocal active, stop, cancel, shortcut_recording, shortcut_used_raw, capture_has_gap, active_key, active_hold
+        nonlocal active, stop, cancel, shortcut_recording, shortcut_used_raw, capture_warning, active_key, active_hold
         if active:
             finish_recording()
+            return
+        inputs = dict(devices)
+        selected = snapshot["device"]
+        if selected not in inputs:
+            set_message(DICTATION_MIC_CHANGED)
+            overlay.show("Dictation interrupted", DICTATION_MIC_CHANGED, actions=("dismiss",))
             return
         active = True
         active_hold = hold
         shortcut_recording = shortcut
         shortcut_used_raw = False
-        capture_has_gap = False
+        capture_warning = ""
         active_key = str(preset + 1) if preset is not None else snapshot["hotkey"]
         stop = DictationStop()
         cancel = threading.Event()
-        update(active=True, recordingPhase="loading", captureStarted=None, message="Loading Paxa…",
+        update(active=True, recordingPhase="loading", captureStarted=None, message="Loading Paxa…", inputWarning="",
                mode="shortcut" if shortcut else "app")
         if not shortcut:
             set_result("")
         boost = [term.strip() for term in snapshot["vocabulary"].splitlines() if term.strip()]
-        device = dict(devices).get(snapshot["device"])
+        device = inputs[selected]
         overlay.show("Preparing microphone", "Loading the speech model…", actions=("cancel",),
                      target=target[0] if target else None)
-        options = {"filter_silence": snapshot["dictation_silence"] == "on"}
+        options = {"filter_silence": snapshot["dictation_silence"] == "on",
+                   "recognition_mode": snapshot["dictation_recognition"],
+                   "expected_device": selected.partition(": ")[2] if device is not None else None}
         if shortcut:
             options.update({key: snapshot[key] for key in ("shortcut_mode", "shortcut_model")})
             presets = shortcut_presets(snapshot["shortcut_presets"])
@@ -786,19 +834,19 @@ def main():
         nonlocal active
         if recording is not cancel or recording.is_set():
             return
-        if not capture_has_gap and target and foreground() == target and modifiers_down() and retries:
+        if not capture_warning and target and foreground() == target and modifiers_down() and retries:
             root.after(40, lambda: deliver(recording, target, value, retries - 1))
             return
         active = False
         update(active=False)
-        if capture_has_gap:
+        if capture_warning:
             if shortcut_recording:
                 update(fallback=value)
-                overlay.show("Dictation ready to copy", DICTATION_AUDIO_GAP, actions=("copy", "dismiss"))
+                overlay.show("Dictation ready to copy", capture_warning, actions=("copy", "dismiss"))
             else:
                 set_result(value)
                 overlay.hide()
-            set_message(DICTATION_AUDIO_GAP)
+            set_message(capture_warning)
             return
         multiline = "\n" in value or "\r" in value or "\t" in value
         method = snapshot["shortcut_paste"]
@@ -843,7 +891,7 @@ def main():
                     "ถอดเสียงเสร็จแล้ว" if value else "ไม่พบคำพูด")
 
     def dispatch():
-        nonlocal active, preferred_view, cancel_hotkey, shortcut_used_raw, capture_has_gap
+        nonlocal active, preferred_view, cancel_hotkey, shortcut_used_raw, capture_warning
         while not events.empty():
             action, payload = events.get_nowait()
             if action == "dictation":
@@ -888,7 +936,7 @@ def main():
                     assign()
                 if "interface_language" in values:
                     overlay.language = values["interface_language"]
-            elif action in ("stop", "capture-limit"):
+            elif action in ("stop", "capture-limit", "capture-ended"):
                 finish_recording()
             elif action == "discard":
                 discard()
@@ -918,7 +966,9 @@ def main():
             elif action == "used-raw":
                 shortcut_used_raw = True
             elif action == "audio-gap":
-                capture_has_gap = True
+                capture_warning = payload or DICTATION_AUDIO_GAP
+            elif action == "input-warning":
+                update(inputWarning=payload)
             elif action == "error":
                 active = False
                 update(active=False, message=payload)

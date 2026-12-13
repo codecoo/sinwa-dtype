@@ -37,6 +37,8 @@ THAI = {
     "Editing dictation": "กำลังแก้ข้อความ",
     "Using your local Ollama model…": "กำลังใช้โมเดล Ollama ในเครื่อง…",
     "Dictation interrupted": "การถอดเสียงหยุดชะงัก",
+    "The microphone disconnected. Review the text recovered from the recorded audio.": "ไมค์หลุดระหว่างอัด โปรดตรวจข้อความที่ถอดได้จากเสียงที่บันทึกไว้",
+    "The selected dictation microphone is unavailable. Choose an available input in Settings.": "ไมค์ที่เลือกไว้สำหรับ Dictation ใช้งานไม่ได้ เลือกไมค์ที่พร้อมใช้งานใน Settings",
     "The microphone missed some audio. Review the recovered text.": "ไมโครโฟนรับเสียงขาดไปบางช่วง โปรดตรวจข้อความที่กู้คืนได้",
     "The microphone missed some audio and no text could be recovered. Check the input and try again.": "ไมโครโฟนรับเสียงขาดไปบางช่วงและกู้ข้อความไม่ได้ ตรวจไมโครโฟนที่เลือกแล้วลองอีกครั้ง",
     "Ctrl+Alt+{key} to stop": "กด Ctrl+Alt+{key} เพื่อหยุด",

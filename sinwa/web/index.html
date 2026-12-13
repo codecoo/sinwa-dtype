@@ -53,16 +53,18 @@
     </div>
     <p id="status" role="status" aria-live="polite"></p>
     <section id="dictation" class="panel">
-      <header class="page-header"><div><h1><span data-i18n="Dictation">Dictation</span></h1><p><span data-i18n="Capture speech in Thai or English.">Capture speech in Thai or English.</span></p></div><kbd id="shortcut">Alt + Shift + D</kbd></header>
-      <div class="capture">
+      <header class="page-header dictation-header"><div><h1><span data-i18n="Dictation">Dictation</span></h1><p><span data-i18n="Capture speech in Thai or English.">Capture speech in Thai or English.</span></p></div><kbd id="shortcut">Alt + Shift + D</kbd></header>
+      <div class="capture" id="dictation-capture">
         <button id="mic" type="button" class="mic" aria-label="Start recording" data-i18n-aria-label="Start recording"><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
         <div class="capture-copy">
           <h2 id="mic-title" data-i18n="Start recording">Start recording</h2>
           <p id="mic-state"><span data-i18n="Ready to record">Ready to record</span></p>
         </div>
+        <div class="dictation-signal" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <input type="file" id="mic-file" accept="audio/*,video/*" hidden>
         <button id="mic-import" type="button" class="secondary"><svg aria-hidden="true"><use href="#i-upload"/></svg><span data-i18n="Import audio">Import audio</span></button>
       </div>
+      <p id="mic-warning" class="muted" role="status" hidden></p>
       <div id="fallback-card" class="card fallback-card" hidden>
         <h2><span data-i18n="Dictation held for you">Dictation held for you</span></h2>
         <p><span data-i18n="Copy the transcript if the original field did not receive it.">Copy the transcript if the original field did not receive it.</span></p>
@@ -71,23 +73,34 @@
       </div>
       <div class="card transcript-sheet">
         <div class="sheet-heading">
-        <label for="dictated"><span data-i18n="Transcript">Transcript</span></label>
-        <div class="actions sheet-tools">
+          <label for="dictated"><span data-i18n="Transcript">Transcript</span></label>
           <button id="copy" type="button"><svg aria-hidden="true"><use href="#i-copy"/></svg> <span data-i18n="Copy">Copy</span></button>
-          <select data-desktop-only id="language" aria-label="Target language" data-i18n-aria-label="Target language"><option value="en" data-i18n="English">English</option><option value="th" data-i18n="Thai">Thai</option></select>
-          <button data-desktop-only id="polish" type="button"><svg aria-hidden="true"><use href="#i-spark"/></svg> <span data-i18n="Polish">Polish</span></button>
-          <button data-desktop-only id="translate" type="button" class="primary"><svg aria-hidden="true"><use href="#i-language"/></svg> <span data-i18n="Translate">Translate</span></button>
         </div>
-        </div>
-        <textarea id="dictated" rows="7" placeholder="Your transcript appears here." data-i18n-placeholder="Your transcript appears here."></textarea>
+        <textarea id="dictated" rows="6" placeholder="Your transcript appears here." data-i18n-placeholder="Your transcript appears here."></textarea>
         <div id="dictation-dictionary" class="actions" hidden>
           <button id="review-dictation-words" type="button" data-i18n="Review name corrections">Review name corrections</button>
           <button id="undo-dictation-words" type="button" hidden data-i18n="Undo name corrections">Undo name corrections</button>
         </div>
-        <label id="polished-label" for="polished" hidden><span data-i18n="Polished text">Polished text</span></label>
-        <textarea id="polished" rows="4" hidden></textarea>
-        <label id="translation-label" for="translation" hidden><span data-i18n="Translation">Translation</span></label>
-        <textarea id="translation" rows="4" hidden></textarea>
+        <div data-desktop-only class="dictation-tools" role="group" aria-label="Edit with a text model" data-i18n-aria-label="Edit with a text model">
+          <button id="polish" type="button"><svg aria-hidden="true"><use href="#i-spark"/></svg> <span data-i18n="Polish">Polish</span></button>
+          <div class="dictation-translate-tools">
+            <select id="language" aria-label="Target language" data-i18n-aria-label="Target language"><option value="en" data-i18n="English">English</option><option value="th" data-i18n="Thai">Thai</option></select>
+            <button id="translate" type="button" class="primary"><svg aria-hidden="true"><use href="#i-language"/></svg> <span data-i18n="Translate">Translate</span></button>
+          </div>
+        </div>
+        <p id="dictation-text-status" role="status" aria-live="polite" hidden></p>
+        <div class="dictation-results">
+          <div class="dictation-result">
+            <div class="sheet-heading"><label id="polished-label" for="polished" hidden data-i18n="Polished text">Polished text</label>
+              <button type="button" class="dictation-result-copy" data-result="polished" aria-label="Copy polished text" data-i18n-aria-label="Copy polished text"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+            <textarea id="polished" rows="4" hidden></textarea>
+          </div>
+          <div class="dictation-result">
+            <div class="sheet-heading"><label id="translation-label" for="translation" hidden data-i18n="Translation">Translation</label>
+              <button type="button" class="dictation-result-copy" data-result="translation" aria-label="Copy translation" data-i18n-aria-label="Copy translation"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+            <textarea id="translation" rows="4" hidden></textarea>
+          </div>
+        </div>
         <details data-desktop-only class="meeting-translate">
           <summary data-i18n="Document assistant">Document assistant</summary>
           <label for="document-instructions" data-i18n="Describe your document">Describe your document</label>
@@ -110,8 +123,10 @@
         <label class="check"><input id="include-system" type="checkbox"> <span data-i18n="Include audio from a shared tab or screen">Include audio from a shared tab or screen</span></label>
         <label class="check" id="native-audio-setting" hidden><input id="include-native-audio" type="checkbox"> <span data-i18n="Include Windows output audio from all apps">Include Windows output audio from all apps</span></label>
         <label class="check"><input id="include-video" type="checkbox"> <span data-i18n="Record the shared screen">Record the shared screen</span></label>
+        <p id="mac-screen-note" class="muted" data-i18n="This Mac window supports microphone recording. Screen sharing requires a compatible browser." hidden>This Mac window supports microphone recording. Screen sharing requires a compatible browser.</p>
         <label class="check"><input id="include-live-caption" type="checkbox"> <span data-i18n="Live captions">Live captions</span></label>
         <label class="check"><input id="include-live-speakers" type="checkbox"> <span data-i18n="Preview speaker labels (experimental)">Preview speaker labels (experimental)</span></label>
+        <p id="mac-speaker-note" class="muted" data-i18n="Automatic speaker identification requires Apple Silicon. You can label speakers manually." hidden>Automatic speaker identification requires Apple Silicon. You can label speakers manually.</p>
         <label for="live-translation-language" data-i18n="Live translation">Live translation</label>
         <select id="live-translation-language" aria-describedby="live-translation-help">
           <option value="" data-i18n="Off">Off</option>
@@ -353,7 +368,13 @@
           <label for="model"><span data-i18n="Model ID">Model ID</span></label>
           <input id="model" maxlength="200" autocomplete="off" spellcheck="false">
         </details>
-        <div class="actions start-actions"><button id="test-provider" type="button"><svg aria-hidden="true"><use href="#i-check"/></svg> <span data-i18n="Test connection">Test connection</span></button></div>
+        <div class="actions start-actions">
+          <button id="test-provider" type="button"><svg aria-hidden="true"><use href="#i-check"/></svg> <span data-i18n="Test connection">Test connection</span></button>
+          <button id="test-generation" type="button"><svg aria-hidden="true"><use href="#i-spark"/></svg> <span data-i18n="Test translation">Test translation</span></button>
+        </div>
+        <p class="muted" id="model-test-status" role="status" hidden></p>
+        <label for="model-test-output" id="model-test-output-label" data-i18n="Sample translation" hidden>Sample translation</label>
+        <textarea id="model-test-output" rows="2" readonly hidden></textarea>
         </div>
       </div>
       <div class="settings-section">
@@ -378,6 +399,12 @@
           <button id="meeting-devices" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg> <span data-i18n="Find meeting microphones">Find meeting microphones</span></button>
         </div>
         <div id="shortcut-mode-settings" hidden>
+          <label for="dictation-recognition" data-i18n="Dictation recognition mode">Dictation recognition mode</label>
+          <select id="dictation-recognition" aria-describedby="dictation-recognition-hint">
+            <option value="quality" data-i18n="Higher accuracy after Stop">Higher accuracy after Stop</option>
+            <option value="live" data-i18n="Live transcript preview">Live transcript preview</option>
+          </select>
+          <p id="dictation-recognition-hint" class="muted" data-i18n="Higher accuracy uses the entire recording. Live preview shows text while you speak in the app.">Higher accuracy uses the entire recording. Live preview shows text while you speak in the app.</p>
           <label for="shortcut-activation" data-i18n="Shortcut activation">Shortcut activation</label>
           <select id="shortcut-activation">
             <option value="toggle" data-i18n="Press to start or stop">Press to start or stop</option>
@@ -389,7 +416,7 @@
             <option value="direct" data-i18n="Direct typing for single lines">Direct typing for single lines</option>
             <option value="clipboard" data-i18n="Paste via clipboard">Paste via clipboard</option>
           </select>
-          <label class="check"><input id="dictation-silence" type="checkbox"> <span data-i18n="Skip long quiet gaps in dictation">Skip long quiet gaps in dictation</span></label>
+          <label class="check" id="dictation-silence-setting" hidden><input id="dictation-silence" type="checkbox"> <span data-i18n="Skip long quiet gaps in dictation">Skip long quiet gaps in dictation</span></label>
           <label for="shortcut-mode" data-i18n="Shortcut output">Shortcut output</label>
           <select id="shortcut-mode" aria-describedby="shortcut-mode-hint">
             <option value="raw" data-i18n="Transcribe directly">Transcribe directly</option>

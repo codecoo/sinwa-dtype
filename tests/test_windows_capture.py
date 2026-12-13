@@ -8,7 +8,8 @@ import numpy as np
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from sinwa.windows import (DICTATION_NO_AUDIO, DictationStop, capture_audio, format_shortcut,
+from sinwa.windows import (DICTATION_MIC_CHANGED, DICTATION_MIC_RECOVERED, DICTATION_NO_AUDIO,
+                           DictationStop, capture_audio, format_shortcut,
                            preset_instruction, shortcut_presets)
 from sinwa.dictation_audio import SilenceGate
 
@@ -64,7 +65,7 @@ class WindowsCaptureTests(unittest.TestCase):
             "sinwa.windows.time", SimpleNamespace(monotonic=lambda: time.monotonic() + clock_offset, time=time.time),
         ):
             capture_audio(events.put, stop, cancel, ["Sinwa"], 5, (123, 456),
-                          shortcut_mode=mode, shortcut_model="qwen:latest")
+                          shortcut_mode=mode, shortcut_model="qwen:latest", recognition_mode="live")
 
         return list(events.queue), model, live, resample
 
@@ -137,7 +138,8 @@ class WindowsCaptureTests(unittest.TestCase):
         }), patch(
             "sinwa.windows.asr_model", return_value=Mock(stream=Mock(return_value=live)),
         ):
-            capture = threading.Thread(target=capture_audio, args=(events.put, stop, cancel, [], None, None))
+            capture = threading.Thread(target=capture_audio, args=(events.put, stop, cancel, [], None, None),
+                                       kwargs={"recognition_mode": "live"})
             capture.start()
             try:
                 self.assertTrue(feeding.wait(2), list(events.queue))
@@ -198,10 +200,75 @@ class WindowsCaptureTests(unittest.TestCase):
         }), patch(
             "sinwa.windows.asr_model", return_value=Mock(stream=Mock(return_value=live)),
         ), patch("sinwa.windows.time", SimpleNamespace(monotonic=lambda: clock[0], time=time.time)):
-            capture_audio(events.put, stop, cancel, [], None, None)
+            capture_audio(events.put, stop, cancel, [], None, None, recognition_mode="live")
         self.assertEqual(live.feed.call_count, 2, list(events.queue))
         self.assertAlmostEqual(live.feed.call_args.args[0].size, 800, delta=1)
         self.assertEqual(list(events.queue)[-1], ("result", (None, "Last word")))
+
+    def assert_whole_waveform_is_decoded(self, disconnected):
+        events, stop, cancel = queue.Queue(), DictationStop(), threading.Event()
+        model = Mock()
+        model.transcribe.return_value = {"text": "ทดสอบเสียงภาษาไทย"}
+
+        class Microphone:
+            latency = 0
+            active = True
+
+            def __init__(self, callback, **options):
+                self.callback = callback
+
+            def __enter__(self):
+                for level in (0.0, 0.1, 0.2):
+                    self.callback(np.full((4800, 1), level, dtype="float32"), 4800, None,
+                                  SimpleNamespace(input_overflow=False))
+                if disconnected:
+                    self.active = False
+                else:
+                    stop.set()
+                return self
+
+            def __exit__(self, *args):
+                pass
+
+        resample = Mock(return_value=np.array([0.1, 0.2], dtype="float32"))
+        sounddevice = SimpleNamespace(
+            query_devices=lambda *args: {"default_samplerate": 48000}, InputStream=Microphone,
+        )
+        with patch.dict(sys.modules, {
+            "sounddevice": sounddevice, "scipy": SimpleNamespace(),
+            "scipy.signal": SimpleNamespace(resample_poly=resample),
+        }), patch("sinwa.windows.asr_model", return_value=model), patch("sinwa.windows.format_shortcut") as format_text:
+            capture_audio(events.put, stop, cancel, ["สินวา"], None, None, filter_silence=True,
+                          shortcut_mode="polish" if disconnected else "raw")
+        format_text.assert_not_called()
+        resample.assert_called_once()
+        samples, up, down = resample.call_args.args
+        np.testing.assert_allclose(samples.reshape(3, 4800)[:, 0], [0.0, 0.1, 0.2])
+        self.assertEqual((up, down), (1, 3))
+        model.stream.assert_not_called()
+        model.transcribe.assert_called_once_with(resample.return_value, boost=["สินวา"])
+        self.assertEqual(list(events.queue)[-1], ("result", (None, "ทดสอบเสียงภาษาไทย")))
+        if disconnected:
+            self.assertIn(("capture-ended", None), list(events.queue))
+            self.assertEqual(list(events.queue)[-2], ("audio-gap", DICTATION_MIC_RECOVERED))
+
+    def test_default_dictation_decodes_the_whole_waveform_with_one_resample(self):
+        self.assert_whole_waveform_is_decoded(disconnected=False)
+
+    def test_recovers_captured_dictation_when_input_disconnects(self):
+        self.assert_whole_waveform_is_decoded(disconnected=True)
+
+    def test_reassigned_microphone_index_does_not_capture_the_wrong_input(self):
+        events = queue.Queue()
+        input_stream = Mock()
+        sounddevice = SimpleNamespace(query_devices=lambda *args: {"name": "Dock microphone"}, InputStream=input_stream)
+        with patch.dict(sys.modules, {
+            "sounddevice": sounddevice, "scipy": SimpleNamespace(),
+            "scipy.signal": SimpleNamespace(resample_poly=Mock()),
+        }):
+            capture_audio(events.put, DictationStop(), threading.Event(), [], 4, None, expected_device="Headset")
+        input_stream.assert_not_called()
+        self.assertEqual(list(events.queue), [("error", DICTATION_MIC_CHANGED)])
 
     def test_reports_input_overflow_and_returns_unedited_recovered_text(self):
         with patch("sinwa.windows.format_shortcut") as edit:
