@@ -1,7 +1,6 @@
 name: Windows preview
 on:
   push:
-    branches-ignore: [qa/macos/**]
     paths:
       - 'sinwa/**'
       - 'windows/**'
