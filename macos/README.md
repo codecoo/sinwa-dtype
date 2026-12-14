@@ -1,0 +1,31 @@
+# Install Sinwa Dtype on Mac
+
+The desktop preview supports macOS 14 Sonoma or later. Both Apple Silicon and Intel use Paxa PoopeyASR int8 for dictation and file transcription. Apple Silicon also includes pyannote Community-1 for automatic speaker identification.
+
+## Install from source
+
+Install a native Python 3.12 first. You can use the [macOS universal2 installer from Python.org](https://www.python.org/downloads/release/python-31210/) or Homebrew.
+
+```bash
+bash macos/install.sh
+```
+
+Run the installer from the Sinwa Dtype source folder. It installs **Sinwa Dtype.app** in **Home → Applications** for your user account and sets up an isolated Python environment. It uses FFmpeg from your PATH when available and installs a prebuilt FFmpeg through the [imageio-ffmpeg wheel](https://pypi.org/project/imageio-ffmpeg/0.6.0/) otherwise. The first install downloads dependencies and verifies the model files against pinned SHA-256 hashes. Dictation, transcription and supported speaker identification can use the installed models offline. For translation and editing, select Ollama or an online provider in **Settings → Text models**.
+
+For optional file transcription engines, open **Settings → Speech recognition**, choose an engine, and follow the Terminal commands and model download instructions. Test a short clip before selecting **Use for file transcription**. The Gemma LiteRT add-on requires Apple Silicon.
+
+## Microphone and meetings
+
+Open **Sinwa Dtype** in Finder and allow microphone access when macOS asks. If access was denied, check **System Settings → Privacy & Security → Microphone** and reopen the app. Dictation and meetings can record from the selected microphone. The keyboard shortcut **Option + Shift + D** is active while Sinwa is focused. In the current source, use **Hold to talk** or **Start / Stop** in Dictation. Windows global hotkeys, the tray and Windows system-output capture are platform-specific.
+
+On Intel, meeting transcription, manual speaker labels and summaries remain available. Automatic speaker identification uses a newer PyTorch build available for Apple Silicon.
+
+For a browser that supports screen sharing, quit Sinwa before starting this terminal command. The browser maintains its own local recording history.
+
+```bash
+"$HOME/Applications/Sinwa Dtype.app/Contents/MacOS/SinwaDtype" --browser
+```
+
+## Troubleshooting
+
+Run the application launcher with `--check` to check Python imports, FFmpeg and the installed model files. If the Finder launch fails, see `~/Library/Application Support/SinwaDtype/sinwa.log`. Sinwa uses port 8765 for a stable local origin, so close other Sinwa instances before opening another one.

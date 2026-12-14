@@ -8,7 +8,8 @@ from pathlib import Path
 
 from .models import bundled_model
 
-WEB_FILES = ("index.html", "app.js", "style.css")
+WEB_FILES = ("index.html", "app.js", "language.js", "style.css",
+             "fonts/noto-sans-latin.woff2", "fonts/noto-sans-thai.woff2")
 
 
 def startup_health(directory=None, *, bundled=False, desktop=False):

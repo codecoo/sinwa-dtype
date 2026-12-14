@@ -1,5 +1,19 @@
 """Convert word timestamps into editable transcript rows and exports."""
 
+import wave
+
+
+def recording_seconds(source):
+    try:
+        with wave.open(str(source), "rb") as audio:
+            return audio.getnframes() / audio.getframerate()
+    except (OSError, EOFError, wave.Error):
+        return None
+
+
+def little_recognized_speech(text, seconds):
+    return seconds is not None and seconds >= 30 and sum(char.isalnum() for char in text) <= 4
+
 
 def make_rows(words, turns):
     rows = []

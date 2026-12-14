@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+resources="$(cd "$(dirname "$0")/../Resources" && pwd -P)"
+support="$(cat "$resources/support-path")"
+runtime="$(cat "$resources/python-path")"
+export PATH="$(cat "$resources/ffmpeg-path"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+export PYTHONUTF8=1 PYTHONNOUSERSITE=1
+export PYTHAINLP_DATA="$support/pythainlp"
+export HF_HUB_OFFLINE=1
+export SINWA_MAC_SUPPORT="$support"
+mkdir -p "$PYTHAINLP_DATA"
+cd "$resources"
+if [[ $# -eq 0 && ! -t 1 ]]; then
+  if [[ -z "${CI:-}" ]]; then export SINWA_MAC_FINDER=1; fi
+  exec >>"$support/sinwa.log" 2>&1
+fi
+exec "$runtime" -m sinwa.macos "$@"

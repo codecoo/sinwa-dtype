@@ -1,38 +1,98 @@
+import { draftRecording, listDrafts, localLibrary, meetingAudioName, meetingMedia, removeDraft, removeMeetingMedia, replaceDraftAudio, restoreDraft } from './meeting-media.js';
+import { applyLanguage, localizeMessage, tr } from './language.js';
+
 const $ = (id) => document.getElementById(id);
+const interfaceLanguage = $('interface-language');
+interfaceLanguage.value = applyLanguage(localStorage.getItem('sinwa-interface-language'));
 const session = fetch('/api/session').then(async response => {
-  if (!response.ok) throw new Error('เปิดเซสชัน Sinwa ไม่สำเร็จ');
+  if (!response.ok) throw new Error(tr("Could not start the Sinwa session."));
   return response.json();
 });
 let native = false;
+let macos = false;
+let dictationMode = localStorage.getItem('sinwa-dictation-mode') === 'toggle' ? 'toggle' : 'hold';
+let heldDictation;
+let releasingHold = false;
 let nativeActive = false;
-let nativeFinishing = false;
+let nativeRenderer = '';
+let nativePhase = 'idle';
+let nativeConfigured = false;
+let lastNativeMessage = '';
 let textJobs = 0;
 let textJobId;
+let discardLiveCaption;
 let completed = false;
 let feedbackTimer;
 let detectedMeeting = '';
+let detectedMeetingId = '';
+let meetingCandidates = [];
 let autoAttempted = false;
 let nativeRevision = -1;
+let dictationRevision = 0;
+let translationRevision = 0;
 let recordingFile;
+let recordingDraftId;
+let recordingInfo;
+let recordingLoopback;
+let finishingMeetingAudio = false;
+let loopbackDownloadRequested = false;
+const activeDrafts = new Set();
+let recordingDownloadRequested = false;
+let recordingVideo;
+let videoDownloadRequested = false;
 let recordingTracks = [];
 let job = null;
 let capture = null;
 let requestingMic = false;
+let startingMeeting;
 let rows = [];
+let meetingTranslationRevision = 0;
+let recordedTranslationLanguage;
 let playerUrl;
+let reviewMedia;
+let reviewVideo;
+let reviewDraftId;
+const finishingDrafts = new Map();
+let historyOpenRequest = 0;
 let meetingId;
 let meetingName = 'meeting';
+let meetingInfo;
+let summarySources = [];
+
+function setText(id, value) {
+  if ($(id).textContent !== value) $(id).textContent = value;
+}
+
+function setMicControl(active) {
+  const label = dictationMode === 'hold' ? (active ? 'Release to finish' : 'Hold to talk') :
+    (active ? 'Stop recording' : 'Start recording');
+  $('mic').dataset.i18nAriaLabel = label;
+  $('mic').setAttribute('aria-label', tr(label));
+  $('mic-title').dataset.i18n = label;
+  setText('mic-title', tr(label));
+  $('mic').querySelector('use').setAttribute('href', active ? '#i-stop' : '#i-mic');
+}
 
 function renderActivity() {
-  const phase = capture?.stopping || nativeFinishing ? 'stopping' : capture || nativeActive ? 'recording' :
-    requestingMic ? 'preparing' : job || textJobs ? 'processing' : completed ? 'complete' : 'idle';
-  if (document.body.dataset.phase === phase) return;
+  const phase = capture ? (capture.stopping ? 'stopping' : 'recording') : nativeActive ? nativePhase :
+    requestingMic ? 'preparing' : finishingMeetingAudio ? 'mixing' : job || textJobs ? 'processing' : completed ? 'complete' : 'idle';
+  $('dictation-capture').dataset.state = nativeActive || (capture && !capture.meeting) ? phase :
+    job?.dictation ? 'processing' : 'idle';
+  if (document.body.dataset.phase === phase && $('activity-label').dataset.locale === document.documentElement.lang) return;
+  $('activity-label').dataset.locale = document.documentElement.lang;
   document.body.dataset.phase = phase;
   $('activity').hidden = phase === 'idle';
-  $('activity-label').textContent = {
-    idle: '', preparing: 'กำลังเตรียมไมโครโฟน', recording: 'กำลังบันทึกเสียง', stopping: 'กำลังปิดไฟล์เสียง',
-    processing: 'กำลังประมวลผล', complete: 'เสร็จแล้ว',
-  }[phase];
+  const label = tr({
+    idle: '', loading: "Loading the speech model", preparing: "Preparing the microphone",
+    recording: "Recording", stopping: "Finishing recording", formatting: "Editing dictation with local Ollama…",
+    mixing: "Combining meeting audio…",
+    processing: "Processing", complete: "Done",
+  }[phase]);
+  setText('activity-label', label);
+  setText('activity-announcement', label);
+  $('stop').hidden = phase === 'loading' || phase === 'formatting';
+  $('stop').disabled = $('discard').disabled = phase === 'stopping';
+  $('mic').disabled = $('record-meeting').disabled = ['stopping', 'formatting', 'mixing'].includes(phase);
 }
 
 function finished() {
@@ -43,14 +103,23 @@ function finished() {
 }
 
 function status(message, error = false) {
-  $('status').textContent = message;
+  $('status').textContent = localizeMessage(message);
   $('status').classList.toggle('error', error);
 }
 
 function openPanel(id) {
   const changed = $(id).hidden;
   for (const panel of document.querySelectorAll('.panel')) panel.hidden = panel.id !== id;
-  if (changed) window.scrollTo(0, 0);
+  if (changed) {
+    status('');
+    window.scrollTo(0, 0);
+  }
+  if (id === 'clips') {
+    void renderClips();
+    if (native) void systemClips();
+  }
+  if (id === 'meetings') void renderDrafts();
+  if (id === 'settings' && changed) void showAsrSettings();
   if (id === 'settings' && providerReady && $('provider').value === 'local' && !modelListLoaded &&
       !$('refresh-models').disabled) void refreshModels();
   for (const item of document.querySelectorAll('[data-panel]')) {
@@ -67,19 +136,19 @@ async function api(path, body, headers = {}) {
       headers: {'X-Sinwa-Token': (await session).token || '', ...headers},
     });
   } catch {
-    throw new Error('เชื่อมต่อ Sinwa ไม่ได้ ตรวจว่าแอปยังเปิดอยู่แล้วลองใหม่');
+    throw new Error(tr("Could not connect to Sinwa. Check that the app is running and try again."));
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `บริการตอบผิดพลาด (HTTP ${response.status})`);
+  if (!response.ok) throw new Error(localizeMessage(data.error) || tr("The service returned HTTP {code}.", {code: response.status}));
   return data;
 }
 
 const stages = {
-  receiving: 'กำลังรับไฟล์', decoding: 'กำลังแปลงเสียงด้วย FFmpeg',
-  loading_asr: 'กำลังโหลดโมเดลถอดเสียง', transcribing: 'กำลังถอดเสียง',
-  loading_speakers: 'กำลังโหลดโมเดลแยกผู้พูด', diarizing: 'กำลังแยกผู้พูด',
-  formatting: 'กำลังจัดรูปแบบบทถอด', connecting: 'กำลังเชื่อมต่อโมเดลข้อความ',
-  generating: 'โมเดลกำลังตอบกลับ', summarizing: 'โมเดลกำลังสรุปบทถอด',
+  receiving: "Receiving audio", decoding: "Converting audio with FFmpeg",
+  loading_asr: "Loading the speech model", transcribing: "Transcribing audio",
+  loading_speakers: "Loading the speaker model", diarizing: "Identifying speakers",
+  formatting: "Formatting the transcript", connecting: "Connecting to the text model",
+  generating: "Generating text", summarizing: "Summarizing the transcript",
 };
 
 function observeProgress(id) {
@@ -93,7 +162,8 @@ function observeProgress(id) {
         const batch = info.total > 1 ? ` (${info.batch}/${info.total})` : '';
         const detail = $('job-detail');
         detail.dataset.job = id;
-        detail.textContent = `${stages[info.stage]}${batch} · ${info.seconds} วินาที`;
+        setText('job-detail', tr(stages[info.stage]) + batch);
+        setText('job-time', tr("{n}s", {n: info.seconds}));
       }
     } catch {
       // The original task reports transport or worker failures.
@@ -105,31 +175,51 @@ function observeProgress(id) {
     stopped = true;
     clearTimeout(timer);
     const detail = $('job-detail');
-    if (detail.dataset.job === id) detail.textContent = '';
+    if (detail.dataset.job === id) {
+      detail.textContent = '';
+      $('job-time').textContent = '';
+      delete detail.dataset.job;
+    }
   };
 }
 
-async function transcribe(file, separate, onResult) {
-  if (job) return status('มีงานถอดเสียงกำลังทำงานอยู่', true);
+function vocabularyHeader() {
+  const boost = $('vocabulary').value.split('\n').map(value => value.trim()).filter(Boolean);
+  const encoded = JSON.stringify(boost).replace(/[^\x20-\x7e]/g, char =>
+    '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+  if (encoded.length > 6000) throw new Error(tr("The vocabulary list is too long."));
+  return encoded;
+}
+
+async function transcribe(file, meeting, onResult, {engine = 'paxa', test = false, loopback} = {}) {
+  if (job) return status(tr("A transcription is already running."), true);
   const id = crypto.randomUUID();
-  const current = {id, cancelled: false};
+  const current = {id, cancelled: false, dictation: !meeting && !test};
   job = current;
   renderActivity();
   $('cancel-job').hidden = false;
-  status('กำลังถอดเสียง… การใช้งานครั้งแรกอาจต้องดาวน์โหลดโมเดล');
+  status(tr("Transcribing audio. The first run may require a model download."));
   const stopProgress = observeProgress(id);
   try {
-    const boost = $('vocabulary').value.split('\n').map(value => value.trim()).filter(Boolean);
-    const encoded = JSON.stringify(boost).replace(/[^\x20-\x7e]/g, char =>
-      '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
-    if (encoded.length > 6000) throw new Error('รายการคำศัพท์ยาวเกินไป');
     const data = await api('/api/transcribe', file, {
-      'X-Job': id, 'X-Boost': encoded, 'X-Separate': separate ? '1' : '0',
+      'X-Job': id, 'X-Boost': vocabularyHeader(), 'X-Meeting': meeting ? '1' : '0',
+      ...(engine === 'whisper' && $('asr-language').value ? {'X-ASR-Language': $('asr-language').value} : {}),
+      ...(loopback ? {'X-Loopback-Id': loopback.id, 'X-Recording-Start': String(loopback.started)} : {}),
+      'X-ASR-Engine': engine, 'X-ASR-Cache': !test && $('use-asr-cache').checked ? '1' : '0',
+      ...(meeting && $('expected-speakers').value ? {'X-Expected-Speakers': $('expected-speakers').value} : {}),
     });
     if (!current.cancelled) {
       onResult(data);
       finished();
-      status(data.text ? 'ถอดเสียงเสร็จแล้ว' : 'ไม่พบคำพูดในไฟล์เสียง');
+      const message = data.cached ? "Transcript restored from the local cache." :
+        data.text ? "Transcription complete" : "No speech was found in the audio.";
+      let detail = '';
+      if (data.language) {
+        const names = new Intl.DisplayNames([document.documentElement.lang], {type: 'language'});
+        detail = ' · ' + tr("Recognition language: {language}", {language: names.of(data.language)});
+      }
+      status(tr(message) + detail);
+      return true;
     }
   } catch (error) {
     if (!current.cancelled) status(error.message, true);
@@ -141,37 +231,338 @@ async function transcribe(file, separate, onResult) {
   }
 }
 
-function showDictation(data) {
-  $('dictated').value = data.text;
+function clearDictationTranslation() {
+  translationRevision++;
   $('translation').hidden = $('translation-label').hidden = true;
   $('translation').value = '';
-  $('polished').hidden = $('polished-label').hidden = true;
-  $('polished').value = '';
+  if (!textJobs) $('dictation-text-status').hidden = true;
 }
 
-async function toggleMic(meeting = false, automatic = false) {
+function clearDictationTransforms() {
+  dictationRevision++;
+  clearDictationTranslation();
+  $('polished').hidden = $('polished-label').hidden = true;
+  $('polished').value = '';
+  if (!textJobs) $('dictation-text-status').hidden = true;
+}
+
+function showDictation(data) {
+  if ($('dictated').value === data.text) return;
+  $('dictated').value = data.text;
+  resetDictionaryUndo('dictation');
+  clearDictationTransforms();
+}
+
+function startLiveCaption(input, source) {
+  const panel = $('live-caption');
+  const output = $('live-caption-lines');
+  const draft = $('live-caption-draft');
+  const pending = [];
+  const translations = [];
+  const speakerLabels = $('include-live-speakers').checked;
+  const language = $('live-translation-language').value;
+  const model = savedModel('local');
+  let id, finalSpeakerSession, context, node, startupTimer, flushTimer;
+  let abandoned = false, audioEnded = false, inputEnded = false, finishing = false;
+  let pumping = false, translating = false;
+
+  function endAudio(message) {
+    if (audioEnded) return;
+    audioEnded = true;
+    clearTimeout(startupTimer);
+    clearTimeout(flushTimer);
+    pending.length = 0;
+    if (node) node.port.onmessage = null;
+    if (context) void context.close().catch(() => {});
+    if (id) void api('/api/live-caption/close/' + id).catch(() => {});
+    draft.textContent = '';
+    setText('live-caption-status', message);
+  }
+
+  function discard() {
+    abandoned = true;
+    translations.length = 0;
+    endAudio('');
+    if (finalSpeakerSession) void api('/api/live-caption/close/' + finalSpeakerSession).catch(() => {});
+    panel.hidden = true;
+    output.querySelectorAll('p:not(#live-caption-draft)').forEach(line => line.remove());
+    setText('live-translation-status', '');
+    setText('live-speaker-status', '');
+  }
+
+  async function translateQueued() {
+    if (translating) return;
+    translating = true;
+    try {
+      while (!abandoned && translations.length) {
+        const {text, line} = translations.shift();
+        if (!line.isConnected) continue;
+        try {
+          const translation = await api('/api/live-translation', JSON.stringify({text, language, model}),
+            {'Content-Type': 'application/json'});
+          if (abandoned || !line.isConnected) continue;
+          const translated = document.createElement('span');
+          translated.className = 'live-translation';
+          translated.lang = language;
+          translated.textContent = translation.text;
+          line.append(translated);
+        } catch (error) {
+          if (!abandoned) {
+            setText('live-translation-status', tr("Live translation unavailable. Captions continue.") + ' ' + error.message);
+          }
+        }
+      }
+    } finally {
+      translating = false;
+    }
+  }
+
+  function renderCaption({text, final, start, speakerUpdates = []}) {
+    const atBottom = output.scrollHeight - output.scrollTop - output.clientHeight < 24;
+    setText('live-caption-status', tr(text ? "Live preview" : "Listening for speech…"));
+    draft.textContent = final || !text ? '' : `[${time(start)}] ${text}`;
+    if (final && text) {
+      const line = document.createElement('p');
+      line.dataset.captionStart = start;
+      const original = document.createElement('span');
+      original.textContent = `[${time(start)}] ${text}`;
+      line.append(original);
+      draft.before(line);
+      if (language && model) {
+        translations.push({text, line});
+        void translateQueued();
+      }
+      if (output.childElementCount > 31) output.firstElementChild.remove();
+    }
+    renderSpeakerUpdates(speakerUpdates);
+    if (atBottom) output.scrollTop = output.scrollHeight;
+  }
+
+  function renderSpeakerUpdates(updates) {
+    for (const update of updates) {
+      const line = [...output.children].find(item => item.dataset.captionStart === String(update.start));
+      if (update.status !== 'ready') {
+        setText('live-speaker-status', tr("Speaker labels are unavailable for this interval."));
+        continue;
+      }
+      setText('live-speaker-status', '');
+      if (!line) continue;
+      const label = line.firstElementChild;
+      if (update.rows.length) label.textContent = update.rows.map(row =>
+        `[${time(row.start)}] ${speakerLabel(row.speaker)}: ${row.text}`).join('\n');
+    }
+  }
+
+  async function collectFinalSpeakers(identifier) {
+    finalSpeakerSession = identifier;
+    setText('live-speaker-status', tr("Finishing speaker labels…"));
+    try {
+      while (!abandoned) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        if (abandoned) return;
+        const response = await api('/api/live-caption/speakers/' + identifier);
+        if (abandoned) return;
+        if (!response.speakersPending) setText('live-speaker-status', '');
+        renderSpeakerUpdates(response.speakerUpdates);
+        if (!response.speakersPending) return;
+      }
+    } catch {
+      if (!abandoned) setText('live-speaker-status', tr("Speaker labels are unavailable for this interval."));
+    } finally {
+      finalSpeakerSession = undefined;
+    }
+  }
+
+  async function pump() {
+    if (pumping || !id) return;
+    pumping = true;
+    try {
+      while (!audioEnded && pending.length) {
+        const caption = await api('/api/live-caption/feed/' + id, pending.shift());
+        if (!audioEnded) renderCaption(caption);
+      }
+      if (inputEnded && !audioEnded) {
+        const identifier = id;
+        const last = await api('/api/live-caption/finish/' + identifier);
+        if (!audioEnded) {
+          id = undefined;
+          renderCaption(last);
+          endAudio(tr("Live preview ended. Transcribe the recording for timestamps and speakers."));
+          if (last.speakersPending) void collectFinalSpeakers(identifier);
+        }
+      }
+    } catch (error) {
+      if (!audioEnded) endAudio(tr(finishing ? "Live captions could not finish. The recording is still available." :
+        "Live captions stopped. Audio is still recording.") + ' ' + error.message);
+    } finally {
+      pumping = false;
+    }
+  }
+
+  async function start() {
+    try {
+      context = new AudioContext({sampleRate: 16000});
+      if (context.sampleRate !== 16000 || !context.audioWorklet) throw new Error('AudioWorklet unavailable');
+      await context.audioWorklet.addModule('/meeting-pcm.js');
+      if (audioEnded) return;
+      ({id} = await api('/api/live-caption/start', undefined, {
+        'X-Boost': vocabularyHeader(), 'X-Live-Speakers': speakerLabels ? '1' : '0',
+        'X-Live-Translation': language && model ? '1' : '0',
+        ...(speakerLabels && $('expected-speakers').value ? {'X-Expected-Speakers': $('expected-speakers').value} : {}),
+      }));
+      if (audioEnded) {
+        void api('/api/live-caption/close/' + id).catch(() => {});
+        return;
+      }
+      node = new AudioWorkletNode(context, 'meeting-pcm', {
+        channelCount: 1, channelCountMode: 'explicit', channelInterpretation: 'speakers',
+      });
+      const silence = context.createGain();
+      silence.gain.value = 0;
+      context.createMediaStreamSource(input).connect(node).connect(silence).connect(context.destination);
+      node.port.onmessage = event => {
+        if (audioEnded) return;
+        clearTimeout(startupTimer);
+        if (event.data === 'flushed') {
+          clearTimeout(flushTimer);
+          inputEnded = true;
+          void pump();
+          return;
+        }
+        if (pending.length >= 20) {
+          endAudio(tr("Live captions fell behind. Audio is still recording."));
+          return;
+        }
+        pending.push(event.data);
+        void pump();
+      };
+      await context.resume();
+    } catch (error) {
+      if (!audioEnded) endAudio(tr("Live captions are unavailable. Audio is still recording.") + ' ' + error.message);
+    }
+  }
+
+  output.querySelectorAll('p:not(#live-caption-draft)').forEach(line => line.remove());
+  draft.textContent = '';
+  panel.hidden = false;
+  setText('live-caption-source', tr({
+    microphone: "Live captions are listening to the selected microphone.",
+    mixed: "Live captions are listening to the microphone and shared audio.",
+    windows: "Live captions use the microphone. The Windows output track is included when you transcribe the recording.",
+  }[source]));
+  setText('live-translation-status', language && !model ? tr("Select a local Ollama model for live translation.") : '');
+  setText('live-speaker-status', '');
+  setText('live-caption-status', tr("Starting live captions…"));
+  startupTimer = setTimeout(() => endAudio(tr("Live captions are unavailable. Audio is still recording.")), 12000);
+  void start();
+  discardLiveCaption = discard;
+
+  return cancel => {
+    if (cancel) return discard();
+    if (audioEnded || finishing) return;
+    finishing = true;
+    if (!node) return endAudio(tr("Live captions did not start. Transcribe the recording to get the full text."));
+    node.port.postMessage('flush');
+    flushTimer = setTimeout(() => {
+      inputEnded = true;
+      void pump();
+    }, 1000);
+  };
+}
+
+function recordSupplement(stream, options, onLimit) {
+  const recorder = new MediaRecorder(stream, options);
+  const chunks = [];
+  let failed, size = 0;
+  const done = new Promise(resolve => {
+    failed = () => resolve(null);
+    recorder.ondataavailable = ({data}) => {
+      if (!data.size) return;
+      chunks.push(data);
+      size += data.size;
+      if (onLimit && size >= 128 * 1024 * 1024 && recorder.state !== 'inactive') {
+        recorder.stop();
+        onLimit();
+      }
+    };
+    recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType}));
+    recorder.onerror = () => resolve(null);
+  });
+  return {recorder, done, failed};
+}
+
+async function mixWindowsRecording(microphone, id, started) {
+  const response = await fetch('/api/desktop/loopback-mix', {
+    method: 'POST', body: microphone,
+    headers: {'X-Sinwa-Token': (await session).token || '',
+      'X-Loopback-Id': id, 'X-Recording-Start': String(started)},
+  });
+  if (!response.ok) throw new Error(tr("Could not combine the Windows and microphone recordings."));
+  const audio = await response.blob();
+  if (!audio.size || audio.type !== 'audio/webm') {
+    throw new Error(tr("Could not combine the Windows and microphone recordings."));
+  }
+  return new File([audio], microphone.name.replace(/\.[^.]+$/, '.webm'), {type: audio.type});
+}
+
+async function toggleMic(meeting = false, automatic = false, replaceRecording = false, hold) {
   if (capture) return finishMic(false);
-  if (job || requestingMic || (nativeActive && meeting)) return;
-  if (native && !meeting) return desktopCommand('record');
+  if (job || requestingMic || finishingMeetingAudio || (nativeActive && meeting)) return;
+  if (native && !meeting) return desktopCommand(hold ? 'start-record' : 'record');
+  if (meeting && !replaceRecording && hasUnsavedRecording()) {
+    $('recording-protection').hidden = false;
+    if (!automatic) $('save-recording').focus();
+    return;
+  }
+  if (meeting) {
+    $('recording-protection').hidden = true;
+    if (detectedMeeting) autoAttempted = true;
+  }
   requestingMic = true;
   renderActivity();
-  let stream, shared, mixer;
+  let stream, shared, mixer, outputSession, outputTimer;
+  let outputWarning = '';
+  const automaticTarget = automatic ? {id: detectedMeetingId} : undefined;
+  startingMeeting = automaticTarget;
+  const recordVideo = meeting && !automatic && $('include-video').checked;
+  const nativeOutput = meeting && native && !$('native-audio-setting').hidden &&
+    $('include-native-audio').checked;
+  const shareAudio = meeting && !automatic && !nativeOutput && !$('include-system').disabled && $('include-system').checked;
+  const candidate = automatic ? meetingCandidates.find(item => item.id === automaticTarget.id) :
+    meetingCandidates.length === 1 && $('detect-meetings').checked ? meetingCandidates[0] : undefined;
   try {
     if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
-      throw new Error('เบราว์เซอร์นี้ไม่รองรับการอัดเสียง');
+      throw new Error(tr("This window does not support audio recording."));
     }
-    if (meeting && !automatic && $('include-system').checked) {
-      if (!navigator.mediaDevices.getDisplayMedia) throw new Error('หน้าต่างนี้ไม่รองรับการแชร์เสียงระบบ');
-      shared = await navigator.mediaDevices.getDisplayMedia({video: true, audio: true});
-      if (!shared.getAudioTracks().length) throw new Error('กรุณาเลือกแชร์เสียงของแท็บหรือหน้าจอด้วย');
+    if (shareAudio || recordVideo) {
+      if (!navigator.mediaDevices.getDisplayMedia) throw new Error(tr("This window does not support screen sharing."));
+      shared = await navigator.mediaDevices.getDisplayMedia({video: true, audio: shareAudio});
+      if (shareAudio && !shared.getAudioTracks().length && !recordVideo) {
+        throw new Error(tr("Select a tab or screen with audio sharing enabled."));
+      }
+      if (recordVideo && !shared.getVideoTracks().length) throw new Error(tr("Select a screen or window to record."));
     }
-    const deviceId = native ? '' : $('device').value;
-    stream = await navigator.mediaDevices.getUserMedia({audio: deviceId ? {deviceId: {exact: deviceId}} : true});
-    if (automatic && (!detectedMeeting || !$('auto-meeting').checked)) {
-      throw new Error('ยกเลิกการเริ่มอัดอัตโนมัติ');
+    const deviceId = $(native ? 'meeting-device' : 'device').value;
+    try {
+      const audio = deviceId ? {deviceId: {exact: deviceId}} : {};
+      if (!meeting) audio.noiseSuppression = {ideal: true};
+      stream = await navigator.mediaDevices.getUserMedia({audio: meeting && !deviceId ? true : audio});
+    } catch (error) {
+      if (deviceId && ['NotFoundError', 'OverconstrainedError'].includes(error.name)) {
+        throw new Error(tr("The selected microphone is unavailable. Choose one in Settings."));
+      }
+      throw error;
+    }
+    if (hold?.released) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    if (automatic && (!automaticTarget.id || !$('auto-meeting').checked)) {
+      throw new Error(tr("Automatic recording was cancelled."));
     }
     let input = stream;
-    if (shared) {
+    const mixedAudio = shareAudio && shared?.getAudioTracks().length;
+    if (mixedAudio) {
       mixer = new AudioContext();
       await mixer.resume();
       const output = mixer.createMediaStreamDestination();
@@ -183,76 +574,199 @@ async function toggleMic(meeting = false, automatic = false) {
       input = output.stream;
     }
     const recordingOptions = meeting ? {audioBitsPerSecond: 64000} : {};
-    const tracks = shared ? [stream, shared].map(source => {
-      const recorder = new MediaRecorder(new MediaStream(source.getAudioTracks()), recordingOptions);
-      const chunks = [];
-      const done = new Promise(resolve => {
-        recorder.ondataavailable = ({data}) => { if (data.size) chunks.push(data); };
-        recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType}));
-        recorder.onerror = () => resolve(null);
-      });
-      return {recorder, done};
-    }) : [];
+    const tracks = mixedAudio ? [stream, shared].map(source =>
+      recordSupplement(new MediaStream(source.getAudioTracks()), recordingOptions)) : [];
+    let video;
+    if (recordVideo) {
+      const selection = new MediaStream([...input.getAudioTracks(), ...shared.getVideoTracks()]);
+      const options = {...recordingOptions, videoBitsPerSecond: 1_200_000};
+      if (MediaRecorder.isTypeSupported('video/mp4')) options.mimeType = 'video/mp4';
+      try {
+        video = recordSupplement(selection, options,
+          () => status(tr("Screen video reached its recording limit. Audio is still recording.")));
+        tracks.push(video);
+      } catch {
+        status(tr("Screen video could not start. Audio recording continues."), true);
+      }
+    }
     const recorder = new MediaRecorder(input, recordingOptions);
-    const entry = {recorder, stream, shared, mixer, input, chunks: [], tracks, automatic, started: Date.now(), discard: false};
+    if (nativeOutput) {
+      try {
+        outputSession = (await api('/api/desktop/loopback-start')).id;
+        outputTimer = setInterval(() => {
+          void api('/api/desktop/loopback-pulse', JSON.stringify({id: outputSession})).catch(() => {});
+        }, 3000);
+      } catch (error) {
+        outputWarning = error.message;
+      }
+    }
+    if (automatic && (!automaticTarget.id || !$('auto-meeting').checked)) {
+      throw new Error(tr("Automatic recording was cancelled."));
+    }
+    const entry = {recorder, stream, shared, mixer, input, chunks: [], tracks, automatic, meeting, automaticTarget, hold,
+      started: Date.now(), app: candidate?.app, discard: false, outputSession, outputTimer};
+    const name = `meeting-${new Date(entry.started).toISOString().replaceAll(':', '-')}`;
+    if (meeting) {
+      entry.draftId = crypto.randomUUID();
+      entry.draft = draftRecording(entry.draftId, recorder.mimeType, name, () => {
+        status(tr("Recovery storage is unavailable. Keep the app open and save the recording when finished."), true);
+      });
+    }
     for (const track of [...stream.getTracks(), ...(shared?.getTracks() || [])]) {
       track.addEventListener('ended', () => { if (capture === entry) finishMic(false); });
     }
     recorder.ondataavailable = ({data}) => {
-      if (data.size) entry.chunks.push(data);
+      if (!data.size || entry.discard) return;
+      entry.chunks.push(data);
+      entry.draft?.add(data, recorder.mimeType);
     };
     recorder.onerror = () => {
-      entry.discard = true;
-      finishMic(true);
-      status('ไมโครโฟนหยุดทำงาน', true);
+      entry.interrupted = true;
+      finishMic(!meeting);
+      status(tr("The microphone stopped working."), true);
     };
     recorder.onstop = async () => {
       for (const track of tracks) if (track.recorder.state !== 'inactive') track.recorder.stop();
+      finishingMeetingAudio = Boolean(!entry.discard && entry.outputSession && entry.chunks.length);
       releaseMic(entry);
+      const nativeTrack = entry.outputSession ? api('/api/desktop/loopback-stop',
+        JSON.stringify({id: entry.outputSession, discard: entry.discard})).catch(error => ({error: error.message})) :
+        Promise.resolve({});
+      if (entry.draft) {
+        const done = entry.draft.finish(entry.discard).catch(error => status(error.message, true)).finally(() => {
+          activeDrafts.delete(entry.draftId);
+          finishingDrafts.delete(entry.draftId);
+          if (!$('meetings').hidden) void renderDrafts();
+        });
+        finishingDrafts.set(entry.draftId, done);
+      }
       if (!entry.discard && entry.chunks.length) {
         if (meeting) {
-          const extension = recorder.mimeType.includes('mp4') ? 'm4a' : 'webm';
-          recordingFile = new File(entry.chunks, `meeting-${new Date().toISOString().replaceAll(':', '-') }.${extension}`,
-            {type: recorder.mimeType});
-          const captured = recordingFile;
+          const type = entry.chunks[0].type || recorder.mimeType;
+          recordingFile = new File(entry.chunks, meetingAudioName(name, type), {type});
+          recordingDraftId = entry.draftId;
+          let captured = recordingFile;
+          recordingInfo = {app: entry.app, created: entry.started};
+          recordedTranslationLanguage = entry.closeCaption ? $('live-translation-language').value : '';
+          recordingDownloadRequested = false;
           recordingTracks = [];
+          recordingVideo = undefined;
+          videoDownloadRequested = false;
+          recordingLoopback = undefined;
+          loopbackDownloadRequested = false;
+          $('save-native-audio').hidden = true;
+          $('save-video').hidden = true;
           $('save-tracks').hidden = true;
-          Promise.all(tracks.map(track => track.done)).then(blobs => {
+          const supplements = Promise.all([Promise.all(tracks.map(track => track.done)), nativeTrack]).then(async ([blobs, output]) => {
             if (recordingFile !== captured) return;
-            recordingTracks = blobs;
-            $('save-tracks').hidden = !blobs.some(blob => blob?.size);
+            if (output.available) {
+              recordingLoopback = {id: entry.outputSession, started: entry.started};
+              $('save-native-audio').hidden = false;
+              try {
+                const mixed = await mixWindowsRecording(captured, entry.outputSession, entry.started);
+                captured = recordingFile = mixed;
+                recordingLoopback.mixed = true;
+                await finishingDrafts.get(entry.draftId);
+                try {
+                  await replaceDraftAudio(entry.draftId, mixed, entry.started);
+                } catch {
+                  setText('meeting-capture-warning', tr("The mixed audio is ready. Save it to keep a full copy."));
+                }
+              } catch {
+                setText('meeting-capture-warning', tr("Playback has microphone audio only. Transcription can still include the Windows track."));
+              }
+            }
+            if (output.error) setText('meeting-capture-warning', localizeMessage(output.error));
+            else if (entry.outputSession && !output.available) {
+              setText('meeting-capture-warning', tr("No Windows output was captured. Check the speaker device and try again."));
+            }
+            recordingTracks = mixedAudio ? blobs.slice(0, 2) : [];
+            $('save-tracks').hidden = !recordingTracks.some(blob => blob?.size);
+            if (video) {
+              const blob = blobs.at(-1);
+              if (blob?.size) {
+                const extension = blob.type.includes('mp4') ? 'mp4' : 'webm';
+                recordingVideo = new File([blob], captured.name.replace(/\.[^.]+$/, '-screen.' + extension),
+                  {type: blob.type});
+                $('save-video').hidden = false;
+              } else {
+                status(tr("Screen video could not be saved. The audio is available."), true);
+              }
+            }
+          }).finally(() => {
+            if (entry.outputSession) {
+              finishingMeetingAudio = false;
+              renderActivity();
+            }
           });
-          $('meeting-file').value = '';
           $('save-recording').hidden = false;
+          $('transcribe-recording').hidden = false;
+          const finishingMedia = Boolean(entry.outputSession || video);
+          $('transcribe-recording').disabled = finishingMedia;
+          $('save-recording').disabled = Boolean(entry.outputSession);
           finished();
-          status('อัดเสียงเสร็จแล้ว กดถอดเสียงประชุมหรือบันทึกไฟล์เสียง');
+          status(tr(entry.interrupted ? "Recording interrupted. Save or transcribe the audio captured so far." :
+            entry.outputSession ? "Combining meeting audio…" : "Recording complete. Transcribe it or save the audio."), Boolean(entry.interrupted));
+          if (finishingMedia || $('auto-transcribe').checked) await supplements;
+          if (recordingFile === captured) {
+            $('save-recording').disabled = $('transcribe-recording').disabled = false;
+            if (entry.outputSession && !$('auto-transcribe').checked && !entry.interrupted) {
+              status(tr("Recording complete. Transcribe it or save the audio."));
+            }
+          }
+          if ($('auto-transcribe').checked && !entry.interrupted) {
+            if (recordingFile === captured) await processMeeting(captured, $('auto-summary').checked);
+          }
         } else {
           transcribe(new Blob(entry.chunks, {type: recorder.mimeType}), false, showDictation);
         }
       }
     };
-    for (const track of tracks) track.recorder.start(500);
     recorder.start(500);
+    if (entry.draft) activeDrafts.add(entry.draftId);
+    for (const track of tracks) {
+      try {
+        track.recorder.start(500);
+      } catch {
+        track.failed();
+      }
+    }
     capture = entry;
+    if (meeting) {
+      discardLiveCaption?.();
+      discardLiveCaption = undefined;
+      $('live-caption').hidden = true;
+      if ($('include-live-caption').checked) {
+        entry.closeCaption = startLiveCaption(input, outputSession ? 'windows' : mixedAudio ? 'mixed' : 'microphone');
+      }
+    }
     renderActivity();
     entry.timer = setInterval(() => {
       const seconds = (Date.now() - entry.started) / 1000;
       const clock = time(seconds);
-      $('elapsed').textContent = seconds >= 3600 ? clock : clock.slice(3);
+      setText('elapsed', seconds >= 3600 ? clock : clock.slice(3));
       if (seconds >= (meeting ? Number($('meeting-limit').value) || 60 : 30) * 60) finishMic(false);
     }, 250);
     $('elapsed').textContent = '00:00';
     $('recording-bar').hidden = false;
-    $('mic-state').textContent = 'กำลังอัดเสียง';
-    $('mic').setAttribute('aria-label', 'หยุดอัดเสียง');
-    $('mic').querySelector('use').setAttribute('href', '#i-stop');
-    if (meeting) $('record-meeting').textContent = 'หยุดอัดเสียงประชุม';
-    status('');
+    $('mic-state').textContent = tr("Recording audio");
+    setMicControl(true);
+    if (meeting) setMeetingControl(true);
+    if (meeting) {
+      setText('meeting-capture-warning', outputWarning);
+      renderMeetingSource(outputSession ? 'windows' : mixedAudio ? 'shared' : 'mic');
+    }
+    status(outputWarning, Boolean(outputWarning));
   } catch (error) {
+    clearInterval(outputTimer);
+    if (outputSession) void api('/api/desktop/loopback-stop', JSON.stringify({id: outputSession, discard: true})).catch(() => {});
     for (const source of [stream, shared]) source?.getTracks().forEach(track => track.stop());
     if (mixer) void mixer.close();
-    status(error.message, true);
+    status(macos && error.name === 'NotAllowedError' && !stream && !shareAudio && !recordVideo
+      ? tr("Allow microphone access in macOS System Settings → Privacy & Security → Microphone, then try again.")
+      : error.message, true);
   } finally {
+    startingMeeting = undefined;
     requestingMic = false;
     renderActivity();
   }
@@ -260,18 +774,34 @@ async function toggleMic(meeting = false, automatic = false) {
 
 function releaseMic(entry) {
   clearInterval(entry.timer);
+  clearInterval(entry.outputTimer);
   if (capture !== entry) return;
+  entry.closeCaption?.(entry.discard);
   for (const source of new Set([entry.stream, entry.shared, entry.input])) {
     source?.getTracks().forEach(track => track.stop());
   }
   if (entry.mixer) void entry.mixer.close();
-  $('record-meeting').textContent = 'อัดเสียงประชุม';
+  setMeetingControl(false);
   capture = null;
   renderActivity();
   $('recording-bar').hidden = true;
-  $('mic-state').textContent = 'พร้อมรับเสียง';
-  $('mic').setAttribute('aria-label', 'เริ่มอัดเสียง');
-  $('mic').querySelector('use').setAttribute('href', '#i-mic');
+  $('mic-state').textContent = tr("Ready to record");
+  setMicControl(false);
+}
+
+function setMeetingControl(active) {
+  const label = active ? 'Stop meeting recording' : 'Record meeting';
+  const button = $('record-meeting');
+  $('include-live-caption').disabled = active;
+  syncLiveMeetingSettings(active);
+  const shareUnavailable = nativeRenderer === 'qt' || !navigator.mediaDevices?.getDisplayMedia;
+  $('include-system').disabled = $('include-video').disabled = active || shareUnavailable;
+  $('include-native-audio').disabled = active;
+  button.querySelector('use').setAttribute('href', active ? '#i-stop' : '#i-mic');
+  const caption = button.querySelector('span');
+  caption.dataset.i18n = label;
+  caption.textContent = tr(label);
+  if (!active) renderMeetingSource();
 }
 
 function finishMic(discard) {
@@ -284,7 +814,7 @@ function finishMic(discard) {
   entry.discard ||= discard;
   for (const track of entry.tracks) if (track.recorder.state !== 'inactive') track.recorder.stop();
   if (entry.recorder.state !== 'inactive') entry.recorder.stop();
-  if (discard) status('ยกเลิกการอัดเสียงแล้ว');
+  if (discard) status(tr("Recording discarded"));
 }
 
 function time(seconds, srt = false) {
@@ -295,61 +825,126 @@ function time(seconds, srt = false) {
   return srt ? stamp + ',' + String(milliseconds % 1000).padStart(3, '0') : stamp;
 }
 
-function showMeeting(data, file, saved) {
-  rows = data.rows;
-  meetingId = saved?.id || crypto.randomUUID();
-  meetingName = saved?.name || file.name.replace(/\.[^.]+$/, '') || 'meeting';
+function speakerLabel(name) {
+  return name === 'ไม่ระบุ' ? tr('Unidentified speaker') : name;
+}
+
+function meetingPlayer() {
+  return $('video-player').hidden ? $('player') : $('video-player');
+}
+
+function playbackFile() {
+  return $('review-playback').value === 'video' && reviewVideo ? reviewVideo : reviewMedia;
+}
+
+function updateMeetingPlayback() {
+  const file = playbackFile();
   if (playerUrl) URL.revokeObjectURL(playerUrl);
   playerUrl = file ? URL.createObjectURL(file) : null;
-  $('player').hidden = !playerUrl;
-  if (playerUrl) $('player').src = playerUrl;
-  else {
-    $('player').removeAttribute('src');
-    $('player').load();
+  const hasVideo = file?.type.startsWith('video/') ||
+    Boolean(file && /\.(mp4|mov|mkv)$/i.test(file.name) && !file.type.startsWith('audio/'));
+  const selected = hasVideo ? 'video-player' : 'player';
+  for (const id of ['player', 'video-player']) {
+    const player = $(id);
+    player.hidden = !playerUrl || id !== selected;
+    if (!player.hidden) player.src = playerUrl;
+    else {
+      player.removeAttribute('src');
+      player.load();
+    }
   }
-  $('summary').value = '';
-  $('summary-sources').replaceChildren();
-  $('summary-sources').hidden = true;
-  $('summary').hidden = $('summary-label').hidden = true;
+  $('capture-frame').hidden = !playerUrl || !hasVideo;
+  $('share-media').hidden = !file || !navigator.canShare?.({files: [file]});
+  $('export-media').hidden = !playerUrl;
+}
+
+$('review-playback').onchange = updateMeetingPlayback;
+
+function showMeeting(data, {primary, video, draftId, info} = {}, saved) {
+  historyOpenRequest++;
+  rows = data.rows;
+  resetDictionaryUndo('meeting');
+  meetingId = saved?.id || info?.id || crypto.randomUUID();
+  meetingInfo = saved?.info || info;
+  meetingName = saved?.name || primary?.name?.replace(/\.[^.]+$/, '') || 'meeting';
+  $('meeting-title').value = meetingName;
+  reviewMedia = primary;
+  reviewVideo = video;
+  reviewDraftId = saved?.draftId || draftId;
+  $('review-playback').value = 'primary';
+  $('review-playback-choice').hidden = !primary || !video;
+  updateMeetingPlayback();
+  $('retain-media-label').hidden = !primary;
+  $('retain-media').checked = false;
+  $('follow-up-draft').value = '';
+  $('follow-up-to').value = '';
+  $('follow-up-subject').value = '';
+  $('meeting-follow-up').open = false;
+  const feedback = $('speaker-warning');
+  const warnings = (data.warnings || []).map(localizeMessage);
+  if (data.audioSeconds > 0) warnings.unshift(tr("Recording length: {length}", {length: time(data.audioSeconds)}));
+  feedback.hidden = !warnings.length;
+  setText(feedback.id, warnings.join(' '));
+  clearMeetingTranslation();
+  const notes = readMeetingNotes(saved?.notes, rows);
+  showSummary(notes.summary, notes.sources);
+  $('meeting-translation').value = notes.translation;
+  $('meeting-translation').hidden = $('meeting-translation-label').hidden = !notes.translation;
+  $('meeting-translation').closest('details').open = Boolean(notes.translation) || (!saved && rows.length > 0);
   const container = $('rows');
-  container.replaceChildren();
+  const content = document.createDocumentFragment();
+  const speakerGroups = new Map();
   for (const [index, row] of rows.entries()) {
     const item = document.createElement('div');
     item.className = 'row';
     const seek = document.createElement('button');
-    seek.disabled = !file;
+    seek.disabled = !primary;
     seek.type = 'button';
     seek.textContent = time(row.start);
     seek.addEventListener('click', () => {
-      $('player').currentTime = row.start;
-      $('player').play().catch(() => status('เบราว์เซอร์เล่นไฟล์ต้นฉบับนี้ไม่ได้', true));
+      if ($('review-playback').value === 'video') {
+        $('review-playback').value = 'primary';
+        updateMeetingPlayback();
+      }
+      meetingPlayer().currentTime = row.start;
+      meetingPlayer().play().catch(() => status(tr("This window cannot play the original file."), true));
     });
     const speaker = document.createElement('input');
-    speaker.value = row.speaker;
-    speaker.setAttribute('aria-label', 'ผู้พูดแถว ' + (index + 1));
+    row.speakerId ??= row.speaker;
+    speaker.value = speakerLabel(row.speaker);
+    if (!speakerGroups.has(row.speakerId)) speakerGroups.set(row.speakerId, []);
+    const member = {row, field: speaker};
+    speakerGroups.get(row.speakerId).push(member);
+    speaker.setAttribute('aria-label', tr("Speaker, row {n}", {n: index + 1}));
     speaker.addEventListener('input', () => {
-      for (const other of rows) {
-        if (other.speakerId === row.speakerId) other.speaker = speaker.value;
+      const group = speakerGroups.get(row.speakerId);
+      if (!$('rename-speaker-group').checked && group.length > 1) {
+        group.splice(group.indexOf(member), 1);
+        row.speakerId = crypto.randomUUID();
+        speakerGroups.set(row.speakerId, [member]);
       }
-      for (const [position, field] of container.querySelectorAll('input').entries()) {
-        if (field !== speaker) field.value = rows[position].speaker;
+      for (const item of speakerGroups.get(row.speakerId)) {
+        item.row.speaker = speaker.value;
+        if (item.field !== speaker) item.field.value = speaker.value;
       }
     });
-    row.speakerId ??= row.speaker;
     const text = document.createElement('textarea');
     text.rows = 2;
     text.value = row.text;
-    text.setAttribute('aria-label', 'ข้อความแถว ' + (index + 1));
+    text.setAttribute('aria-label', tr("Transcript, row {n}", {n: index + 1}));
     text.addEventListener('input', () => {
       row.text = text.value;
-      if (!$('summary').hidden && !$('summary-sources').hidden) {
+      if (summarySources.length) {
+        summarySources = [];
+        $('summary-sources').replaceChildren();
         $('summary-sources').hidden = true;
-        status('บทถอดถูกแก้ไข กรุณาสรุปอีกครั้งเพื่อตรวจแหล่งอ้างอิง');
+        status(tr("The transcript changed. Regenerate the summary to refresh its sources."));
       }
     });
     item.append(seek, speaker, text);
-    container.append(item);
+    content.append(item);
   }
+  container.replaceChildren(content);
   $('review').hidden = !rows.length;
 }
 
@@ -364,34 +959,205 @@ function meetingText(format) {
   }).join(format === 'txt' ? '\n' : '\n\n') + '\n';
 }
 
-function textProvider() {
+function confirmAction(title, detail = '', {accept = "Continue", danger = false, cancel = "Cancel",
+  opener = document.activeElement} = {}) {
+  const dialog = $('app-confirm');
+  if (dialog.open) return Promise.resolve(false);
+  setText('confirm-title', title);
+  setText('confirm-detail', detail);
+  $('confirm-detail').hidden = !detail;
+  setText('confirm-accept', tr(accept));
+  setText('confirm-cancel', tr(cancel));
+  $('confirm-accept').classList.toggle('danger', danger);
+  dialog.returnValue = '';
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => {
+      resolve(dialog.returnValue === 'accept');
+      requestAnimationFrame(() => {
+        if (opener?.isConnected && !opener.disabled && document.activeElement === document.body) {
+          opener.focus({preventScroll: true});
+        }
+      });
+    }, {once: true});
+    dialog.showModal();
+    $('confirm-cancel').focus();
+  });
+}
+
+async function textProvider(opener) {
   const provider = $('provider').value;
   const config = {provider, model: $('model').value.trim()};
+  if (!config.model) throw new Error(tr("Choose a text model in Settings."));
   if (provider === 'local') return config;
   const apiKey = $('provider-key').value.trim();
-  if (!apiKey) throw new Error('กรุณาใส่ API key ในหน้าตั้งค่า');
+  if (!apiKey) throw new Error(tr("Enter an API key in Settings."));
   const name = $('provider').selectedOptions[0].textContent;
-  if (!window.confirm(`ส่งข้อความหรือบทถอดไปยัง ${name} เพื่อประมวลผลหรือไม่?`)) return null;
+  if (!await confirmAction(tr("Send text to {provider}?", {provider: name}),
+    tr("Sinwa will send the text for this task to the selected provider."), {accept: "Send text", opener})) return null;
   return {...config, apiKey, allowRemote: true};
 }
 
 let modelCatalog = [];
 let modelRequest = 0;
+let modelTestRevision = 0;
 let modelListLoaded = false;
 let providerReady = false;
 
-function savedModel() {
-  const provider = $('provider').value;
+function savedModel(provider = $('provider').value) {
   return localStorage.getItem('sinwa-model-' + provider) ??
-    (provider === 'local' ? localStorage.getItem('sinwa-model') || '' : '');
+    (provider === 'local' ? localStorage.getItem('sinwa-model') || '' :
+      provider === 'openrouter' ? 'openrouter/free' : '');
 }
+
+const asrEngine = $('asr-engine');
+asrEngine.value = localStorage.getItem('sinwa-asr-engine') || 'paxa';
+const asrLanguage = $('asr-language');
+asrLanguage.value = localStorage.getItem('sinwa-asr-language') || '';
+asrLanguage.onchange = () => localStorage.setItem('sinwa-asr-language', asrLanguage.value);
+if (!asrEngine.value) asrEngine.value = 'paxa';
+let activeAsrEngine = asrEngine.value;
+
+function showActiveAsr() {
+  const active = [...asrEngine.options].find(option => option.value === activeAsrEngine);
+  setText('active-asr-engine', tr("Active file engine: {model}", {model: active.textContent.trim()}));
+}
+showActiveAsr();
+$('use-asr-cache').checked = localStorage.getItem('sinwa-asr-cache') !== '0';
+$('use-asr-cache').onchange = () => {
+  localStorage.setItem('sinwa-asr-cache', $('use-asr-cache').checked ? '1' : '0');
+  if (!$('use-asr-cache').checked) void api('/api/asr/cache/clear').catch(error => status(error.message, true));
+};
+$('clear-asr-cache').onclick = async () => {
+  try {
+    await api('/api/asr/cache/clear');
+    status(tr("Transcript cache cleared."));
+  } catch (error) {
+    status(error.message, true);
+  }
+};
+const asrInstall = {
+  whisper: {
+    packages: 'faster-whisper',
+    files: 'https://huggingface.co/Systran/faster-whisper-small/tree/main',
+    detail: 'Download the Faster Whisper Small model files into the model folder.',
+  },
+  openthai: {
+    packages: 'onnxruntime numpy soundfile',
+    files: 'https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX/tree/main',
+    detail: 'Put the INT8 ZIP contents and encoder.int8.onnx.data together in the model folder.',
+    runner: 'https://github.com/sirasit-b/openthai-asr-desktop/blob/96862b0ffa483ba403a17fefe17b02eb43770457/openthai_asr/engine.py',
+  },
+  gemma: {
+    packages: 'litert-lm-api soundfile',
+    files: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/tree/main',
+    detail: 'Download gemma-4-E2B-it.litertlm into the model folder.',
+  },
+};
+let asrSettingsRequest = 0;
+
+async function showAsrSettings() {
+  const request = ++asrSettingsRequest;
+  const engine = asrEngine.value;
+  $('asr-language-settings').hidden = engine !== 'whisper';
+  const guide = $('asr-guide');
+  guide.hidden = engine === 'paxa';
+  $('asr-instructions').replaceChildren();
+  $('apply-asr').disabled = true;
+  showActiveAsr();
+  if (engine === 'paxa') {
+    setText('asr-readiness', tr(macos ? "Paxa is included in the Mac app." : "Paxa is included in the Windows offline installer."));
+    $('test-asr').disabled = false;
+    $('apply-asr').disabled = engine === activeAsrEngine;
+    return;
+  }
+  $('test-asr').disabled = true;
+  setText('asr-readiness', tr("Checking installed speech recognition files…"));
+  try {
+    const [{platform, asrInstallation}, addons] = await Promise.all([session, api('/api/asr/addons')]);
+    if (request !== asrSettingsRequest) return;
+    const {folder, ready, missing} = addons[engine];
+    const steps = asrInstall[engine];
+    const list = $('asr-instructions');
+    const first = document.createElement('li');
+    const command = document.createElement('code');
+    command.className = 'asr-command';
+    if (platform === 'macos') {
+      first.textContent = tr("Run these commands in Terminal to install into Sinwa's add-on folder.");
+      const quoted = path => "'" + path.replaceAll("'", "'\"'\"'") + "'";
+      command.textContent = "mkdir -p " + quoted(folder + '/model') + " &&\n" +
+        quoted(asrInstallation?.python || 'python3.12') + " -m pip install --only-binary=:all: --target " +
+        quoted(folder + '/packages') + " " + steps.packages;
+    } else {
+      first.textContent = tr("With Python 3.12 x64 installed, run this in PowerShell.");
+      const quoted = path => "'" + path.replaceAll("'", "''") + "'";
+      command.textContent = "New-Item -ItemType Directory -Force " + quoted(folder + '/model') +
+        "\npy -3.12 -m pip install --target " + quoted(folder + '/packages') + " " + steps.packages;
+    }
+    first.append(command);
+    const files = document.createElement('li');
+    files.textContent = tr(steps.detail) + ' ';
+    const link = document.createElement('a');
+    link.href = steps.files;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = tr("Model files");
+    files.append(link);
+    const directory = document.createElement('code');
+    directory.className = 'asr-command';
+    directory.textContent = folder + '/model';
+    files.append(directory);
+    list.append(first, files);
+    if (steps.runner) {
+      const runner = document.createElement('li');
+      const source = document.createElement('a');
+      source.href = steps.runner;
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      source.textContent = 'engine.py';
+      runner.append(tr("If you have permission to use a compatible ONNX runner, save it as engine.py in this folder.") + ' ',
+        source, ' ' + folder);
+      list.append(runner);
+    }
+    guide.open = !ready;
+    setText('asr-readiness', ready ? tr("Files found. Test with a short audio file.") :
+      tr("Missing files") + ' — ' + missing.join(', '));
+    $('test-asr').disabled = !ready;
+    $('apply-asr').disabled = !ready || engine === activeAsrEngine;
+  } catch (error) {
+    if (request === asrSettingsRequest) setText('asr-readiness', error.message);
+  }
+}
+
+$('check-asr').onclick = showAsrSettings;
+$('apply-asr').onclick = () => {
+  activeAsrEngine = asrEngine.value;
+  localStorage.setItem('sinwa-asr-engine', activeAsrEngine);
+  $('apply-asr').disabled = true;
+  showActiveAsr();
+};
+asrEngine.onchange = () => {
+  $('asr-test-result').hidden = true;
+  void showAsrSettings();
+};
+
+$('test-asr').onclick = async () => {
+  const file = $('asr-test-file').files[0];
+  if (!file) return status(tr("Choose a short audio file to test."), true);
+  const engine = asrEngine.value;
+  $('asr-test-result').hidden = true;
+  await transcribe(file, false, data => {
+    if (engine !== asrEngine.value) return;
+    $('asr-test-result').value = data.text;
+    $('asr-test-result').hidden = false;
+  }, {engine, test: true});
+};
 
 function renderModels() {
   const select = $('model-choices');
   const query = $('model-filter').value.trim().toLowerCase();
   const current = savedModel();
   const visible = modelCatalog.filter(model => (model.name + ' ' + model.id).toLowerCase().includes(query));
-  select.replaceChildren(new Option('เลือกจากรายการ', ''), ...visible.map(model =>
+  select.replaceChildren(new Option(tr("Select a model"), ''), ...visible.map(model =>
     new Option(model.name === model.id ? model.id : model.name + ' · ' + model.id, model.id)));
   select.value = current;
   if (!select.value) select.selectedIndex = 0;
@@ -399,10 +1165,10 @@ function renderModels() {
   $('model-filter-group').hidden = modelCatalog.length < 2;
   if (modelListLoaded) {
     $('model-status').textContent = !modelCatalog.length ?
-      ($('provider').value === 'local' ? 'ยังไม่มีโมเดลใน Ollama ดาวน์โหลดโมเดลแล้วกดโหลดรายการ' : 'ผู้ให้บริการไม่ส่งรายการโมเดล') :
-      query && !visible.length ? 'ไม่พบโมเดลตรงกับคำค้น' : `พบ ${visible.length} โมเดล`;
+      ($('provider').value === 'local' ? tr("Ollama has no installed models. Download one, then reload the list.") : tr("The provider returned no models.")) :
+      query && !visible.length ? tr("No models match your search.") : tr("Models found: {n}", {n: visible.length});
     if (current && !modelCatalog.some(model => model.id === current)) {
-      $('model-status').textContent += ' · รหัสที่เคยเลือก ' + current;
+      $('model-status').textContent += tr(" · Previously selected: ") + current;
     }
   }
 }
@@ -415,12 +1181,15 @@ function resetModelList() {
   $('model-filter').value = '';
   renderModels();
   $('model-status').textContent = $('provider').value === 'local' ?
-    'โหลดรายการโมเดลที่ติดตั้งใน Ollama' : 'กรอก API key แล้วกดโหลดรายการ';
+    tr("Load the models installed in Ollama.") : tr("Enter an API key, then select Load models.");
 }
 
 function showProvider() {
   const local = $('provider').value === 'local';
+  clearModelTest();
+  $('ollama-help').hidden = !local;
   $('remote-settings').hidden = local;
+  $('free-router-help').hidden = $('provider').value !== 'openrouter';
   $('manual-model').hidden = local;
   $('manual-model').open = false;
   $('provider-key').value = '';
@@ -432,14 +1201,14 @@ async function refreshModels() {
   const provider = $('provider').value;
   const key = $('provider-key').value.trim();
   if (provider !== 'local' && !key) {
-    $('model-status').textContent = 'กรอก API key แล้วกดโหลดรายการ';
+    $('model-status').textContent = tr("Enter an API key, then select Load models.");
     $('provider-key').focus();
     return;
   }
   const request = ++modelRequest;
   const button = $('refresh-models');
   button.disabled = true;
-  $('model-status').textContent = 'กำลังโหลดรายการโมเดล…';
+  $('model-status').textContent = tr("Loading models…");
   try {
     const {models} = await api('/api/models', JSON.stringify({provider, apiKey: key}),
       {'Content-Type': 'application/json'});
@@ -454,60 +1223,158 @@ async function refreshModels() {
   }
 }
 
-$('provider').value = localStorage.getItem('sinwa-provider') || 'local';
+$('provider').value = localStorage.getItem('sinwa-provider') || 'openrouter';
 if (!$('provider').value) $('provider').value = 'local';
 $('provider').onchange = () => {
   localStorage.setItem('sinwa-provider', $('provider').value);
   showProvider();
   if ($('provider').value === 'local') void refreshModels();
 };
-$('provider-key').oninput = resetModelList;
+$('provider-key').oninput = () => { clearModelTest(); resetModelList(); };
 $('refresh-models').onclick = refreshModels;
 $('model-filter').oninput = renderModels;
 $('model-choices').onchange = () => {
+  clearModelTest();
   $('model').value = $('model-choices').value;
   localStorage.setItem('sinwa-model-' + $('provider').value, $('model').value);
+  if (native && $('provider').value === 'local') void syncShortcutMode();
 };
 $('model').oninput = () => {
+  clearModelTest();
   localStorage.setItem('sinwa-model-' + $('provider').value, $('model').value.trim());
   renderModels();
 };
 showProvider();
 
-for (const id of ['detect-meetings', 'auto-meeting']) {
-  $(id).checked = localStorage.getItem('sinwa-' + id) === '1';
+for (const id of ['detect-meetings', 'auto-meeting', 'auto-transcribe', 'auto-summary', 'auto-save-meeting',
+    'include-live-caption', 'include-live-speakers', 'include-native-audio', 'auto-title-hints']) {
+  // Older releases allowed any live option to start the caption stream.
+  const key = id === 'include-live-caption' ? 'sinwa-meeting-live-enabled' : 'sinwa-' + id;
+  const saved = localStorage.getItem(key);
+  $(id).checked = saved === '1' || (saved === null && ['auto-transcribe', 'auto-summary', 'auto-save-meeting'].includes(id));
   $(id).onchange = () => {
-    localStorage.setItem('sinwa-' + id, $(id).checked ? '1' : '0');
+    localStorage.setItem(key, $(id).checked ? '1' : '0');
+    if (id === 'include-live-caption') syncLiveMeetingSettings();
+    if (id === 'include-native-audio') {
+      if ($(id).checked) $('include-system').checked = false;
+      renderMeetingSource();
+    }
     if (id === 'auto-meeting' && $(id).checked) {
       $('detect-meetings').checked = true;
       localStorage.setItem('sinwa-detect-meetings', '1');
     }
-    if (!$(id).checked && capture?.automatic) finishMic(false);
+    if (id === 'auto-summary' && $(id).checked) {
+      $('auto-transcribe').checked = true;
+      localStorage.setItem('sinwa-auto-transcribe', '1');
+    }
+    if (id === 'auto-transcribe' && !$(id).checked) {
+      $('auto-summary').checked = false;
+      localStorage.setItem('sinwa-auto-summary', '0');
+    }
+    if ((id === 'detect-meetings' || id === 'auto-meeting') && !$(id).checked && capture?.automatic) finishMic(false);
+    if (id === 'auto-title-hints') meetingSignal(meetingCandidates);
   };
 }
+$('auto-summary').checked &&= $('auto-transcribe').checked;
+$('include-system').onchange = () => {
+  if ($('include-system').checked) {
+    $('include-native-audio').checked = false;
+    localStorage.setItem('sinwa-include-native-audio', '0');
+  }
+  renderMeetingSource();
+};
+$('meeting-settings-link').onclick = () => {
+  openPanel('settings');
+  $('meeting-settings').scrollIntoView({block: 'start'});
+  $('meeting-limit').focus({preventScroll: true});
+};
+
+function syncLiveMeetingSettings(active = Boolean(capture?.meeting)) {
+  const options = $('meeting-live-options');
+  options.hidden = !$('include-live-caption').checked;
+  options.disabled = options.hidden || active;
+}
+
+function renderMeetingSource(source = !$('native-audio-setting').hidden && $('include-native-audio').checked ?
+  'windows' : !$('include-system').disabled && $('include-system').checked ? 'shared' : 'mic') {
+  setText('meeting-audio-source', tr({
+    mic: "Audio source: microphone. To capture other participants, add Windows output or share a tab with audio.",
+    windows: "Audio source: microphone and the default Windows output device.",
+    shared: "Audio source: microphone and the tab or screen you share with audio.",
+  }[source]));
+}
+
+syncLiveMeetingSettings();
+renderMeetingSource();
+$('pair-meet').onclick = async () => {
+  try {
+    const pairing = await api('/api/meet/pair');
+    $('meet-pair-code').hidden = false;
+    $('meet-pair-code').value = JSON.stringify(pairing);
+    $('meet-pair-code').select();
+    status(tr("Copy the pairing code into the Sinwa Meet extension."));
+  } catch (error) {
+    status(error.message, true);
+  }
+};
+const liveTranslation = $('live-translation-language');
+liveTranslation.value = localStorage.getItem('sinwa-live-translation') || '';
+liveTranslation.onchange = () => localStorage.setItem('sinwa-live-translation', liveTranslation.value);
+
 $('meeting-limit').value = localStorage.getItem('sinwa-meeting-limit') || '60';
 $('meeting-limit').onchange = () => localStorage.setItem('sinwa-meeting-limit', $('meeting-limit').value);
 $('open-detected').onclick = () => openPanel('meetings');
 
-function meetingSignal(name) {
-  if (!$('detect-meetings').checked) name = '';
-  if (name !== detectedMeeting) {
-    if (!name && capture?.automatic) finishMic(false);
-    detectedMeeting = name;
-    autoAttempted = false;
+const summaryDefault = $('summary-language-default');
+summaryDefault.value = localStorage.getItem('sinwa-summary-language') === 'en' ? 'en' : 'th';
+$('summary-language').value = summaryDefault.value;
+summaryDefault.onchange = () => {
+  localStorage.setItem('sinwa-summary-language', summaryDefault.value);
+  $('summary-language').value = summaryDefault.value;
+};
+
+function meetingSignal(windows) {
+  meetingCandidates = typeof windows === 'string' ? (windows ? [{id: windows, app: windows}] : []) : windows;
+  const candidates = $('detect-meetings').checked ? meetingCandidates : [];
+  const eligible = candidates.filter(candidate => candidate.confirmed !== false || $('auto-title-hints').checked);
+  const target = capture?.automaticTarget || startingMeeting;
+  const confirmation = target?.id && eligible.find(candidate => candidate.confirmed && candidate.replaces === target.id);
+  if (confirmation) target.id = confirmation.id;
+  if (target?.id && !eligible.some(candidate => candidate.id === target.id)) {
+    target.id = undefined;
+    if (capture?.automatic) finishMic(false);
   }
-  $('meeting-detected').hidden = !name;
-  $('meeting-detected-label').textContent = name ? `พบหน้าต่าง ${name}` : '';
-  if (name && $('auto-meeting').checked && !autoAttempted && !capture && !nativeActive && !job && !requestingMic) {
+  const selected = eligible.length === 1 ? eligible[0] : undefined;
+  const display = selected || (candidates.length === 1 ? candidates[0] : undefined);
+  const name = selected?.app || '';
+  const id = selected?.id || '';
+  if (id !== detectedMeetingId) {
+    detectedMeetingId = id;
+    detectedMeeting = name;
+    autoAttempted = Boolean(confirmation && confirmation.id === id);
+  }
+  $('meeting-detected').hidden = !candidates.length;
+  const canAutoRecord = selected && $('auto-meeting').checked && !autoAttempted &&
+    !capture && !nativeActive && !job && !requestingMic && !finishingMeetingAudio;
+  const needsSharedTab = canAutoRecord && !$('include-system').disabled && $('include-system').checked;
+  const blocked = canAutoRecord && !needsSharedTab && hasUnsavedRecording();
+  const hint = needsSharedTab ? "Detected {name}. Start recording manually to choose the tab with audio." :
+    blocked ? "Detected a {name} window. Save the previous audio before recording." :
+    display?.confirmed ? "Joined a Google Meet call" : "Detected a {name} window";
+  setText('meeting-detected-label', display ? tr(hint, {name: display.app}) : candidates.length > 1 ?
+    tr("Several meeting windows were detected. Start recording manually.") : '');
+  if (blocked) {
+    $('recording-protection').hidden = false;
+  } else if (canAutoRecord && !needsSharedTab) {
     autoAttempted = true;
     openPanel('meetings');
     void toggleMic(true, true);
   }
 }
 
-async function textTask(button, task, text, output) {
-  if (!text.trim()) return status('ยังไม่มีข้อความ', true);
-  if (textJobs) return status('มีงานข้อความกำลังทำงานอยู่', true);
+async function textTask(button, task, text, output, isCurrent = () => true, report = status) {
+  if (!text.trim()) return report(tr("Enter text to continue."), true);
+  if (textJobs) return report(tr("A text task is already running."), true);
   button.disabled = true;
   textJobs++;
   const id = crypto.randomUUID();
@@ -516,19 +1383,29 @@ async function textTask(button, task, text, output) {
   $('cancel-text').disabled = false;
   const stopProgress = observeProgress(id);
   renderActivity();
-  status('กำลังประมวลผลข้อความ…');
+  report(tr("Processing text…"));
   try {
-    const config = textProvider();
-    if (!config) return status('ยกเลิกการส่งข้อความ');
+    const config = await textProvider(button);
+    if (!config) return report(tr("Text submission cancelled"));
+    if (!isCurrent()) return report(tr("The source text changed. Run the text action again."), true);
     const data = await api('/api/text', JSON.stringify({task, text, ...config}), {
       'Content-Type': 'application/json', 'X-Job': id,
     });
-    $(output).value = data.text;
-    $(output).hidden = $(output + '-label').hidden = false;
-    finished();
-    status('ประมวลผลข้อความเสร็จแล้ว');
+    if (!isCurrent()) return report(tr("The source text changed. Run the text action again."), true);
+    if (typeof data?.text !== 'string' || !data.text.trim()) {
+      throw new Error(tr("The text model returned no text. Try another model."));
+    }
+    const result = $(output);
+    result.value = data.text.trim();
+    result.hidden = $(output + '-label').hidden = false;
+    if (output === 'document-draft') $('document-download').hidden = false;
+    if (!result.closest('.panel')?.hidden && [document.body, button].includes(document.activeElement)) {
+      result.scrollIntoView({block: 'nearest'});
+    }
+    if (report === status) finished();
+    report(tr("Text processing complete"));
   } catch (error) {
-    status(error.message, true);
+    report(error.message, true);
   } finally {
     stopProgress();
     textJobs--;
@@ -547,8 +1424,211 @@ for (const field of ['vocabulary']) {
   $(field).oninput = () => localStorage.setItem('sinwa-' + field, $(field).value);
 }
 
-$('mic').onclick = () => toggleMic();
+const dictionaryField = $('name-dictionary');
+dictionaryField.value = localStorage.getItem('sinwa-name-dictionary') || '';
+const dictionaryUndo = new Map();
+
+function resetDictionaryUndo(view) {
+  dictionaryUndo.delete(view);
+  $('undo-' + view + '-words').hidden = true;
+}
+
+function nameRules() {
+  const corrections = new Map();
+  for (const line of dictionaryField.value.split('\n')) {
+    const parts = line.split('=>').map(part => part.trim());
+    if (parts.length === 2 && parts[0] && parts[1] && parts[0] !== parts[1]) {
+      corrections.set(parts[0], parts[1]);
+    }
+  }
+  return corrections;
+}
+
+function refreshDictionary() {
+  const enabled = nameRules().size > 0;
+  for (const view of ['dictation', 'meeting']) {
+    $(view + '-dictionary').hidden = !enabled && !dictionaryUndo.has(view);
+    $('review-' + view + '-words').disabled = !enabled;
+  }
+}
+
+dictionaryField.oninput = () => {
+  localStorage.setItem('sinwa-name-dictionary', dictionaryField.value);
+  refreshDictionary();
+};
+refreshDictionary();
+
+function editDictionaryText(field, text) {
+  field.value = text;
+  field.dispatchEvent(new Event('input', {bubbles: true}));
+}
+
+for (const view of ['dictation', 'meeting']) {
+  $('review-' + view + '-words').onclick = async () => {
+    const rules = nameRules();
+    if (!rules.size) return;
+    const escaped = term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const alternatives = [...rules.keys()].sort((a, b) => b.length - a.length).map(term => {
+      const boundary = '[\\p{L}\\p{M}\\p{N}_]';
+      return (/^\p{Script=Latin}|^\p{N}/u.test(term) ? '(?<!' + boundary + ')' : '') + escaped(term) +
+        (/\p{Script=Latin}$|\p{N}$/u.test(term) ? '(?!' + boundary + ')' : '');
+    });
+    const pattern = new RegExp(alternatives.join('|'), 'gu');
+    const matched = new Set();
+    const fields = view === 'dictation' ? [$('dictated')] : [...$('rows').querySelectorAll('textarea')];
+    const edits = fields.map(field => {
+      const before = field.value;
+      const after = before.replace(pattern, term => {
+        matched.add(term);
+        return rules.get(term);
+      });
+      return {field, before, after};
+    }).filter(edit => edit.before !== edit.after);
+    if (!edits.length) return status(tr("No name corrections match this transcript."));
+    const preview = [...matched].slice(0, 12).map(term => term + ' → ' + rules.get(term)).join('\n');
+    const detail = preview + (matched.size > 12 ? '\n' + tr("More matching corrections will also be applied.") : '');
+    if (!await confirmAction(tr("Apply these name corrections?"), detail, {accept: "Apply"})) return;
+    if (edits.some(edit => !edit.field.isConnected || edit.field.value !== edit.before)) return;
+    for (const edit of edits) editDictionaryText(edit.field, edit.after);
+    dictionaryUndo.set(view, edits);
+    $('undo-' + view + '-words').hidden = false;
+  };
+  $('undo-' + view + '-words').onclick = () => {
+    const edits = dictionaryUndo.get(view) || [];
+    for (const edit of edits) {
+      if (edit.field.isConnected && edit.field.value === edit.after) editDictionaryText(edit.field, edit.before);
+    }
+    resetDictionaryUndo(view);
+    refreshDictionary();
+  };
+}
+
+function setDictationMode(mode) {
+  dictationMode = mode === 'toggle' ? 'toggle' : 'hold';
+  $('dictation-mode').value = $('shortcut-activation').value = dictationMode;
+  setMicControl(nativeActive || Boolean(capture && !capture.meeting));
+}
+
+async function chooseDictationMode(mode) {
+  if (heldDictation || nativeActive || capture || requestingMic) {
+    setDictationMode(dictationMode);
+    return;
+  }
+  if (native && !await desktopCommand('settings', {shortcut_activation: mode})) {
+    setDictationMode(dictationMode);
+    return;
+  }
+  localStorage.setItem('sinwa-dictation-mode', mode);
+  setDictationMode(mode);
+}
+
+function startDictationHold(key) {
+  if (heldDictation || releasingHold || nativeActive || capture || job || requestingMic || $('app-confirm').open) return;
+  const hold = {key, released: false};
+  heldDictation = hold;
+  hold.start = toggleMic(false, false, false, hold);
+}
+
+function releaseDictationHold(key) {
+  const hold = heldDictation;
+  if (!hold || (key !== undefined && key !== hold.key)) return;
+  hold.released = true;
+  heldDictation = undefined;
+  releasingHold = true;
+  void hold.start.then(result => {
+    if (native && result) return desktopCommand('stop-record');
+    if (capture?.hold === hold) finishMic(false);
+  }).finally(() => { releasingHold = false; });
+}
+
+const dictationMic = $('mic');
+dictationMic.onclick = event => {
+  if (dictationMode === 'toggle' || event.detail === 0) void toggleMic();
+};
+dictationMic.onpointerdown = event => {
+  if (dictationMode !== 'hold' || event.button !== 0) return;
+  dictationMic.setPointerCapture(event.pointerId);
+  startDictationHold(event.pointerId);
+};
+dictationMic.onpointerup = dictationMic.onpointercancel = dictationMic.onlostpointercapture =
+  event => releaseDictationHold(event.pointerId);
+dictationMic.onkeydown = event => {
+  if (dictationMode !== 'hold' || !['Space', 'Enter'].includes(event.code)) return;
+  event.preventDefault();
+  if (!event.repeat) startDictationHold(event.code);
+};
+dictationMic.onkeyup = event => {
+  if (dictationMode !== 'hold' || !['Space', 'Enter'].includes(event.code)) return;
+  event.preventDefault();
+  releaseDictationHold(event.code);
+};
+dictationMic.onblur = () => {
+  if (['Space', 'Enter'].includes(heldDictation?.key)) releaseDictationHold();
+};
+$('dictation-mode').onchange = event => chooseDictationMode(event.target.value);
+$('shortcut-activation').onchange = event => chooseDictationMode(event.target.value);
+setDictationMode(dictationMode);
 $('record-meeting').onclick = () => toggleMic(true);
+$('replace-recording').onclick = () => toggleMic(true, false, true);
+
+async function renderDrafts() {
+  const select = $('recording-drafts');
+  try {
+    const drafts = await listDrafts();
+    const visible = drafts.filter(draft => !activeDrafts.has(draft.id) && (draft.id !== recordingDraftId || recordingDownloadRequested))
+      .sort((left, right) => right.created - left.created);
+    select.replaceChildren(...visible.map(draft => new Option(draft.name, draft.id)));
+    $('recovery-recordings').hidden = !visible.length;
+  } catch {
+    $('recovery-recordings').hidden = true;
+  }
+}
+
+$('recover-recording').onclick = async () => {
+  if (capture || requestingMic) return;
+  if (hasUnsavedRecording()) {
+    status(tr("Save the current files before starting another recording."), true);
+    return;
+  }
+  const id = $('recording-drafts').value;
+  try {
+    const file = await restoreDraft(id);
+    if (capture || requestingMic || hasUnsavedRecording()) return;
+    recordingFile = file;
+    recordingDraftId = id;
+    recordingInfo = undefined;
+    recordedTranslationLanguage = '';
+    recordingDownloadRequested = false;
+    recordingTracks = [];
+    recordingVideo = undefined;
+    recordingLoopback = undefined;
+    $('save-native-audio').hidden = true;
+    $('save-tracks').hidden = $('save-video').hidden = true;
+    $('save-recording').hidden = $('transcribe-recording').hidden = false;
+    $('transcribe-recording').disabled = false;
+    status(tr("Audio recovered. Download it or transcribe the recording."));
+    await renderDrafts();
+  } catch (error) {
+    status(error.message, true);
+  }
+};
+
+$('delete-recording-draft').onclick = async () => {
+  const id = $('recording-drafts').value;
+  if (!id || !await confirmAction(tr("Delete this recovery copy?"), "", {accept: "Delete", danger: true})) return;
+  try {
+    await removeDraft(id);
+    await renderDrafts();
+  } catch (error) {
+    status(error.message, true);
+  }
+};
+
+function hasUnsavedRecording() {
+  return (recordingFile && !recordingDownloadRequested) || (recordingVideo && !videoDownloadRequested) ||
+    (recordingLoopback && !recordingLoopback.mixed && !loopbackDownloadRequested);
+}
+
 function downloadFile(file, name) {
   const link = document.createElement('a');
   const url = URL.createObjectURL(file);
@@ -558,8 +1638,205 @@ function downloadFile(file, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+let systemClipState = {enabled: false, items: []};
+
+async function systemClips(action = 'list', data) {
+  const state = await desktopCommand('clipboard-' + action, data);
+  if (!state || !Array.isArray(state.items)) return;
+  systemClipState = state;
+  $('keep-system-clips').checked = state.enabled;
+  renderSystemClips();
+  if (action === 'copy') status(tr("Copied to clipboard"));
+}
+
+function renderSystemClips() {
+  const list = $('system-clip-list');
+  const query = $('search-clips').value.trim().toLocaleLowerCase();
+  list.replaceChildren();
+  for (const clip of systemClipState.items) {
+    const item = document.createElement('li');
+    const preview = document.createElement('p');
+    preview.textContent = clip.preview || tr(clip.kind === 'image' ? "Image from clipboard" : "Files from clipboard");
+    if (query && !preview.textContent.toLocaleLowerCase().includes(query)) continue;
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.textContent = tr("Copy");
+    copy.onclick = () => systemClips('copy', {id: clip.id});
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = tr("Delete");
+    remove.onclick = () => systemClips('delete', {id: clip.id});
+    item.append(preview, copy, remove);
+    list.append(item);
+  }
+  $('clear-system-clips').disabled = !systemClipState.items.length;
+}
+
+$('keep-system-clips').onchange = () => systemClips('enable', {enabled: $('keep-system-clips').checked});
+$('refresh-system-clips').onclick = () => systemClips();
+$('clear-system-clips').onclick = () => systemClips('clear');
+
+const clipStore = (mode, action) => localLibrary('clips', mode, action);
+const keepClips = $('keep-clips');
+keepClips.checked = localStorage.getItem('sinwa-keep-clips') === '1';
+$('clip-capture').hidden = !keepClips.checked;
+keepClips.onchange = () => {
+  localStorage.setItem('sinwa-keep-clips', keepClips.checked ? '1' : '0');
+  $('clip-capture').hidden = !keepClips.checked;
+  if (!keepClips.checked) $('clip-entry').value = '';
+};
+
+async function renderClips() {
+  try {
+    const clips = await clipStore('readonly', store => store.getAll());
+    const query = $('search-clips').value.trim().toLocaleLowerCase();
+    const list = document.createDocumentFragment();
+    let count = 0;
+    for (const clip of clips.sort((a, b) => b.created - a.created)) {
+      if (!(clip.text || clip.name).toLocaleLowerCase().includes(query)) continue;
+      const item = document.createElement('li');
+      const title = document.createElement('p');
+      title.textContent = clip.text || clip.name;
+      const action = document.createElement('button');
+      action.type = 'button';
+      const canCopy = Boolean(clip.text || (clip.file?.type === 'image/png' && window.ClipboardItem && navigator.clipboard?.write));
+      action.textContent = tr(canCopy ? 'Copy' : 'Download');
+      action.onclick = async () => {
+        try {
+          if (clip.text) await navigator.clipboard.writeText(clip.text);
+          else if (canCopy) await navigator.clipboard.write([new ClipboardItem({'image/png': clip.file})]);
+          else downloadFile(clip.file, clip.name);
+          if (canCopy) status(tr("Copied to clipboard"));
+        } catch {
+          if (clip.file) downloadFile(clip.file, clip.name);
+          else status(tr("Could not copy this clip."), true);
+        }
+      };
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = tr('Delete');
+      remove.onclick = async () => {
+        try {
+          await clipStore('readwrite', store => store.delete(clip.id));
+          await renderClips();
+        } catch {
+          status(tr("Could not change saved clips."), true);
+        }
+      };
+      item.append(title, action, remove);
+      list.append(item);
+      count++;
+    }
+    $('clip-list').replaceChildren(list);
+    $('clips-empty').hidden = Boolean(count);
+    $('clear-clips').disabled = !clips.length;
+  } catch {
+    status(tr("Could not open saved clips."), true);
+  }
+}
+
+async function addClip(text, file) {
+  if (!keepClips.checked || (!text.trim() && !file)) return;
+  if (text.length > 100_000 || file?.size > 25 * 1024 * 1024) {
+    return status(tr("Clip is too large."), true);
+  }
+  try {
+    const clip = {id: crypto.randomUUID(), created: Date.now(), text, file, name: file?.name || ''};
+    await clipStore('readwrite', store => store.add(clip));
+    $('clip-entry').value = '';
+    await renderClips();
+  } catch {
+    status(tr("Could not change saved clips."), true);
+  }
+}
+
+$('add-clip').onclick = () => addClip($('clip-entry').value);
+$('choose-clip-file').onclick = () => $('clip-file').click();
+$('clip-file').onchange = event => {
+  const file = event.target.files[0];
+  if (file) void addClip('', file);
+  event.target.value = '';
+};
+$('clip-entry').onpaste = event => {
+  const file = event.clipboardData?.files[0];
+  if (!file) return;
+  event.preventDefault();
+  void addClip('', file);
+};
+$('search-clips').oninput = () => {
+  void renderClips();
+  if (native) renderSystemClips();
+};
+$('clear-clips').onclick = async () => {
+  if (!await confirmAction(tr("Delete all saved clips on this device?"), "", {accept: "Delete", danger: true})) return;
+  try {
+    await clipStore('readwrite', store => store.clear());
+    await renderClips();
+  } catch {
+    status(tr("Could not change saved clips."), true);
+  }
+};
+
+$('export-media').onclick = () => {
+  const file = playbackFile();
+  if (!file) return;
+  downloadFile(file, file.name);
+  if (file === recordingVideo) videoDownloadRequested = true;
+  if (file === recordingFile) recordingDownloadRequested = true;
+};
+$('share-media').onclick = async () => {
+  const file = playbackFile();
+  if (!file || !navigator.canShare?.({files: [file]})) return;
+  try {
+    await navigator.share({files: [file]});
+  } catch (error) {
+    if (error.name !== 'AbortError') status(tr("Could not share this recording. Download it instead."), true);
+  }
+};
+$('capture-frame').onclick = () => {
+  const video = $('video-player');
+  if (video.readyState < 2 || !video.videoWidth) return status(tr("Wait for the video to load."));
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  const name = meetingName + '-frame.png';
+  canvas.toBlob(blob => { if (blob) downloadFile(blob, name); }, 'image/png');
+};
+
 $('save-recording').onclick = () => {
-  if (recordingFile) downloadFile(recordingFile, recordingFile.name);
+  if (!recordingFile) return;
+  downloadFile(recordingFile, recordingFile.name);
+  recordingDownloadRequested = true;
+  void renderDrafts();
+  if (!hasUnsavedRecording()) $('recording-protection').hidden = true;
+  status(tr("Audio download requested. Check your downloads."));
+  // Saving must never start the microphone in the same detected call.
+  if (detectedMeeting) autoAttempted = true;
+};
+$('save-native-audio').onclick = async () => {
+  const output = recordingLoopback;
+  if (!output) return;
+  try {
+    const response = await fetch('/api/desktop/loopback-download', {
+      method: 'POST',
+      headers: {'X-Sinwa-Token': (await session).token || '', 'Content-Type': 'application/json'},
+      body: JSON.stringify({id: output.id}),
+    });
+    if (!response.ok) throw new Error(tr("The Windows audio track is no longer available."));
+    downloadFile(await response.blob(), 'meeting-windows-audio.wav');
+    if (recordingLoopback === output) loopbackDownloadRequested = true;
+    if (!hasUnsavedRecording()) $('recording-protection').hidden = true;
+  } catch (error) {
+    status(error.message, true);
+  }
+};
+$('save-video').onclick = () => {
+  if (!recordingVideo) return;
+  downloadFile(recordingVideo, recordingVideo.name);
+  videoDownloadRequested = true;
+  if (!hasUnsavedRecording()) $('recording-protection').hidden = true;
+  if (detectedMeeting) autoAttempted = true;
 };
 $('save-tracks').onchange = () => {
   const index = Number($('save-tracks').value) - 1;
@@ -574,43 +1851,185 @@ $('stop').onclick = () => capture ? finishMic(false) : nativeActive && desktopCo
 $('discard').onclick = () => capture ? finishMic(true) : nativeActive && desktopCommand('discard');
 $('mic-import').onclick = () => $('mic-file').click();
 $('mic-file').onchange = () => {
-  if ($('mic-file').files[0]) transcribe($('mic-file').files[0], false, showDictation);
+  if ($('mic-file').files[0]) transcribe($('mic-file').files[0], false, showDictation, {engine: activeAsrEngine});
   $('mic-file').value = '';
 };
-$('process-meeting').onclick = () => {
-  const file = $('meeting-file').files[0] || recordingFile;
-  if (!file) return status('กรุณาเลือกไฟล์ประชุม', true);
-  transcribe(file, $('separate').checked, data => showMeeting(data, file));
-};
+async function processMeeting(file, automaticSummary = false) {
+  if (!file) return status(tr("Choose a meeting file."), true);
+  const recorded = file === recordingFile;
+  const existing = recorded && savedMeetings().find(item => item.draftId && item.draftId === recordingDraftId);
+  const loopback = recorded && recordingLoopback && !recordingLoopback.mixed ? recordingLoopback : undefined;
+  const media = {primary: file, video: recorded ? recordingVideo : undefined,
+    draftId: recorded ? recordingDraftId : undefined,
+    info: recorded ? {...recordingInfo, ...existing?.info, id: existing?.id} : undefined};
+  let lowSpeech = false;
+  const done = await transcribe(file, true, data => {
+    lowSpeech = data.lowSpeech;
+    showMeeting(data, media);
+    if (recorded && recordedTranslationLanguage) $('meeting-language').value = recordedTranslationLanguage;
+  },
+    {engine: activeAsrEngine, loopback});
+  if (!done || !rows.some(row => row.text.trim())) return;
+  const saveAutomatically = recorded && !existing && $('auto-save-meeting').checked;
+  const id = meetingId;
+  if (saveAutomatically) {
+    try {
+      writeMeetingHistory(currentMeetingRecord());
+    } catch {
+      status(tr("Could not save meeting history. Export the transcript to keep a copy."), true);
+    }
+  }
+  if (!automaticSummary || lowSpeech) return;
+  const model = savedModel('local');
+  if (!model) return status(tr("Transcript ready. Set up local Ollama for automatic summaries or choose a provider for this meeting."));
+  const summarized = await summarizeMeeting({localModel: model, language: summaryDefault.value});
+  if (summarized && saveAutomatically && id === meetingId && savedMeetings().some(item => item.id === id)) {
+    try {
+      writeMeetingHistory(currentMeetingRecord());
+    } catch {
+      status(tr("Could not save meeting history. Export the transcript to keep a copy."), true);
+    }
+  }
+}
+
+$('process-meeting').onclick = () => processMeeting($('meeting-file').files[0]);
+$('transcribe-recording').onclick = () => processMeeting(recordingFile);
 $('cancel-job').onclick = async () => {
   const current = job;
   if (!current) return;
   current.cancelled = true;
-  status('กำลังยกเลิก…');
+  status(tr("Cancelling…"));
   try {
     await api('/api/cancel/' + current.id);
-    status('ยกเลิกการถอดเสียงแล้ว');
+    status(tr("Transcription cancelled"));
   } catch (error) {
     current.cancelled = false;
     status(error.message, true);
   }
 };
-$('copy').onclick = async () => {
+async function copyDictationField(field) {
   try {
-    await navigator.clipboard.writeText($('dictated').value);
-    status('คัดลอกข้อความแล้ว');
+    await navigator.clipboard.writeText(field.value);
+    status(tr("Copied to clipboard"));
   } catch {
-    $('dictated').select();
-    status('เลือกข้อความแล้ว กด Ctrl+C เพื่อคัดลอก', true);
+    field.select();
+    status(tr("Text selected. Press Ctrl+C to copy."), true);
+  }
+}
+$('copy').onclick = () => copyDictationField($('dictated'));
+for (const button of document.querySelectorAll('[data-result]')) {
+  button.onclick = () => copyDictationField($(button.dataset.result));
+}
+function transformDictation(button, task, output) {
+  status('');
+  const source = $('dictated').value;
+  const revision = dictationRevision;
+  const requestedLanguage = translationRevision;
+  const report = (message, error) => {
+    const feedback = $('dictation-text-status');
+    feedback.hidden = false;
+    feedback.classList.toggle('error', Boolean(error));
+    setText(feedback.id, localizeMessage(message));
+  };
+  return textTask(button, task, source, output, () => revision === dictationRevision &&
+    source === $('dictated').value && (task === 'polish' || requestedLanguage === translationRevision), report);
+}
+$('polish').onclick = () => transformDictation($('polish'), 'polish', 'polished');
+$('translate').onclick = () => transformDictation($('translate'), $('language').value, 'translation');
+$('language').addEventListener('change', clearDictationTranslation);
+$('dictated').addEventListener('input', clearDictationTransforms);
+$('draft-document').onclick = () => {
+  const instructions = $('document-instructions').value.trim();
+  if (!instructions) return status(tr("Describe the document you want to draft."), true);
+  const prompt = JSON.stringify({instructions, source: $('dictated').value});
+  return textTask($('draft-document'), 'document', prompt, 'document-draft');
+};
+$('document-download').onclick = () => {
+  const text = $('document-draft').value.trim();
+  if (text) downloadFile(new Blob([text + '\n'], {type: 'text/markdown;charset=utf-8'}), 'sinwa-draft.md');
+};
+
+$('draft-follow-up').onclick = () => {
+  const source = $('summary').value.trim();
+  if (!source) return status(tr("Review a meeting summary before drafting a follow-up."), true);
+  const id = meetingId;
+  const instructions = "Write a short follow-up email body using this reviewed meeting summary. " +
+    $('follow-up-instructions').value.trim();
+  return textTask($('draft-follow-up'), 'document', JSON.stringify({instructions, source}),
+    'follow-up-draft', () => id === meetingId && $('summary').value.trim() === source);
+};
+$('copy-follow-up').onclick = async () => {
+  const field = $('follow-up-draft');
+  try {
+    await navigator.clipboard.writeText(field.value);
+    status(tr("Copied to clipboard"));
+  } catch {
+    field.select();
+    status(tr("Text selected. Press Ctrl+C to copy."), true);
   }
 };
-$('polish').onclick = () => textTask($('polish'), 'polish', $('dictated').value, 'polished');
-$('translate').onclick = () => textTask($('translate'), $('language').value, $('dictated').value, 'translation');
-$('summarize').onclick = async () => {
-  if (textJobs) return status('มีงานข้อความกำลังทำงานอยู่', true);
+$('open-follow-up').onclick = async () => {
+  const body = $('follow-up-draft').value.trim();
+  if (!body) return status(tr("Enter text to continue."), true);
+  const recipient = $('follow-up-to').value.trim();
+  const subject = $('follow-up-subject').value.trim();
+  if (await desktopCommand('open-email-draft', {recipient, subject, body})) {
+    status(tr("Draft opened in your email app."));
+  }
+};
+
+function clearMeetingTranslation() {
+  meetingTranslationRevision++;
+  $('meeting-translation').value = '';
+  $('meeting-translation').hidden = $('meeting-translation-label').hidden = true;
+  $('meeting-translation-status').hidden = true;
+}
+
+$('meeting-language').addEventListener('change', clearMeetingTranslation);
+$('rows').addEventListener('input', clearMeetingTranslation);
+$('translate-meeting').onclick = () => {
+  const report = (message, error = false) => {
+    const feedback = $('meeting-translation-status');
+    feedback.hidden = false;
+    feedback.classList.toggle('error', error);
+    setText(feedback.id, localizeMessage(message));
+  };
+  if (!rows.some(row => row.text.trim())) return report(tr("Enter text to continue."), true);
+  const revision = meetingTranslationRevision;
+  return textTask($('translate-meeting'), $('meeting-language').value, meetingText('txt'), 'meeting-translation',
+    () => meetingTranslationRevision === revision, report);
+};
+function showSummary(text, sources) {
+  const sourceList = $('summary-sources');
+  sourceList.replaceChildren();
+  summarySources = sources;
+  for (const item of sources) {
+    const block = document.createElement('div');
+    block.className = 'summary-source';
+    const jump = document.createElement('button');
+    jump.type = 'button';
+    jump.textContent = time(item.start);
+    jump.onclick = () => {
+      const row = $('rows').children[item.row - 1];
+      row.scrollIntoView({block: 'center'});
+      row.querySelector('textarea').focus({preventScroll: true});
+      if (!meetingPlayer().hidden) meetingPlayer().currentTime = item.start;
+    };
+    const quote = document.createElement('span');
+    quote.textContent = item.quote;
+    block.append(jump, quote);
+    sourceList.append(block);
+  }
+  sourceList.hidden = !sources.length;
+  $('summary').value = text;
+  $('export-summary').hidden = $('summary').hidden = $('summary-label').hidden = !text;
+}
+
+async function summarizeMeeting({localModel, language = $('summary-language').value} = {}) {
+  if (textJobs) return status(tr("A text task is already running."), true);
   const snapshot = rows;
-  const transcript = rows.map(({start, text}) => ({start, text}));
-  if (!transcript.some(row => row.text.trim())) return status('ยังไม่มีข้อความ', true);
+  const transcript = rows.map(({start, speaker, text}) => ({start, speaker, text}));
+  if (!transcript.some(row => row.text.trim())) return status(tr("Enter text to continue."), true);
   const button = $('summarize');
   button.disabled = true;
   textJobs++;
@@ -620,44 +2039,26 @@ $('summarize').onclick = async () => {
   $('cancel-text').disabled = false;
   const stopProgress = observeProgress(id);
   renderActivity();
-  status('กำลังสรุปและตรวจแหล่งอ้างอิง…');
+  status(tr("Summarizing and checking sources…"));
   try {
-    const config = textProvider();
-    if (!config) return status('ยกเลิกการส่งบทถอด');
+    const config = localModel ? {provider: 'local', model: localModel} : await textProvider(button);
+    if (!config) return status(tr("Transcript submission cancelled"));
     const data = await api('/api/text', JSON.stringify({
-      task: 'summary', rows: transcript, ...config,
+      task: 'summary', rows: transcript, language, ...config,
     }), {'Content-Type': 'application/json', 'X-Job': id});
-    if (rows !== snapshot || rows.some((row, i) => row.text !== transcript[i].text)) {
-      return status('บทถอดเปลี่ยนระหว่างสรุป กรุณากดสรุปอีกครั้ง');
+    if (rows !== snapshot || rows.some((row, i) => row.text !== transcript[i].text || row.speaker !== transcript[i].speaker)) {
+      return status(tr("The transcript changed. Generate the summary again."));
     }
-    const sourceList = $('summary-sources');
-    sourceList.replaceChildren();
-    const lines = [];
-    for (const item of data.items) {
-      const label = item.kind === 'decision' ? 'มติ' : 'งานที่ต้องทำ';
-      lines.push(`${label} [${time(item.start)}] ${item.text}`);
-      const block = document.createElement('div');
-      block.className = 'summary-source';
-      const jump = document.createElement('button');
-      jump.type = 'button';
-      jump.textContent = time(item.start);
-      jump.onclick = () => {
-        const row = $('rows').children[item.row - 1];
-        row.scrollIntoView({block: 'center'});
-        row.querySelector('textarea').focus({preventScroll: true});
-        if (!$('player').hidden) $('player').currentTime = item.start;
-      };
-      const quote = document.createElement('span');
-      quote.textContent = item.quote;
-      block.append(jump, quote);
-      sourceList.append(block);
-    }
-    sourceList.hidden = !data.items.length;
-    $('summary').value = lines.join('\n') || 'ไม่พบมติหรืองานที่มีหลักฐานในบทถอด';
-    $('summary').hidden = $('summary-label').hidden = false;
+    const labels = {discussion: "Discussion", decision: "Decision", action: "Action item"};
+    const lines = data.items.map(item => {
+      const label = tr(labels[item.kind] || labels.discussion);
+      return `${label} [${time(item.start)}] ${item.text}`;
+    });
+    showSummary(lines.join('\n') || tr("No summary items could be verified against the transcript."), data.items);
     finished();
-    status(data.rejected ? `ตัดรายการที่ตรวจหลักฐานไม่ได้ ${data.rejected} รายการ` :
-      'สรุปพร้อมแหล่งอ้างอิงแล้ว กรุณาตรวจความหมายก่อนใช้');
+    status(data.rejected ? tr("Excluded {n} items without verified sources", {n: data.rejected}) :
+      tr("Summary and sources are ready for review."));
+    return true;
   } catch (error) {
     status(error.message, true);
   } finally {
@@ -668,6 +2069,11 @@ $('summarize').onclick = async () => {
     renderActivity();
     button.disabled = false;
   }
+}
+$('summarize').onclick = () => summarizeMeeting();
+$('export-summary').onclick = () => {
+  const text = $('summary').value.trim();
+  if (text) downloadFile(new Blob([text + '\n'], {type: 'text/plain;charset=utf-8'}), meetingName + '-summary.txt');
 };
 $('export').onclick = () => {
   const format = $('format').value;
@@ -678,28 +2084,60 @@ $('export').onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-$('devices').onclick = async () => {
+const meetingDevice = $('meeting-device');
+const savedMeetingDevice = localStorage.getItem('sinwa-meeting-device');
+if (savedMeetingDevice) {
+  const saved = new Option(tr("Previously selected microphone"), savedMeetingDevice);
+  saved.dataset.i18n = "Previously selected microphone";
+  meetingDevice.add(saved);
+  meetingDevice.value = savedMeetingDevice;
+}
+meetingDevice.onchange = () => localStorage.setItem('sinwa-meeting-device', meetingDevice.value);
+
+async function refreshMicrophones(select) {
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({audio: true});
     const devices = await navigator.mediaDevices.enumerateDevices();
-    $('device').replaceChildren(new Option('ไมโครโฟนเริ่มต้น', ''));
+    const selected = select.value;
+    const defaultOption = new Option(tr("System default microphone"), '');
+    defaultOption.dataset.i18n = "System default microphone";
+    select.replaceChildren(defaultOption);
     for (const device of devices.filter(item => item.kind === 'audioinput' && item.deviceId !== 'default')) {
-      $('device').add(new Option(device.label || 'ไมโครโฟน', device.deviceId));
+      if (device.deviceId) select.add(new Option(device.label || tr("Microphone"), device.deviceId));
     }
+    if (selected && ![...select.options].some(option => option.value === selected)) {
+      const unavailable = new Option(tr("Previously selected microphone"), selected);
+      unavailable.dataset.i18n = "Previously selected microphone";
+      select.add(unavailable);
+    }
+    select.value = selected;
   } catch (error) {
     status(error.message, true);
   } finally {
     stream?.getTracks().forEach(track => track.stop());
   }
-};
+}
+
+$('devices').onclick = () => refreshMicrophones($('device'));
+$('meeting-devices').onclick = () => refreshMicrophones(meetingDevice);
 
 document.addEventListener('keydown', event => {
-  if (!native && !event.repeat && event.altKey && event.shiftKey && event.code === 'KeyD') {
+  if (!native && !$('app-confirm').open && !event.repeat && event.altKey && event.shiftKey && event.code === 'KeyD') {
     event.preventDefault();
     openPanel('dictation');
-    toggleMic();
+    if (dictationMode === 'hold') startDictationHold('shortcut');
+    else void toggleMic();
   }
+});
+document.addEventListener('keyup', event => {
+  if (heldDictation?.key === 'shortcut' && (event.code === 'KeyD' || !event.altKey || !event.shiftKey)) {
+    releaseDictationHold('shortcut');
+  }
+});
+window.addEventListener('blur', () => releaseDictationHold());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) releaseDictationHold();
 });
 
 const historyKey = 'sinwa-meetings';
@@ -715,13 +2153,67 @@ function savedMeetings() {
 
 function renderHistory() {
   const saved = savedMeetings();
+  const select = $('saved-meetings');
+  const previous = select.value;
+  const query = $('meeting-search').value.trim().toLocaleLowerCase();
+  const format = new Intl.DateTimeFormat(document.documentElement.lang, {dateStyle: 'medium', timeStyle: 'short'});
+  const choices = [];
+  for (const item of saved.sort((a, b) => (b.info?.created || 0) - (a.info?.created || 0))) {
+    const date = Number.isFinite(item.info?.created) ? format.format(item.info.created) : '';
+    const title = [item.info?.app, item.name, date].filter(Boolean).join(' · ');
+    if (title.toLocaleLowerCase().includes(query)) choices.push(new Option(title, item.id));
+  }
   $('saved-card').hidden = !saved.length;
+  $('history-empty').hidden = Boolean(saved.length);
   $('export-history').disabled = !saved.length;
-  $('saved-meetings').replaceChildren(...saved.map(item => new Option(item.name, item.id)));
+  select.replaceChildren(...choices);
+  if (choices.some(option => option.value === previous)) select.value = previous;
+  if (!choices.length) select.add(new Option(tr("No matching meetings"), ''));
+  select.disabled = $('open-saved').disabled = !choices.length;
+  $('delete-saved').disabled = !choices.length || Boolean($('delete-saved').dataset.pending);
+}
+
+$('meeting-search').oninput = renderHistory;
+$('meeting-title').onchange = event => {
+  meetingName = event.target.value.trim() || meetingName;
+  event.target.value = meetingName;
+};
+
+function currentMeetingRecord() {
+  const notes = {
+    summary: $('summary').value, translation: $('meeting-translation').value, sources: summarySources,
+  };
+  return {id: meetingId, name: meetingName, rows: rows.map(row => ({...row})), notes,
+    info: {app: meetingInfo?.app, created: meetingInfo?.created ?? Date.now()},
+    ...(reviewDraftId ? {draftId: reviewDraftId} : {})};
+}
+
+function writeMeetingHistory(record) {
+  const saved = savedMeetings().filter(item => item.id !== record.id);
+  localStorage.setItem(historyKey, JSON.stringify([record, ...saved]));
+  renderHistory();
+  if (!$('meeting-search').value.trim()) $('saved-meetings').value = record.id;
+}
+
+function readMeetingNotes(notes, transcript) {
+  const summary = typeof notes?.summary === 'string' ? notes.summary : '';
+  const translation = typeof notes?.translation === 'string' ? notes.translation : '';
+  const sources = [];
+  if (summary && Array.isArray(notes?.sources)) {
+    const normalize = text => text.normalize('NFC').trim().replace(/\s+/g, ' ');
+    for (const entry of notes.sources) {
+      const row = Number.isInteger(entry?.row) && transcript[entry.row - 1];
+      const quote = typeof entry?.quote === 'string' ? normalize(entry.quote) : '';
+      if (row && quote.length >= 4 && normalize(row.text).includes(quote)) {
+        sources.push({row: entry.row, start: row.start, quote: entry.quote});
+      }
+    }
+  }
+  return {summary, translation, sources};
 }
 
 function readHistoryArchive(value) {
-  const invalid = () => new Error('ไฟล์ประวัติ Sinwa มีรูปแบบไม่ถูกต้องหรือเป็นเวอร์ชันที่ไม่รองรับ');
+  const invalid = () => new Error(tr("Invalid or unsupported Sinwa history file."));
   if (value?.format !== historyKey || value.version !== 1 || !Array.isArray(value.meetings)) {
     throw invalid();
   }
@@ -735,12 +2227,16 @@ function readHistoryArchive(value) {
           || (row.speakerId !== undefined && typeof row.speakerId !== 'string')) throw invalid();
       return {start: row.start, end: row.end, speaker: row.speaker, speakerId: row.speakerId, text: row.text};
     });
-    return {id: meeting.id, name: meeting.name, rows};
+    const created = meeting.info?.created;
+    const app = typeof meeting.info?.app === 'string' ? meeting.info.app.slice(0, 100) : undefined;
+    const info = {app, created: Number.isFinite(created) && created > 0 && created < 8.64e15 ? created : undefined};
+    return {id: meeting.id, name: meeting.name, rows, info, notes: readMeetingNotes(meeting.notes, rows)};
   });
 }
 
 $('export-history').onclick = () => {
-  const archive = {format: historyKey, version: 1, meetings: savedMeetings()};
+  const meetings = savedMeetings().map(({draftId, ...meeting}) => meeting);
+  const archive = {format: historyKey, version: 1, meetings};
   downloadFile(new Blob([JSON.stringify(archive)], {type: 'application/json'}), 'sinwa-meetings.json');
 };
 $('import-history').onclick = () => $('history-file').click();
@@ -750,7 +2246,7 @@ $('history-file').onchange = async () => {
   input.value = '';
   if (!file) return;
   try {
-    if (file.size > 5 * 1024 * 1024) throw new Error('ไฟล์ประวัติต้องมีขนาดไม่เกิน 5 MB');
+    if (file.size > 5 * 1024 * 1024) throw new Error(tr("The history file must be 5 MB or smaller."));
     const imported = readHistoryArchive(JSON.parse(await file.text()));
     const saved = savedMeetings();
     const ids = new Set(saved.map(item => item.id));
@@ -763,35 +2259,117 @@ $('history-file').onchange = async () => {
     }
     localStorage.setItem(historyKey, JSON.stringify(saved));
     renderHistory();
-    status(`นำเข้า ${added} รายการ ข้ามรายการเดิม ${imported.length - added} รายการ`);
+    status(tr("Imported {added} items; skipped {skipped} existing items", {added, skipped: imported.length - added}));
   } catch (error) {
-    status(error.name === 'SyntaxError' ? 'ไฟล์ประวัติ Sinwa มี JSON ไม่ถูกต้อง' : error.message, true);
+    status(error.name === 'SyntaxError' ? tr("The Sinwa history file contains invalid JSON.") : error.message, true);
   }
 };
 
-$('save').onclick = () => {
+$('save').onclick = async () => {
+  if ($('delete-saved').dataset.pending) return;
+  $('save').disabled = true;
   try {
-    const saved = savedMeetings().filter(item => item.id !== meetingId);
-    saved.unshift({id: meetingId, name: meetingName, rows});
-    localStorage.setItem(historyKey, JSON.stringify(saved));
-    renderHistory();
-    status('บันทึกบทถอดเสียงแล้ว (ไม่รวมไฟล์เสียง)');
+    const id = meetingId;
+    const media = reviewMedia;
+    const video = reviewVideo;
+    const draftId = reviewDraftId;
+    const record = currentMeetingRecord();
+    const retain = $('retain-media').checked && media;
+    if (retain) {
+      await meetingMedia('readwrite', store => store.put(video ? {primary: media, video} : media, id));
+    }
+    writeMeetingHistory(record);
+    if (retain) {
+      if (media === recordingFile) recordingDownloadRequested = true;
+      if (video && video === recordingVideo) videoDownloadRequested = true;
+      if (draftId) {
+        await finishingDrafts.get(draftId);
+        try {
+          await removeDraft(draftId);
+        } catch {
+          void renderDrafts();
+          return status(tr("Meeting saved. Its recovery copy could not be removed."), true);
+        }
+        void renderDrafts();
+      }
+    }
+    status(tr(retain ? "Meeting and recording saved on this device." :
+      "Meeting saved to history. Save the audio separately."));
   } catch (error) {
     status(error.message, true);
+  } finally {
+    $('save').disabled = false;
   }
 };
 
-$('open-saved').onclick = () => {
+$('open-saved').onclick = async () => {
   const saved = savedMeetings().find(item => item.id === $('saved-meetings').value);
-  if (saved) showMeeting(saved, null, saved);
+  if (!saved) return;
+  const request = ++historyOpenRequest;
+  let media;
+  try {
+    media = await meetingMedia('readonly', store => store.get(saved.id));
+  } catch {
+    // The transcript may still be read when this OS profile cannot open the media store.
+  }
+  if (request === historyOpenRequest) showMeeting(saved, media instanceof Blob ? {primary: media} : media || {}, saved);
 };
 
-$('delete-saved').onclick = () => {
+function recordingStem(name) {
+  if (typeof name !== 'string') return;
+  const stem = name.replace(/(?:-screen)?\.(?:webm|m4a|mp4|ogg|wav)$/i, '').replace(/-screen$/, '');
+  return /^meeting-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}\.\d{3}Z$/.test(stem) ? stem : undefined;
+}
+
+async function linkedDraftId(saved) {
+  if (saved.draftId) return saved.draftId;
+  // Older entries have no ID. A name match alone needs an explicit choice.
+  const stem = recordingStem(saved.name);
+  if (!stem || savedMeetings().some(other => other.id !== saved.id && recordingStem(other.name) === stem)) return;
+  const drafts = (await listDrafts()).filter(draft => recordingStem(draft.name) === stem);
+  if (drafts.length !== 1) return;
+  const media = await meetingMedia('readonly', store => store.get(saved.id));
+  if (media instanceof Blob && recordingStem(media.name) === stem) return drafts[0].id;
+  if (await confirmAction(tr("Delete the matching recovery copy?"),
+    tr("This older meeting has a recovery copy with the same name."), {accept: "Delete copy", cancel: "Keep copy", danger: true})) return drafts[0].id;
+}
+
+$('delete-saved').onclick = async () => {
   const id = $('saved-meetings').value;
-  localStorage.setItem(historyKey, JSON.stringify(savedMeetings().filter(item => item.id !== id)));
-  if (meetingId === id) $('review').hidden = true;
+  const saved = savedMeetings().find(entry => entry.id === id);
+  if (!saved || $('save').disabled || $('delete-saved').dataset.pending) return;
+  let draftId;
+  $('delete-saved').dataset.pending = '1';
+  $('delete-saved').disabled = true;
+  try {
+    draftId = await linkedDraftId(saved);
+    await finishingDrafts.get(draftId);
+    await removeMeetingMedia(id, draftId);
+    localStorage.setItem(historyKey, JSON.stringify(savedMeetings().filter(item => item.id !== id)));
+  } catch {
+    status(tr("Could not remove the local recording."), true);
+    return;
+  } finally {
+    delete $('delete-saved').dataset.pending;
+    $('delete-saved').disabled = !$('saved-meetings').value;
+  }
+  if (draftId && recordingDraftId === draftId) {
+    const output = recordingLoopback;
+    recordingDraftId = recordingFile = recordingVideo = recordingLoopback = undefined;
+    recordingTracks = [];
+    for (const control of ['save-recording', 'transcribe-recording', 'save-native-audio', 'save-video',
+      'save-tracks', 'recording-protection']) $(control).hidden = true;
+    if (output) void api('/api/desktop/loopback-stop', JSON.stringify({id: output.id, discard: true}))
+      .catch(error => status(error.message, true));
+  }
+  if (meetingId === id) {
+    reviewMedia = reviewVideo = reviewDraftId = undefined;
+    updateMeetingPlayback();
+    $('review').hidden = true;
+  }
   renderHistory();
-  status('ลบรายการที่บันทึกแล้ว');
+  void renderDrafts();
+  status(tr("Saved item deleted"));
 };
 
 renderHistory();
@@ -806,53 +2384,157 @@ async function desktopCommand(action, data) {
   }
 }
 
-async function pollDesktop(initial = false) {
+function syncShortcutMode() {
+  return desktopCommand('settings', {shortcut_mode: $('shortcut-mode').value, shortcut_model: savedModel('local')});
+}
+
+$('save-shortcut-presets').onclick = async () => {
+  const presets = [1, 2, 3].map(i => ({
+    instruction: $('preset-instruction-' + i).value,
+    window: $('preset-window-' + i).value,
+  }));
+  if (await desktopCommand('settings', {shortcut_presets: JSON.stringify(presets), shortcut_model: savedModel('local')})) {
+    status(tr("Dictation presets saved."));
+  }
+};
+
+$('shortcut-mode').onchange = syncShortcutMode;
+$('dictation-recognition').onchange = async () => {
+  const input = $('dictation-recognition');
+  const previous = input.dataset.savedMode;
+  input.disabled = true;
+  if (await desktopCommand('settings', {dictation_recognition: input.value})) input.dataset.savedMode = input.value;
+  else input.value = previous;
+  $('dictation-silence-setting').hidden = input.value !== 'live';
+  $('dictation-voice-filter-setting').hidden = input.value === 'live';
+  input.disabled = false;
+};
+for (const [field, setting, fallback] of [
+  ['shortcut-paste', 'shortcut_paste', 'auto'],
+  ['dictation-silence', 'dictation_silence', 'off'],
+  ['dictation-voice-filter', 'dictation_voice_filter', 'on'],
+]) {
+  const input = $(field);
+  input.onchange = () => desktopCommand('settings', {
+    [setting]: input.type === 'checkbox' ? (input.checked ? 'on' : 'off') : input.value || fallback,
+  });
+}
+
+async function pollDesktop() {
   const state = await desktopCommand('state');
   if (state) {
     const wasActive = nativeActive;
-    if (state.renderer === 'qt') {
+    nativeRenderer = state.renderer;
+    const outputChanged = $('native-audio-setting').hidden === Boolean(state.loopbackAvailable);
+    $('native-audio-setting').hidden = !state.loopbackAvailable;
+    if (state.renderer === 'qt' && !$('include-system').disabled) {
       $('include-system').checked = false;
       $('include-system').disabled = true;
-      $('include-system').title = 'ตัวแสดงผลสำรองรองรับการอัดไมค์และการถอดไฟล์';
+      $('include-video').checked = false;
+      $('include-video').disabled = true;
+      $('include-system').title = tr("The backup renderer supports microphone recording and file transcription.");
     }
+    if (!capture && outputChanged) renderMeetingSource();
     nativeActive = state.active;
-    nativeFinishing = state.active && /^(Finishing|Cancelling)/.test(state.message);
+    nativePhase = state.recordingPhase || 'recording';
     if (wasActive && !nativeActive && state.text) finished();
     renderActivity();
-    meetingSignal(state.meetingApp || '');
-    $('shortcut').textContent = 'Ctrl + Alt + ' + state.hotkey;
-    if (initial) {
+    meetingSignal(state.meetingWindows ?? state.meetingApp ?? '');
+    setText('shortcut', 'Ctrl + Alt + ' + state.hotkey);
+    if (!nativeConfigured) {
+      nativeConfigured = true;
       $('desktop-hotkey').hidden = false;
+      $('shortcut-mode-settings').hidden = false;
+      $('shortcut-presets-panel').hidden = false;
+      if (state.shortcut_presets) {
+        JSON.parse(state.shortcut_presets).forEach((preset, index) => {
+          $('preset-instruction-' + (index + 1)).value = preset.instruction;
+          $('preset-window-' + (index + 1)).value = preset.window;
+        });
+      }
+      $('shortcut-mode').value = state.shortcut_mode || 'raw';
+      setDictationMode(state.shortcut_activation);
+      $('shortcut-paste').value = state.shortcut_paste || 'auto';
+      $('dictation-silence').checked = state.dictation_silence === 'on';
+      $('dictation-voice-filter').checked = state.dictation_voice_filter !== 'off';
+      const recognition = $('dictation-recognition');
+      recognition.value = recognition.dataset.savedMode = state.dictation_recognition === 'live' ? 'live' : 'quality';
+      $('dictation-silence-setting').hidden = recognition.value !== 'live';
+      $('dictation-voice-filter-setting').hidden = recognition.value === 'live';
+      if (state.interface_language && state.interface_language !== interfaceLanguage.value) {
+        void desktopCommand('settings', {interface_language: interfaceLanguage.value});
+      }
       $('meeting-automation').hidden = false;
+      $('meeting-microphone-settings').hidden = false;
       $('hotkey').value = state.hotkey;
       $('vocabulary').value = state.vocabulary;
+      $('device-label').dataset.i18n = "Dictation microphone";
+      setText('device-label', tr("Dictation microphone"));
       $('devices').hidden = true;
-      $('device').replaceChildren(...state.devices.map(([name]) => new Option(name, name)));
+      $('device').replaceChildren(...state.devices.map(([name]) => new Option(tr(name), name)));
       $('device').value = state.device;
       for (const field of ['hotkey', 'vocabulary', 'device']) {
         $(field).addEventListener('change', () => desktopCommand('settings', {[field]: $(field).value}));
       }
     }
-    $('fallback-card').hidden = !state.fallback;
-    $('fallback-text').value = state.fallback || '';
+    const fallback = state.fallback || '';
+    if ($('fallback-text').value !== fallback) {
+      $('fallback-card').hidden = !fallback;
+      $('fallback-text').value = fallback;
+    }
     if (state.revision !== nativeRevision) {
       nativeRevision = state.revision;
-      if (state.text || (state.active && state.mode !== 'shortcut')) showDictation(state);
+      if (state.mode === 'app' || state.text) showDictation(state);
     }
     if (!capture) {
-      $('mic-state').textContent = state.message;
-      $('mic').setAttribute('aria-label', state.active ? 'หยุดอัดเสียง' : 'เริ่มอัดเสียง');
-      $('mic').querySelector('use').setAttribute('href', state.active ? '#i-stop' : '#i-mic');
+      lastNativeMessage = state.message;
+      setText('mic-state', localizeMessage(state.message));
+      setText('mic-warning', localizeMessage(state.inputWarning));
+      $('mic-warning').hidden = !state.inputWarning;
+      if (wasActive !== nativeActive) setMicControl(nativeActive);
       $('recording-bar').hidden = !state.active;
-      $('elapsed').textContent = state.active ? 'กำลังถอดสด' : '';
+      setText('elapsed', state.active && state.captureStarted ?
+        time((Date.now() - state.captureStarted) / 1000).slice(3) : '');
     }
   }
-  setTimeout(pollDesktop, nativeActive ? 220 : 800);
+  setTimeout(pollDesktop, nativeActive ? 220 : document.hidden ? 1600 : 800);
 }
 
-session.then(({desktop}) => {
+session.then(({desktop, platform, speakerLabels, asrInstallation}) => {
   native = Boolean(desktop);
-  if (native) void pollDesktop(true);
+  macos = platform === 'macos';
+  if (macos) {
+    const unavailable = asrInstallation?.unavailable || [];
+    for (const option of [...asrEngine.options]) {
+      if (unavailable.includes(option.value)) option.remove();
+    }
+    if (unavailable.includes(activeAsrEngine)) {
+      activeAsrEngine = 'paxa';
+      localStorage.setItem('sinwa-asr-engine', activeAsrEngine);
+    }
+    if (!asrEngine.value) asrEngine.value = activeAsrEngine;
+    if (!$('settings').hidden) void showAsrSettings();
+    else showActiveAsr();
+    setText('shortcut', 'Option + Shift + D');
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      for (const field of ['include-system', 'include-video']) {
+        $(field).checked = false;
+        $(field).disabled = true;
+      }
+      $('mac-screen-note').hidden = false;
+    }
+    if (speakerLabels === false) {
+      $('include-live-speakers').checked = false;
+      $('include-live-speakers').disabled = true;
+      $('expected-speakers-setting').hidden = true;
+      $('mac-speaker-note').hidden = false;
+    }
+  }
+  if (native) {
+    $('system-clips').hidden = false;
+    $('open-follow-up').hidden = false;
+    void pollDesktop();
+  }
   providerReady = true;
   if (!$('settings').hidden && $('provider').value === 'local') void refreshModels();
 }).catch(error => status(error.message, true));
@@ -861,11 +2543,11 @@ $('copy-fallback').onclick = async () => {
   const field = $('fallback-text');
   try {
     await navigator.clipboard.writeText(field.value);
-    status('คัดลอกข้อความสำรองแล้ว');
+    status(tr("Saved dictation copied"));
   } catch {
     field.focus();
     field.select();
-    status('เลือกข้อความแล้ว กด Ctrl+C เพื่อคัดลอก');
+    status(tr("Text selected. Press Ctrl+C to copy."));
   }
 };
 
@@ -877,11 +2559,11 @@ $('health-check').onclick = async () => {
     const list = $('health-result');
     list.replaceChildren(...checks.map(({name, ready, detail}) => {
       const item = document.createElement('li');
-      item.textContent = ready ? `${name} · ตรวจเบื้องต้นผ่าน` : `${name} · ${detail}`;
+      item.textContent = name + " · " + (ready ? tr("Passed") : localizeMessage(detail));
       return item;
     }));
     list.hidden = false;
-    status('ตรวจความพร้อมเบื้องต้นแล้ว');
+    status(tr("System check complete"));
   } catch (error) {
     status(error.message, true);
   } finally {
@@ -893,14 +2575,15 @@ $('test-provider').onclick = async () => {
   const button = $('test-provider');
   const request = modelRequest;
   button.disabled = true;
-  $('model-status').textContent = 'กำลังตรวจการเชื่อมต่อโมเดล…';
+  $('model-status').textContent = tr("Checking the model connection…");
   try {
     const {verified} = await api('/api/connection', JSON.stringify({
       provider: $('provider').value, model: $('model').value,
       apiKey: $('provider-key').value.trim(),
     }), {'Content-Type': 'application/json'});
     if (request === modelRequest) $('model-status').textContent = {
-      model:'เข้าถึงโมเดลได้', key:'ตรวจ API key ผ่าน', service:'ติดต่อ Ollama ได้',
+      installed:tr("Model is installed. Use Test translation to check its output."),
+      model:tr("Model is accessible"), key:tr("API key validated"), service:tr("Ollama is reachable"),
     }[verified];
   } catch (error) {
     if (request === modelRequest) $('model-status').textContent = error.message;
@@ -909,13 +2592,33 @@ $('test-provider').onclick = async () => {
   }
 };
 
+function clearModelTest() {
+  modelTestRevision++;
+  $('model-test-output').hidden = $('model-test-output-label').hidden = $('model-test-status').hidden = true;
+  $('model-test-output').value = '';
+}
+
+$('test-generation').onclick = () => {
+  clearModelTest();
+  const revision = modelTestRevision;
+  const current = () => revision === modelTestRevision;
+  return textTask($('test-generation'), 'th', 'The meeting starts at nine.', 'model-test-output', current,
+    (message, error) => {
+      if (!current()) return;
+      const feedback = $('model-test-status');
+      feedback.hidden = false;
+      feedback.classList.toggle('error', Boolean(error));
+      setText(feedback.id, localizeMessage(message));
+    });
+};
+
 $('cancel-text').onclick = async () => {
   const id = textJobId;
   if (!id) return;
   $('cancel-text').disabled = true;
   try {
     await api('/api/cancel/' + id);
-    if (id === textJobId) status('กำลังยกเลิก งานที่ส่งไปแล้วจะรอให้โมเดลตอบกลับ');
+    if (id === textJobId) status(tr("Cancelling. A request already sent may finish first."));
   } catch (error) {
     if (id === textJobId) {
       $('cancel-text').disabled = false;
@@ -923,3 +2626,28 @@ $('cancel-text').onclick = async () => {
     }
   }
 };
+
+interfaceLanguage.addEventListener('change', () => {
+  localStorage.setItem('sinwa-interface-language', applyLanguage(interfaceLanguage.value));
+  if (native) void desktopCommand('settings', {interface_language: interfaceLanguage.value});
+  if (!$('clips').hidden) void renderClips();
+  renderActivity();
+  setText('status', localizeMessage($('status').textContent));
+  renderModels();
+  if (!capture) renderMeetingSource();
+  renderHistory();
+  if (meetingCandidates.length) meetingSignal(meetingCandidates);
+  for (const [index, row] of [...$('rows').children].entries()) {
+    const speaker = row.querySelector('input');
+    speaker.setAttribute('aria-label', tr('Speaker, row {n}', {n: index + 1}));
+    speaker.value = speakerLabel(rows[index].speaker);
+    row.querySelector('textarea')?.setAttribute('aria-label', tr('Transcript, row {n}', {n: index + 1}));
+  }
+  if (capture) setText('mic-state', tr('Recording audio'));
+  else setText('mic-state', localizeMessage(lastNativeMessage) || tr('Ready to record'));
+  if ($('include-system').disabled) {
+    $('include-system').title = tr('The backup renderer supports microphone recording and file transcription.');
+  }
+  const defaultDevice = [...$('device').options].find(option => option.value === (native ? 'System default' : ''));
+  if (defaultDevice) defaultDevice.textContent = tr(native ? 'System default' : 'System default microphone');
+});

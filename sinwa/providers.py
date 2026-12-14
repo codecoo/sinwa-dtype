@@ -10,10 +10,20 @@ REMOTE = {
     "openai": "https://api.openai.com/v1/chat/completions",
     "openrouter": "https://openrouter.ai/api/v1/chat/completions",
 }
+OPENROUTER_FREE = "openrouter/free"
 MODEL_LISTS = {
     "openai": "https://api.openai.com/v1/models",
     "openrouter": "https://openrouter.ai/api/v1/models/user",
 }
+OLLAMA_UNREACHABLE = "Cannot reach Ollama on this computer. Open Ollama, then select Load models."
+OLLAMA_MISSING_MODEL = "The selected Ollama model is not installed. Download it with ollama pull or select an installed model."
+OLLAMA_TIMEOUT = "Ollama took too long to respond. Wait for the model to finish loading or choose a smaller model."
+OLLAMA_MEMORY = "Ollama has insufficient memory to run this model. Close other apps or choose a smaller model."
+OLLAMA_UNSUPPORTED = "The selected Ollama model cannot generate text. Choose a text generation model."
+OLLAMA_FAILED = "Ollama could not run the request. Check the Ollama app logs or try another installed model."
+OLLAMA_INVALID = "Ollama returned an invalid or empty response. Try another text generation model."
+EMPTY_TEXT_RESPONSE = "The text model returned no text. Try another model."
+TRUNCATED_TEXT_RESPONSE = "The response was truncated. Split the text or choose another model."
 
 
 def valid_key(key):
@@ -47,9 +57,73 @@ def local_model(name):
 def installed_models(generate_url):
     try:
         result = read_json(generate_url.rsplit("/", 1)[0] + "/tags", timeout=5)
-        return sorted({item["name"] for item in result["models"] if local_model(item["name"])})
-    except (OSError, ValueError, KeyError, TypeError):
-        raise ValueError("ติดต่อ Ollama ไม่ได้ โปรดเปิด Ollama แล้วลองอีกครั้ง") from None
+        models = result["models"]
+        if not isinstance(models, list):
+            raise ValueError("Invalid model list")
+        return sorted({item["name"] for item in models if isinstance(item, dict) and local_model(item.get("name"))})
+    except TimeoutError:
+        raise ValueError(OLLAMA_TIMEOUT) from None
+    except urllib.error.HTTPError:
+        raise ValueError(OLLAMA_FAILED) from None
+    except OSError as error:
+        message = OLLAMA_TIMEOUT if isinstance(getattr(error, "reason", None), TimeoutError) else OLLAMA_UNREACHABLE
+        raise ValueError(message) from None
+    except (ValueError, KeyError, TypeError):
+        raise ValueError(OLLAMA_INVALID) from None
+
+
+def ollama_error(message):
+    message = message.casefold()
+    if "model" in message and ("not found" in message or "pull model" in message):
+        return OLLAMA_MISSING_MODEL
+    if "does not support" in message and any(word in message for word in ("generate", "completion")):
+        return OLLAMA_UNSUPPORTED
+    if any(word in message for word in ("memory", "out of memory", "cuda malloc")):
+        return OLLAMA_MEMORY
+    return OLLAMA_FAILED
+
+
+def ollama_generate(url, payload, *, timeout=180):
+    options = payload.get("options", {})
+    while True:
+        try:
+            output = read_json(url, payload, timeout=timeout)
+        except urllib.error.HTTPError as error:
+            with error:
+                try:
+                    detail = json.loads(error.read(8192))
+                except (OSError, ValueError):
+                    detail = None
+            message = ollama_error(str(detail.get("error", ""))) if isinstance(detail, dict) else OLLAMA_FAILED
+            detail_text = str(detail.get("error", "")).casefold() if isinstance(detail, dict) else ""
+            if (payload.get("think") is False and "thinking" in detail_text
+                    and ("does not support" in detail_text or "unsupported" in detail_text)):
+                payload = {key: value for key, value in payload.items() if key != "think"}
+                continue
+            if message == OLLAMA_MEMORY and options.get("num_ctx", 0) > 8192:
+                options = {**options, "num_ctx": 8192}
+                payload = {**payload, "options": options}
+                continue
+            raise ValueError(message) from None
+        except TimeoutError:
+            raise ValueError(OLLAMA_TIMEOUT) from None
+        except OSError as error:
+            message = OLLAMA_TIMEOUT if isinstance(getattr(error, "reason", None), TimeoutError) else OLLAMA_UNREACHABLE
+            raise ValueError(message) from None
+        except ValueError:
+            raise ValueError(OLLAMA_INVALID) from None
+        break
+
+    if not isinstance(output, dict):
+        raise ValueError(OLLAMA_INVALID)
+    if isinstance(output.get("error"), str):
+        raise ValueError(ollama_error(output["error"]))
+    if output.get("done_reason") == "length":
+        raise ValueError(TRUNCATED_TEXT_RESPONSE)
+    response = output.get("response")
+    if not isinstance(response, str) or not response.strip():
+        raise ValueError(OLLAMA_INVALID)
+    return response
 
 
 def available_models(provider, key, ollama_url):
@@ -62,7 +136,7 @@ def available_models(provider, key, ollama_url):
         entries = result["data"]
         if not isinstance(entries, list):
             raise ValueError("Invalid model list")
-        models = {}
+        models = {OPENROUTER_FREE: {"id": OPENROUTER_FREE, "name": "Free Models Router"}} if provider == "openrouter" else {}
         for entry in entries:
             if not isinstance(entry, dict):
                 continue
@@ -95,30 +169,36 @@ def remote_generate(provider, key, payload):
     }
     if "format" in payload:
         body["response_format"] = {"type": "json_object"}
+        if provider == "openrouter" and payload["model"] == OPENROUTER_FREE:
+            body["provider"] = {"require_parameters": True}
         body["messages"][0]["content"] += (
             " Return JSON matching this schema: " + json.dumps(payload["format"])
         )
     try:
         result = read_json(REMOTE[provider], body, secret=key)
         choice = result["choices"][0]
-        if choice.get("finish_reason") == "length":
-            raise ValueError("Response truncated")
-        content = choice["message"]["content"]
-        if not isinstance(content, str):
-            raise ValueError("Invalid text")
-        return content
+        finish = choice.get("finish_reason")
+        content = choice["message"].get("content")
     except urllib.error.HTTPError as error:
         raise ValueError(f"ผู้ให้บริการส่งข้อผิดพลาด HTTP {error.code} โปรดตรวจคีย์และชื่อโมเดล") from None
-    except (OSError, ValueError, KeyError, TypeError, IndexError):
+    except (OSError, ValueError, AttributeError, KeyError, TypeError, IndexError):
         raise ValueError("เรียกผู้ให้บริการโมเดลไม่สำเร็จ") from None
+    if finish == "length":
+        raise ValueError(TRUNCATED_TEXT_RESPONSE)
+    if finish == "error":
+        raise ValueError("The model provider request failed.")
+    if not isinstance(content, str) or not content.strip():
+        raise ValueError(EMPTY_TEXT_RESPONSE)
+    return content
 
 
 def connection_check(provider, model, key, ollama_url):
     if provider == "local":
         models = installed_models(ollama_url)
-        if model and model not in models:
-            raise ValueError("ติดต่อ Ollama ได้ แต่ยังไม่พบโมเดลนี้ในเครื่อง")
-        return {"provider": provider, "verified": "model" if model else "service"}
+        name = model if ":" in model.rsplit("/", 1)[-1] else f"{model}:latest"
+        if model and not any(candidate.casefold() in {model.casefold(), name.casefold()} for candidate in models):
+            raise ValueError(OLLAMA_MISSING_MODEL)
+        return {"provider": provider, "verified": "installed" if model else "service"}
     if provider not in REMOTE or not valid_key(key):
         raise ValueError("กรุณาระบุ API key และผู้ให้บริการ")
     if provider == "openai" and not model:

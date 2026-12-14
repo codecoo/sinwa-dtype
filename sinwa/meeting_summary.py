@@ -4,6 +4,8 @@ import json
 import math
 import unicodedata
 
+KINDS = ("discussion", "decision", "action")
+
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -13,7 +15,7 @@ SCHEMA = {
             "items": {
                 "type": "object",
                 "properties": {
-                    "kind": {"enum": ["decision", "action"]},
+                    "kind": {"enum": list(KINDS)},
                     "text": {"type": "string"},
                     "row": {"type": "integer"},
                     "quote": {"type": "string"},
@@ -41,7 +43,11 @@ def source_rows(rows):
         if type(start) not in (int, float) or not 0 <= start <= 86400 or not math.isfinite(start):
             raise ValueError("เวลาของช่วงบทถอดไม่ถูกต้อง")
         if text.strip():
-            sources.append({"row": index + 1, "start": start, "text": text})
+            source = {"row": index + 1, "start": start, "text": text}
+            speaker = row.get("speaker")
+            if isinstance(speaker, str) and speaker.strip():
+                source["speaker"] = speaker.strip()[:160]
+            sources.append(source)
     if not sources:
         raise ValueError("ยังไม่มีข้อความในบทถอด")
     return sources
@@ -81,7 +87,7 @@ def verified_items(raw, sources):
             continue
         kind, text, quote, row = (item.get(key) for key in ("kind", "text", "quote", "row"))
         source = indexed.get(row) if type(row) is int else None
-        if (kind not in ("decision", "action") or not isinstance(text, str) or not text.strip()
+        if (kind not in KINDS or not isinstance(text, str) or not text.strip()
                 or len(text) > 1000 or not isinstance(quote, str) or not source
                 or len(normalize(quote)) < 4 or normalize(quote) not in normalize(source["text"])):
             rejected += 1

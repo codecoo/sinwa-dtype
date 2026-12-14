@@ -36,6 +36,9 @@ def main():
         if hashlib.sha256((args.model_source / "paxa" / file).read_bytes()).hexdigest() != sha:
             raise SystemExit(f"Unexpected Paxa file SHA-256: {file}")
     for name in ("paxa", "community-1"):
+        for notice in ("LICENSE.txt", "NOTICE.txt"):
+            if not (args.model_source / name / notice).is_file():
+                raise SystemExit(f"Missing model distribution notice: {name}/{notice}")
         shutil.copytree(args.model_source / name, ROOT / "models" / name, dirs_exist_ok=True)
     if not args.skip_ffmpeg:
         data = download(FFMPEG_URL, "e049b54216721009e113c226bbe8f9f851fc3110d999cfe35f9dcb8099bcf15b")

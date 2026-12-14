@@ -32,6 +32,10 @@ def main():
                 ["ffmpeg", "-v", "error", "-i", str(wav), str(wav.with_suffix("." + suffix))],
                 check=True,
             )
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(wav), "-c:a", "libopus", str(wav.with_name("meeting.webm"))],
+            check=True,
+        )
         with subprocess.Popen([sys.executable, "-m", "sinwa.server"], cwd=root, env=env) as server:
             try:
                 for _ in range(50):

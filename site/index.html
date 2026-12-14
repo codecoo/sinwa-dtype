@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Dictate in Thai and English and turn meeting audio into editable text on Windows and Mac. Speech recognition runs on your device.">
+  <title>Sinwa Dtype — Voice to text on your device</title>
+  <link rel="icon" href="assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-th="ข้ามไปยังเนื้อหา">Skip to content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="index.html"><img src="assets/logo.png" alt="" width="38" height="38"> <strong>Sinwa Dtype</strong></a>
+      <nav aria-label="Main navigation" data-th-aria="เมนูหลัก">
+        <a href="#features" data-th="การใช้งาน">Workflows</a>
+        <a href="guide.html" data-th="คู่มือ">Guide</a>
+        <a href="#privacy" data-th="ความเป็นส่วนตัว">Privacy</a>
+      </nav>
+      <div class="header-actions">
+        <button id="language-toggle" class="language-toggle" type="button" hidden lang="th" aria-label="เปลี่ยนเป็นภาษาไทย">ไทย</button>
+        <a class="button button-small" href="#download" data-th="ติดตั้ง">Install</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero shell" aria-labelledby="hero-title">
+      <div>
+        <h1 id="hero-title"><span data-th="พูดเป็นข้อความ">Turn speech</span> <em data-th="ในเครื่องคุณ">into text.</em></h1>
+        <p class="lead" data-th="พิมพ์ด้วยเสียงไทยและอังกฤษ เกลาข้อความ แปลภาษา หรือถอดเสียงประชุมเป็นข้อความที่ย้อนฟังและแก้ไขได้">Dictate in Thai and English, polish or translate your words, and review timestamped meeting transcripts. Speech recognition runs on your device.</p>
+        <div class="hero-actions">
+          <a class="button" href="#download" data-th="เลือกตัวติดตั้ง">Choose your installer</a>
+          <a class="button button-outline" href="guide.html" data-th="อ่านคู่มือใช้งาน">Read the guide</a>
+        </div>
+        <p class="hero-detail" data-th="พรีวิวสำหรับ Windows x64 และ macOS 14+">Preview for Windows x64 and macOS 14+</p>
+      </div>
+
+      <figure class="hero-visual" aria-label="Sinwa Dtype screens" data-th-aria="หน้าจอ Sinwa Dtype">
+        <div class="demo-tabs" role="tablist" aria-label="App screenshots" data-th-aria="ภาพหน้าจอแอป">
+          <button type="button" id="tab-dictation" role="tab" aria-selected="true" aria-controls="demo-dictation" data-th="พิมพ์ด้วยเสียง">Dictation</button>
+          <button type="button" id="tab-meeting" role="tab" aria-selected="false" aria-controls="demo-meeting" tabindex="-1" data-th="ประชุม">Meetings</button>
+        </div>
+        <div class="demo-panel" id="demo-dictation" role="tabpanel" aria-labelledby="tab-dictation">
+          <img src="assets/app-dictation.webp" alt="Dictation controls, transcript editor, and English translation in Sinwa Dtype" data-th-alt="หน้าพิมพ์ด้วยเสียงพร้อมบทถอดภาษาไทยและคำแปลภาษาอังกฤษ" width="1300" height="900">
+        </div>
+        <div class="demo-panel" id="demo-meeting" role="tabpanel" aria-labelledby="tab-meeting" hidden>
+          <img src="assets/app-meetings.webp" alt="Meeting transcript with timestamps and editable speaker labels" data-th-alt="บทถอดประชุมพร้อมเวลาและช่องแก้ชื่อผู้พูด" width="1300" height="900" loading="lazy">
+        </div>
+        <figcaption data-th="ภาพจากซอร์สปัจจุบัน ใช้เสียงและข้อความตัวอย่าง">Current source build shown with sample audio and text.</figcaption>
+      </figure>
+    </section>
+
+    <section id="features" class="features">
+      <div class="shell">
+        <h2 data-th="จากเสียงพูดสู่ข้อความที่ใช้ต่อได้">From speech to usable text</h2>
+        <div class="workflow-list">
+          <article><h3 data-th="พิมพ์ด้วยเสียง">Dictation</h3><p data-th="กดค้างเพื่อพูดแล้วปล่อยเพื่อถอดเสียง หรือเลือกกดเริ่มและกดหยุดได้ ใน Windows ใช้คีย์ลัดข้ามแอปเพื่อส่งข้อความไปยังช่องเดิมได้">Hold to speak and release to transcribe, or choose Start / Stop. On Windows, the global shortcut can send text back to the original field.</p><a href="guide.html#dictation" data-th="วิธีพิมพ์ด้วยเสียง">Dictation guide</a></article>
+          <article><h3 data-th="ทบทวนการประชุม">Meeting review</h3><p data-th="บันทึกเสียงประชุมหรือนำเข้าไฟล์ ตรวจเวลาและชื่อผู้พูด สร้างสรุป แล้วค้นย้อนหลังจากประวัติในเครื่อง">Capture a call or import audio. Review timed speaker labels, generate notes, and find the meeting in local history.</p><a href="guide.html#meetings" data-th="คู่มือบันทึกประชุม">Meeting guide</a></article>
+          <article><h3 data-th="เกลา แปล และสรุป">Polish, translate, and summarize</h3><p data-th="เลือก Ollama บนเครื่อง หรือใช้ OpenAI หรือ OpenRouter สำหรับงานข้อความเมื่อคุณยืนยัน">Choose Ollama on your computer, or use OpenAI or OpenRouter for text tasks after you confirm.</p><a href="guide.html#text-models" data-th="คู่มือตั้งค่าโมเดล">Text model guide</a></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="shell privacy" id="privacy">
+      <div>
+        <h2 data-th="เสียงและบทถอดอยู่บนเครื่องคุณ">Speech recognition stays on your device</h2>
+        <p data-th="Paxa ถอดเสียงในเครื่อง และ pyannote แยกผู้พูดบนเครื่องที่รองรับ Sinwa จะแสดงชื่อผู้ให้บริการออนไลน์และขอให้คุณยืนยันก่อนส่งข้อความ">Paxa transcribes locally. pyannote identifies speakers on supported systems. Sinwa names the online provider and asks for confirmation before sending text.</p>
+      </div>
+      <img src="assets/app-consent.webp" alt="Sinwa confirmation before sending text to OpenRouter" data-th-alt="กล่องยืนยันของ Sinwa ก่อนส่งข้อความไปยัง OpenRouter" width="1300" height="900" loading="lazy">
+    </section>
+
+    <section class="shell download" id="download">
+      <h2 data-th="ติดตั้ง Sinwa Dtype">Install Sinwa Dtype</h2>
+      <div class="install-choices">
+        <article>
+          <h3>Windows x64</h3>
+          <p data-th="Windows 10 รุ่น 1809 ขึ้นไป หรือ Windows 11 ตัวติดตั้งออฟไลน์รวม Python, FFmpeg และโมเดลถอดเสียง">Windows 10 1809 or later, or Windows 11. The offline installer includes Python, FFmpeg, and speech models.</p>
+          <a class="button" href="https://github.com/codecoo/sinwa-dtype/releases" data-th="ดาวน์โหลด Windows Preview">Download Windows Preview</a>
+        </article>
+        <article>
+          <h3>macOS 14+</h3>
+          <p data-th="รองรับ Apple Silicon และ Intel ผ่านตัวติดตั้งจากซอร์ส Apple Silicon รองรับการแยกผู้พูดอัตโนมัติ">Install from source on Apple Silicon or Intel. Automatic speaker identification is available on Apple Silicon.</p>
+          <a class="button button-outline" href="guide.html#macos" data-th="ติดตั้งบน Mac">Install on Mac</a>
+        </article>
+      </div>
+      <p class="version-note" data-th="คู่มือและภาพอ้างอิงซอร์สปัจจุบัน ความสามารถบางส่วนจะเข้าชุดติดตั้ง Windows เมื่อบิลด์รอบถัดไป">The guide and screenshots cover the current source. Some changes will reach the Windows installer in the next build.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="shell footer-inner">
+    <a class="wordmark" href="index.html">Sinwa Dtype</a>
+    <nav aria-label="Project links" data-th-aria="ลิงก์โครงการ">
+      <a href="https://github.com/codecoo/sinwa-dtype" data-th="ซอร์สโค้ด">Source</a>
+      <a href="https://github.com/codecoo/sinwa-dtype/issues" data-th="แจ้งปัญหา">Issues</a>
+      <a href="assets/LICENSE.txt" data-th="ไลเซนส์ MIT">MIT License</a>
+    </nav>
+  </div></footer>
+</body>
+</html>

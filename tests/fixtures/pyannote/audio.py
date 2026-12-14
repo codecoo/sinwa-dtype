@@ -8,7 +8,8 @@ class Pipeline:
         assert identifier == "pyannote/speaker-diarization-community-1" or Path(identifier).name == "community-1"
         return cls()
 
-    def __call__(self, audio):
+    def __call__(self, audio, *, num_speakers=None):
+        assert num_speakers in (None, 2)
         assert audio["sample_rate"] == 16000
         assert audio["waveform"] == "test tensor"
         return SimpleNamespace(exclusive_speaker_diarization=[

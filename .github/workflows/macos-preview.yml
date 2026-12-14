@@ -1,35 +1,83 @@
-name: macOS source preview
+name: macOS desktop preview
 on:
   push:
     paths:
-      - 'sinwa/desktop_view.py'
+      - 'macos/**'
+      - 'sinwa/**'
+      - 'requirements*.txt'
       - '.github/workflows/macos-preview.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  source-launcher:
-    runs-on: macos-15
-    timeout-minutes: 10
+  install-and-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      EXPECTED_ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install pywebview==5.4
-      - name: Start the desktop shell and verify localhost
+          architecture: ${{ matrix.arch == 'arm64' && 'arm64' || 'x64' }}
+      - name: Install FFmpeg and Sinwa
+        shell: bash
         run: |
-          python -m sinwa.desktop_view > "$RUNNER_TEMP/sinwa.log" 2>&1 &
+          set -euo pipefail
+          export SINWA_MAC_SUPPORT="$RUNNER_TEMP/Sinwa Test Support"
+          export SINWA_MAC_APPLICATIONS="$RUNNER_TEMP/Sinwa Test Apps"
+          printf 'SINWA_MAC_SUPPORT=%s\nSINWA_MAC_APPLICATIONS=%s\n' \
+            "$SINWA_MAC_SUPPORT" "$SINWA_MAC_APPLICATIONS" >> "$GITHUB_ENV"
+          bash macos/install.sh
+      - name: Verify desktop launch, installed models, and transcription
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          launcher="$SINWA_MAC_APPLICATIONS/Sinwa Dtype.app/Contents/MacOS/SinwaDtype"
+          "$launcher" --check | grep "ready ($EXPECTED_ARCH)"
+          "$launcher" > "$RUNNER_TEMP/sinwa-mac.log" 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/sinwa.log"' EXIT
-          for ((attempt=0; attempt<40; attempt++)); do
+          trap 'kill "$pid" 2>/dev/null || true; cat "$RUNNER_TEMP/sinwa-mac.log"; tail -50 "$SINWA_MAC_SUPPORT/sinwa.log" 2>/dev/null || true' EXIT
+          ready=0
+          for ((attempt=0; attempt<100; attempt++)); do
             kill -0 "$pid"
-            if curl -fsS http://127.0.0.1:8765/api/session >/dev/null; then
-              sleep 4
-              kill -0 "$pid"
-              grep '"GET /app.js HTTP/1.1" 200' "$RUNNER_TEMP/sinwa.log"
-              exit
+            if curl -fsS http://127.0.0.1:8765/api/session -o "$RUNNER_TEMP/sinwa-session.json" &&
+                grep -q '"GET /app.js HTTP/1.1" 200' "$SINWA_MAC_SUPPORT/sinwa.log"; then
+              ready=1
+              break
             fi
-            sleep 0.5
+            sleep .5
           done
-          exit 1
+          test "$ready" = 1
+          python - "$RUNNER_TEMP/sinwa-session.json" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          data = json.loads(Path(sys.argv[1]).read_text())
+          assert data["platform"] == "macos"
+          assert data["speakerLabels"] == (os.environ["EXPECTED_ARCH"] == "arm64")
+          PY
+          token="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$RUNNER_TEMP/sinwa-session.json")"
+          say -o "$RUNNER_TEMP/sinwa-speech.aiff" "Hello. This is the Sinwa Dtype audio test. The meeting starts on Friday."
+          curl --fail-with-body -sS --max-time 180 -X POST http://127.0.0.1:8765/api/transcribe \
+            -H "X-Sinwa-Token: $token" -H "X-Job: $(uuidgen)" -H 'X-Meeting: 1' \
+            --data-binary "@$RUNNER_TEMP/sinwa-speech.aiff" > "$RUNNER_TEMP/sinwa-transcript.json"
+          python - "$RUNNER_TEMP/sinwa-transcript.json" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          result = json.loads(Path(sys.argv[1]).read_text())
+          assert result["text"].strip() and result["rows"], result
+          if os.environ["EXPECTED_ARCH"] == "arm64":
+              assert not result.get("warnings"), result
+          print("Verified installed Paxa transcription")
+          PY
+          kill -0 "$pid"
