@@ -1,12 +1,19 @@
 const languageButton = document.querySelector('#language-toggle');
 const localized = [...document.querySelectorAll('[data-th]')].map(node => [node, node.textContent]);
+const localizedAttributes = ['alt', 'aria-label'].flatMap(attribute =>
+  [...document.querySelectorAll(attribute === 'alt' ? '[data-th-alt]' : '[data-th-aria]')].map(node => ({
+    node, attribute, english: node.getAttribute(attribute), thai: node.dataset[attribute === 'alt' ? 'thAlt' : 'thAria'],
+  })));
 let language = 'en';
 
 function changeLanguage(next) {
   language = next;
   document.documentElement.lang = language;
-  document.title = next === 'th' ? 'Sinwa Dtype — พิมพ์ด้วยเสียงและจดประชุม' : 'Sinwa Dtype — Speak naturally. Keep the words.';
+  const titles = document.body.dataset;
+  document.title = next === 'th' ? (titles.thaiTitle || 'Sinwa Dtype — พิมพ์ด้วยเสียงและจดประชุม') :
+    (titles.englishTitle || 'Sinwa Dtype — Voice to text on your device');
   for (const [node, english] of localized) node.textContent = next === 'th' ? node.dataset.th : english;
+  for (const {node, attribute, english, thai} of localizedAttributes) node.setAttribute(attribute, next === 'th' ? thai : english);
   languageButton.textContent = next === 'th' ? 'EN' : 'ไทย';
   languageButton.lang = next === 'th' ? 'en' : 'th';
   languageButton.setAttribute('aria-label', next === 'th' ? 'Switch to English' : 'เปลี่ยนเป็นภาษาไทย');
