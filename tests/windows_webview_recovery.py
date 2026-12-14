@@ -1,5 +1,6 @@
 """Force WebView2 to fail, then verify the installed Qt desktop renderer really opens."""
 
+from contextlib import contextmanager
 import os
 import socket
 import sqlite3
@@ -14,7 +15,27 @@ install = Path.cwd()
 launcher = [str(install / "windows/runtime-x64/pythonw.exe"),
             "-X", "utf8", str(install / "windows/Launch.pyw")]
 
-with tempfile.TemporaryDirectory(prefix="sinwa-webview-qa-") as folder:
+
+@contextmanager
+def recovery_profile():
+    temporary = tempfile.TemporaryDirectory(prefix="sinwa-webview-qa-")
+    try:
+        yield temporary.name
+    finally:
+        # Qt WebEngine subprocesses can still be releasing profile handles
+        # after taskkill and the Python launcher have returned.
+        deadline = time.monotonic() + 15
+        while True:
+            try:
+                temporary.cleanup()
+                break
+            except PermissionError as error:
+                if getattr(error, "winerror", None) not in (32, 33) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.25)
+
+
+with recovery_profile() as folder:
     data = Path(folder)
     storage = data / "SinwaDtype"
     storage.mkdir()
