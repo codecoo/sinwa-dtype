@@ -26,6 +26,36 @@ This source is **0.1.16 Preview**. The Windows x64 installer and its SHA-256 che
 - **Polish, translate, and summarize.** Pick Ollama or connect OpenAI or OpenRouter under **Settings → Text models**. **Test translation** checks sample output before you use your own text.
 - **Tune recognition.** Start with Paxa int8. Windows Dictation can trim non-speech at the edges and reduce background audio during long pauses while preserving the timing. For file transcription, test installed alternatives in **Settings → Speech recognition**.
 
+## Supported models
+
+Sinwa uses separate models for speech recognition, speaker identification, and text tasks. The bundled speech models run on your device after installation. Each downloadable model has its own terms. [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+### On-device speech and speaker models
+
+| Model | Availability and use | Weights and terms |
+|---|---|---|
+| **Paxa PoopeyASR 50M int8** | **Bundled default for Thai and English speech recognition.** Used by Dictation, live captions when enabled, and file and meeting transcription until you select an add-on. | CC BY-SA 4.0. [Model card](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) |
+| **pyannote Community-1** | **Bundled speaker identification** for meetings on Windows x64 and Apple Silicon. It assigns speaker labels. Intel Macs support editing speaker labels manually. | CC BY 4.0. [Model card](https://huggingface.co/pyannote/speaker-diarization-community-1) |
+| **Whisper Small** | Optional multilingual file and meeting transcription through Faster-Whisper/CTranslate2. Detect the language automatically or select Thai, English, or another supported input language. | MIT for the converted checkpoint. [Model card](https://huggingface.co/Systran/faster-whisper-small) |
+| **OpenThai 2.0 ASR Streaming ONNX int8** | Optional on-device Thai and mixed Thai–English file and meeting transcription. Requires the expected ONNX assets and a compatible `engine.py` runner that you have permission to use. | OpenMDW 1.1 for the weights. The runner has separate terms. [Model card](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX) |
+| **Gemma 4 E2B LiteRT** | Optional file and meeting transcription through LiteRT-LM. Available on Windows x64 and Apple Silicon. | Apache-2.0 for this LiteRT artifact. [Model card](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) |
+
+To install an add-on, open **Settings → Speech recognition**, follow the instructions for your platform, and select **Test transcription** with a short clip. Choose **Use for file transcription** to apply it to imported files and recorded meetings.
+
+### Local and online text models
+
+Use **Settings → Text models** to choose a model for polishing, translation, or meeting summaries. Automatic meeting summaries and optional live translation use a configured **local Ollama** model.
+
+| Provider | Default and compatible models |
+|---|---|
+| **Local Ollama** | No model is bundled or preselected. Select an installed text-generation model, then use **Test translation**. Open-weight examples include Qwen3 4B and the Thai-capable Typhoon 2.1 Gemma 3 4B. [Qwen3 on Ollama](https://ollama.com/library/qwen3:4b) · [Typhoon on Ollama](https://ollama.com/scb10x/typhoon2.1-gemma3-4b) |
+| **OpenRouter** | The default provider shown in Settings, with **`openrouter/free`** prefilled. Enter an API key and confirm the request before sending text. The router selects from available free models. Availability and limits can vary by request and account. You can also choose a specific compatible text model. [Free Models Router](https://openrouter.ai/openrouter/free) |
+| **OpenAI** | Optional online provider for text tasks. Enter an API key and select a chat model available to your account. No model is prefilled. Confirm before sending text. [OpenAI models](https://platform.openai.com/docs/models) |
+
+### Other Thai ASR models
+
+**OpenThai 2.1 ASR Offline** (OpenThai Community License 1.1), **Genius-Tree Pruksa v3.0**, and **VISAI OpenSpeech** are open-weight models to evaluate separately. Sinwa 0.1.16 has no built-in adapter for these checkpoints. The OpenThai add-on above supports the **2.0 Streaming ONNX int8** files. The leaderboard’s **Chinda ASR Pro v2.7**, **MAI-Transcribe-2 and 2.5**, and **Paxa STT lite** are speech APIs with no Sinwa integration in this release. [Thai ASR Leaderboard](https://thai-asr-leaderboard.visai.ai/) · [OpenThai 2.1](https://huggingface.co/iapp/OpenThai2.1-ASR-Offline-20261212) · [Pruksa v3.0](https://huggingface.co/geniustree/pruksa) · [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview)
+
 ## Privacy
 
 Speech recognition and speaker identification run locally. Sinwa asks before sending text to an online provider. Meeting history and recording recovery are stored locally in the app profile. See the [Windows guide](windows/README.md) for recording storage, recovery and export.
