@@ -124,7 +124,7 @@ class ASRSettingsTests(unittest.TestCase):
             self.assertEqual(english["language"], "en")
             self.assertEqual([call.kwargs["language"] for call in generation.call_args_list], ["th", "th", "en"])
             self.assertTrue(all(call.kwargs["task"] == "transcribe" for call in generation.call_args_list))
-            loader.assert_called_with(str(root / "model"), use_safetensors=True, local_files_only=True,
+            loader.assert_called_with(str(root.resolve() / "model"), use_safetensors=True, local_files_only=True,
                                       trust_remote_code=False)
 
     def test_gemma_uses_local_audio_attachment_and_preserves_segment_time(self):
