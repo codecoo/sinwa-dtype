@@ -17,7 +17,7 @@
 | Windows x64 | [Windows guide](windows/README.md) | Windows 10 1809 or later, or Windows 11. The offline setup includes Python, FFmpeg, Paxa int8, and pyannote. |
 | Mac | [macOS guide](macos/README.md) | macOS 14 or later with native Python 3.12. The source installer creates an app for Apple Silicon or Intel. Automatic speaker identification is available on Apple Silicon. |
 
-This source is **0.1.16 Preview**. The Windows x64 installer and its SHA-256 checksum are listed under [GitHub Releases](https://github.com/codecoo/sinwa-dtype/releases). macOS installation uses the source installer.
+**0.1.17 Preview** adds optional OpenThai 2.1 Offline transcription for files and meetings. Find the Windows x64 installer and SHA-256 checksum under [GitHub Releases](https://github.com/codecoo/sinwa-dtype/releases). macOS installation uses the source installer.
 
 ## Everyday workflows
 
@@ -38,6 +38,7 @@ Sinwa uses separate models for speech recognition, speaker identification, and t
 | **pyannote Community-1** | **Bundled speaker identification** for meetings on Windows x64 and Apple Silicon. It assigns speaker labels. Intel Macs support editing speaker labels manually. | CC BY 4.0. [Model card](https://huggingface.co/pyannote/speaker-diarization-community-1) |
 | **Whisper Small** | Optional multilingual file and meeting transcription through Faster-Whisper/CTranslate2. Detect the language automatically or select Thai, English, or another supported input language. | MIT for the converted checkpoint. [Model card](https://huggingface.co/Systran/faster-whisper-small) |
 | **OpenThai 2.0 ASR Streaming ONNX int8** | Optional on-device Thai and mixed Thai–English file and meeting transcription. Requires the expected ONNX assets and a compatible `engine.py` runner that you have permission to use. | OpenMDW 1.1 for the weights. The runner has separate terms. [Model card](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX) |
+| **OpenThai 2.1 ASR Offline** | Optional on-device file and meeting transcription from 0.1.17 Preview. Thai is the default input language. You can select English in Settings. Downloads about 3.24 GB of weights and runs through Transformers on CPU. | OpenThai Community License 1.1. The weights are installed separately. [Setup guide](docs/OPENTHAI_21.md) · [Model card](https://huggingface.co/iapp/OpenThai2.1-ASR-Offline-20261212) |
 | **Gemma 4 E2B LiteRT** | Optional file and meeting transcription through LiteRT-LM. Available on Windows x64 and Apple Silicon. | Apache-2.0 for this LiteRT artifact. [Model card](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) |
 
 To install an add-on, open **Settings → Speech recognition**, follow the instructions for your platform, and select **Test transcription** with a short clip. Choose **Use for file transcription** to apply it to imported files and recorded meetings.
@@ -54,7 +55,7 @@ Use **Settings → Text models** to choose a model for polishing, translation, o
 
 ### Other Thai ASR models
 
-**OpenThai 2.1 ASR Offline** (OpenThai Community License 1.1), **Genius-Tree Pruksa v3.0**, and **VISAI OpenSpeech** are open-weight models to evaluate separately. Sinwa 0.1.16 has no built-in adapter for these checkpoints. The OpenThai add-on above supports the **2.0 Streaming ONNX int8** files. The leaderboard’s **Chinda ASR Pro v2.7**, **MAI-Transcribe-2 and 2.5**, and **Paxa STT lite** are speech APIs with no Sinwa integration in this release. [Thai ASR Leaderboard](https://thai-asr-leaderboard.visai.ai/) · [OpenThai 2.1](https://huggingface.co/iapp/OpenThai2.1-ASR-Offline-20261212) · [Pruksa v3.0](https://huggingface.co/geniustree/pruksa) · [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview)
+**Genius-Tree Pruksa v3.0** and **VISAI OpenSpeech** are open-weight models to evaluate separately. They require their own adapters. The leaderboard’s **Chinda ASR Pro v2.7**, **MAI-Transcribe-2 and 2.5**, and **Paxa STT lite** are speech APIs without a Sinwa integration. [Thai ASR Leaderboard](https://thai-asr-leaderboard.visai.ai/) · [Pruksa v3.0](https://huggingface.co/geniustree/pruksa) · [VISAI OpenSpeech](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview)
 
 ## Privacy
 

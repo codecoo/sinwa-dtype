@@ -1,4 +1,6 @@
 const thai = {
+  "OpenThai 2.1 input language": "ภาษาต้นทางของ OpenThai 2.1",
+  "Review the OpenThai Community License 1.1. Download model.safetensors and the model, processor and tokenizer JSON files into the model folder. The weights require about 3.24 GB.": "ตรวจเงื่อนไข OpenThai Community License 1.1 แล้วดาวน์โหลด model.safetensors และไฟล์ JSON ของโมเดล ตัวประมวลผล และตัวแบ่งคำลงในโฟลเดอร์ model ไฟล์น้ำหนักมีขนาดประมาณ 3.24 GB",
   "Finishing speaker labels…": "กำลังระบุผู้พูดช่วงสุดท้าย…",
   "Capture a call, review who said what, and save meeting notes.": "อัดเสียงประชุม ตรวจบทถอดแยกตามผู้พูด และบันทึกสรุป",
   "Meeting settings": "ตั้งค่าการประชุม",

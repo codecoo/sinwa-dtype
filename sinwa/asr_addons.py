@@ -1,6 +1,7 @@
 """Opt-in local file ASR engines. Runtime packages and weights are user-installed."""
 
 from contextlib import contextmanager
+from importlib import import_module
 import os
 from pathlib import Path
 import runpy
@@ -13,10 +14,14 @@ ADDONS = {
     "whisper": ("faster_whisper", ("model/model.bin", "model/config.json", "model/tokenizer.json", "model/vocabulary.txt")),
     "openthai": ("onnxruntime", ("engine.py", "model/encoder.int8.onnx", "model/encoder.int8.onnx.data",
                                "model/decoder_joint.onnx", "model/tokens.txt")),
+    "openthai21": ("transformers", ("model/model.safetensors", "model/config.json",
+                                   "model/generation_config.json", "model/preprocessor_config.json",
+                                   "model/tokenizer.json", "model/tokenizer_config.json")),
     "gemma": ("litert_lm", ("model/gemma-4-E2B-it.litertlm",)),
 }
 ENGINES = ("paxa", *ADDONS)
 WHISPER_LANGUAGES = ("th", "en", "zh", "ja", "ko", "vi", "id", "fr", "de", "es")
+ASR_LANGUAGES = {"whisper": WHISPER_LANGUAGES, "openthai21": ("th", "en")}
 
 
 def addon_root():
@@ -52,6 +57,9 @@ def fingerprint(engine, speakers=False):
 @contextmanager
 def decoder(root, engine):
     packages = str(root / "packages")
+    if engine == "openthai21":
+        # Match the NumPy already used by the bundled SciPy and PyTorch.
+        import_module("numpy")
     sys.path.insert(0, packages)
     try:
         if engine == "whisper":
@@ -61,6 +69,14 @@ def decoder(root, engine):
         elif engine == "openthai":
             module = runpy.run_path(str(root / "engine.py"))
             yield module["OpenThaiASR"](str(root / "model"), precision="int8")
+        elif engine == "openthai21":
+            from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
+
+            model_dir = str(root / "model")
+            local = {"local_files_only": True, "trust_remote_code": False}
+            processor = AutoProcessor.from_pretrained(model_dir, **local)
+            model = AutoModelForSpeechSeq2Seq.from_pretrained(model_dir, use_safetensors=True, **local)
+            yield model, processor
         elif engine == "gemma":
             import litert_lm
 
@@ -99,7 +115,7 @@ def audio_windows(read, limit, rate, turns):
             left = end
 
 
-def segment_transcript(engine, model, source, turns):
+def segment_transcript(engine, model, source, turns, language=None):
     import soundfile
 
     with soundfile.SoundFile(source) as waveform:
@@ -115,6 +131,14 @@ def segment_transcript(engine, model, source, turns):
                 continue
             if engine == "openthai":
                 text = model.transcribe(audio, lang="th-mix")["text"]
+            elif engine == "openthai21":
+                import torch
+
+                recognizer, processor = model
+                inputs = processor(audio, sampling_rate=rate, return_tensors="pt", return_attention_mask=True)
+                with torch.inference_mode():
+                    tokens = recognizer.generate(**inputs, language=language, task="transcribe")
+                text = processor.batch_decode(tokens, skip_special_tokens=True)[0]
             else:
                 import litert_lm
 
@@ -152,7 +176,9 @@ def transcribe_file(engine, source, turns, progress, language=None):
             words = [{"start": word.start, "end": word.end, "text": word.word.strip()}
                      for segment in segments for word in segment.words or [] if word.word.strip()]
         else:
-            words = list(segment_transcript(engine, model, source, turns))
+            if engine == "openthai21":
+                detected_language = language or "th"
+            words = list(segment_transcript(engine, model, source, turns, detected_language))
     result = {"text": " ".join(word["text"] for word in words), "words": words}
     if detected_language:
         result["language"] = detected_language

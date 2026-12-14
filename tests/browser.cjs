@@ -35,6 +35,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.match(await page.locator('#active-asr-engine').textContent(), /Paxa/);
     await page.route('**/api/asr/addons', route => route.fulfill({json:{
       whisper: {folder:'C:/Sinwa/asr/whisper', ready:true, missing:[]},
+      openthai21: {folder:'C:/Sinwa/asr/openthai21', ready:true, missing:[]},
     }}));
     await page.route('**/api/transcribe', route => {
       assert.equal(route.request().headers()['x-asr-engine'], 'whisper');
@@ -50,6 +51,22 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await waitStatus('Recognition language: Vietnamese');
     await page.locator('#apply-asr').click();
     assert.match(await page.locator('#active-asr-engine').textContent(), /Whisper Small/);
+    await page.unroute('**/api/transcribe');
+    await page.route('**/api/transcribe', route => {
+      assert.equal(route.request().headers()['x-asr-engine'], 'openthai21');
+      assert.equal(route.request().headers()['x-asr-language'], 'en');
+      return route.fulfill({json:{text:'OpenThai offline fixture', language:'en',
+        rows:[{start:0,end:1,speaker:'SPEAKER_00',text:'OpenThai offline fixture'}]}});
+    });
+    await page.locator('#asr-engine').selectOption('openthai21');
+    assert.equal(await page.locator('#openthai21-language').inputValue(), 'th');
+    await page.locator('#openthai21-language').selectOption('en');
+    assert.match(await page.locator('#asr-instructions code').first().textContent(), /transformers==4.57.6/);
+    await page.locator('#test-asr').click();
+    await page.locator('#asr-test-result').waitFor();
+    assert.equal(await page.locator('#asr-test-result').inputValue(), 'OpenThai offline fixture');
+    await page.locator('#apply-asr').click();
+    assert.match(await page.locator('#active-asr-engine').textContent(), /OpenThai 2.1/);
     await page.unroute('**/api/transcribe');
     await page.unroute('**/api/asr/addons');
     await page.locator('#asr-engine').selectOption('paxa');

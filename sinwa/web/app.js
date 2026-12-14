@@ -200,10 +200,11 @@ async function transcribe(file, meeting, onResult, {engine = 'paxa', test = fals
   $('cancel-job').hidden = false;
   status(tr("Transcribing audio. The first run may require a model download."));
   const stopProgress = observeProgress(id);
+  const language = {whisper: $('asr-language').value, openthai21: $('openthai21-language').value}[engine];
   try {
     const data = await api('/api/transcribe', file, {
       'X-Job': id, 'X-Boost': vocabularyHeader(), 'X-Meeting': meeting ? '1' : '0',
-      ...(engine === 'whisper' && $('asr-language').value ? {'X-ASR-Language': $('asr-language').value} : {}),
+      ...(language ? {'X-ASR-Language': language} : {}),
       ...(loopback ? {'X-Loopback-Id': loopback.id, 'X-Recording-Start': String(loopback.started)} : {}),
       'X-ASR-Engine': engine, 'X-ASR-Cache': !test && $('use-asr-cache').checked ? '1' : '0',
       ...(meeting && $('expected-speakers').value ? {'X-Expected-Speakers': $('expected-speakers').value} : {}),
@@ -1014,6 +1015,9 @@ asrEngine.value = localStorage.getItem('sinwa-asr-engine') || 'paxa';
 const asrLanguage = $('asr-language');
 asrLanguage.value = localStorage.getItem('sinwa-asr-language') || '';
 asrLanguage.onchange = () => localStorage.setItem('sinwa-asr-language', asrLanguage.value);
+const openThaiLanguage = $('openthai21-language');
+openThaiLanguage.value = localStorage.getItem('sinwa-openthai21-language') === 'en' ? 'en' : 'th';
+openThaiLanguage.onchange = () => localStorage.setItem('sinwa-openthai21-language', openThaiLanguage.value);
 if (!asrEngine.value) asrEngine.value = 'paxa';
 let activeAsrEngine = asrEngine.value;
 
@@ -1047,6 +1051,11 @@ const asrInstall = {
     detail: 'Put the INT8 ZIP contents and encoder.int8.onnx.data together in the model folder.',
     runner: 'https://github.com/sirasit-b/openthai-asr-desktop/blob/96862b0ffa483ba403a17fefe17b02eb43770457/openthai_asr/engine.py',
   },
+  openthai21: {
+    packages: 'transformers==4.57.6',
+    files: 'https://huggingface.co/iapp/OpenThai2.1-ASR-Offline-20261212/tree/dc71e78f9f5b7e216bae785a13dab3f11266dda7',
+    detail: 'Review the OpenThai Community License 1.1. Download model.safetensors and the model, processor and tokenizer JSON files into the model folder. The weights require about 3.24 GB.',
+  },
   gemma: {
     packages: 'litert-lm-api soundfile',
     files: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/tree/main',
@@ -1059,6 +1068,7 @@ async function showAsrSettings() {
   const request = ++asrSettingsRequest;
   const engine = asrEngine.value;
   $('asr-language-settings').hidden = engine !== 'whisper';
+  $('openthai21-language-settings').hidden = engine !== 'openthai21';
   const guide = $('asr-guide');
   guide.hidden = engine === 'paxa';
   $('asr-instructions').replaceChildren();

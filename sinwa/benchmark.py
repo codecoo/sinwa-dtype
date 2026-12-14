@@ -7,7 +7,7 @@ import unicodedata
 import wave
 from pathlib import Path
 
-from .asr_addons import ENGINES, WHISPER_LANGUAGES
+from .asr_addons import ASR_LANGUAGES, ENGINES, WHISPER_LANGUAGES
 from .worker import asr_model, transcribe
 
 
@@ -30,9 +30,8 @@ def edit_distance(reference, hypothesis):
 
 
 def measure(manifest, *, engine="paxa", language=None, metrics_only=False):
-    if engine not in ENGINES or (language is not None and
-                                 (engine != "whisper" or language not in WHISPER_LANGUAGES)):
-        raise ValueError("Choose a supported engine. A forced language is available only for Whisper.")
+    if engine not in ENGINES or (language is not None and language not in ASR_LANGUAGES.get(engine, ())):
+        raise ValueError("Choose a supported engine and input language.")
     cases = json.loads(manifest.read_text(encoding="utf-8"))
     if not isinstance(cases, list) or not cases:
         raise ValueError("Provide a non-empty list of WAV cases.")
@@ -110,7 +109,7 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--engine", choices=ENGINES, default="paxa")
-    parser.add_argument("--language", choices=WHISPER_LANGUAGES, help="Force Whisper's language.")
+    parser.add_argument("--language", choices=WHISPER_LANGUAGES, help="Choose an input language for Whisper or OpenThai 2.1.")
     parser.add_argument("--metrics-only", action="store_true", help="Omit reference and transcript text.")
     args = parser.parse_args()
     try:

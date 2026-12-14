@@ -12,7 +12,7 @@ bash macos/install.sh
 
 Run the installer from the Sinwa Dtype source folder. It installs **Sinwa Dtype.app** in **Home → Applications** for your user account and sets up an isolated Python environment. It uses FFmpeg from your PATH when available and installs a prebuilt FFmpeg through the [imageio-ffmpeg wheel](https://pypi.org/project/imageio-ffmpeg/0.6.0/) otherwise. The first install downloads dependencies and verifies the model files against pinned SHA-256 hashes. Dictation, transcription and supported speaker identification can use the installed models offline. For translation and editing, select Ollama or an online provider in **Settings → Text models**.
 
-For optional file transcription engines, open **Settings → Speech recognition**, choose an engine, and follow the Terminal commands and model download instructions. Test a short clip before selecting **Use for file transcription**. The Gemma LiteRT add-on requires Apple Silicon.
+For optional file transcription engines, open **Settings → Speech recognition**, choose an engine, and follow the Terminal commands and model download instructions. Test a short clip before selecting **Use for file transcription**. OpenThai 2.1 Offline is available from 0.1.17 Preview. The Gemma LiteRT add-on requires Apple Silicon. [OpenThai setup](../docs/OPENTHAI_21.md)
 
 ## Microphone and meetings
 

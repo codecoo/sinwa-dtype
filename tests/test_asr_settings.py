@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
@@ -92,6 +93,39 @@ class ASRSettingsTests(unittest.TestCase):
             self.assertEqual(result["words"][0]["end"], 1)
             self.assertEqual(result["text"], "ประชุม online")
             self.assertEqual(model.transcribe.call_args.kwargs["lang"], "th-mix")
+
+    def test_openthai21_loads_local_safetensors_and_transcribes_timed_segments(self):
+        with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", {"SINWA_ASR_DIR": folder}):
+            root = Path(folder) / "openthai21"
+            package, assets = ADDONS["openthai21"]
+            for asset in (*assets, f"packages/{package}/__init__.py"):
+                (root / asset).parent.mkdir(exist_ok=True, parents=True)
+                (root / asset).touch()
+            self.assertTrue(status("openthai21")["ready"])
+            generation = Mock()
+            processor = Mock(return_value={"input_features": "audio", "attention_mask": "mask"})
+            processor.batch_decode.side_effect = [[" ประชุม online "], [" Follow-up "], [" Finished "]]
+            model = Mock(generate=generation)
+            loader = Mock(return_value=model)
+            processor_loader = Mock(return_value=processor)
+            stacks = {
+                "torch": SimpleNamespace(inference_mode=nullcontext),
+                "soundfile": self.soundfile(),
+                "transformers": SimpleNamespace(AutoModelForSpeechSeq2Seq=SimpleNamespace(from_pretrained=loader),
+                                                AutoProcessor=SimpleNamespace(from_pretrained=processor_loader)),
+            }
+            with patch.dict("sys.modules", stacks):
+                thai = transcribe_file("openthai21", "meeting.wav", [(0.5, 1, "speaker")], lambda stage: None)
+                english = transcribe_file("openthai21", "clip.wav", [], lambda stage: None, language="en")
+            self.assertEqual(thai, {"text": "ประชุม online Follow-up", "language": "th", "words": [
+                {"start": 0, "end": 0.5, "text": "ประชุม online"},
+                {"start": 0.5, "end": 1, "text": "Follow-up"},
+            ]})
+            self.assertEqual(english["language"], "en")
+            self.assertEqual([call.kwargs["language"] for call in generation.call_args_list], ["th", "th", "en"])
+            self.assertTrue(all(call.kwargs["task"] == "transcribe" for call in generation.call_args_list))
+            loader.assert_called_with(str(root / "model"), use_safetensors=True, local_files_only=True,
+                                      trust_remote_code=False)
 
     def test_gemma_uses_local_audio_attachment_and_preserves_segment_time(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", {"SINWA_ASR_DIR": folder}):

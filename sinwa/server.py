@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .asr_addons import ENGINES, WHISPER_LANGUAGES, fingerprint, status as addon_status
+from .asr_addons import ASR_LANGUAGES, ENGINES, fingerprint, status as addon_status
 from .asr_cache import TranscriptCache
 from .asr_process import FileWorker, WorkerLost
 from .health import startup_health
@@ -386,7 +386,7 @@ class Handler(BaseHTTPRequestHandler):
         if engine != "paxa" and not addon_status(engine)["ready"]:
             raise ValueError("Install the selected speech recognition add-on first.")
         language = self.headers.get("X-ASR-Language")
-        if language and (engine != "whisper" or language not in WHISPER_LANGUAGES):
+        if language and language not in ASR_LANGUAGES.get(engine, ()):
             raise ValueError("Unsupported speech language selection.")
         expected = self.headers.get("X-Expected-Speakers")
         if expected and (expected not in tuple(map(str, range(1, 9))) or not separate):
