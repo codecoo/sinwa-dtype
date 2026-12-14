@@ -23,7 +23,7 @@
     </header>
     <nav class="guide-nav" aria-label="On this page" data-th-aria="หัวข้อในหน้านี้">
       <a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#dictation" data-th="พิมพ์ด้วยเสียง">Dictation</a>
-      <a href="#meetings" data-th="ประชุม">Meetings</a><a href="#text-models" data-th="โมเดลข้อความ">Text models</a>
+      <a href="#meetings" data-th="ประชุม">Meetings</a><a href="#speech-models" data-th="โมเดลถอดเสียง">Speech models</a><a href="#text-models" data-th="โมเดลข้อความ">Text models</a>
       <a href="#checks" data-th="แก้ปัญหา">Troubleshooting</a>
     </nav>
     <div class="guide-content">
@@ -67,6 +67,16 @@ bash macos/install.sh</code></pre>
           <li data-th="เมื่อตั้งโมเดล Ollama บนเครื่องแล้ว แอปสรุปประเด็น มติ และงานอัตโนมัติ ค้นหาบทถอดและสรุปใน Meeting history หากต้องการเปิดเสียงจากประวัติ ให้เลือกเก็บไฟล์อัดไว้กับการประชุมแล้วบันทึก">With a local Ollama model configured, Sinwa automatically summarizes discussion, decisions, and action items. Find transcripts and notes in Meeting history. To play the recording later, choose to keep the recording with the meeting and save it.</li>
           <li data-th="ฟีเจอร์สดปิดเป็นค่าเริ่มต้น เปิดได้จาก Settings → Live meeting features ตัวเลือกตรวจจับประชุมและอัดอัตโนมัติอยู่ใน Settings → Meeting recording">Live features are off by default. Enable them under Settings → Live meeting features. Meeting detection and automatic recording are under Settings → Meeting recording.</li>
         </ol>
+      </section>
+      <section id="speech-models">
+        <h2 data-th="ใช้ OpenThai 2.1 ถอดไฟล์และเสียงประชุม">Transcribe files and meetings with OpenThai 2.1</h2>
+        <p data-th="ตั้งแต่ 0.1.17 Preview สามารถเลือก OpenThai 2.1 ASR Offline สำหรับถอดไฟล์และเสียงประชุมได้ Paxa เป็นค่าเริ่มต้นและยังใช้กับคีย์ลัดและคำบรรยายสด">Starting with 0.1.17 Preview, OpenThai 2.1 ASR Offline is available for files and meeting recordings. Paxa remains the default and handles dictation shortcuts and live captions.</p>
+        <ol>
+          <li data-th="เปิด Settings → Speech recognition แล้วเลือก OpenThai 2.1 ASR Offline ทำตามคำสั่งติดตั้งและดาวน์โหลดไฟล์โมเดลประมาณ 3.24 GB แยกจากตัวติดตั้ง">Open Settings → Speech recognition, select OpenThai 2.1 ASR Offline, and follow the setup commands. Download the 3.24 GB model weights separately.</li>
+          <li data-th="เลือกภาษาไทยหรืออังกฤษ กด Check model files แล้วทดสอบคลิปสั้นด้วย Test transcription">Choose Thai or English, select Check model files, and run Test transcription on a short clip.</li>
+          <li data-th="เลือก Use for file transcription เพื่อใช้กับไฟล์ที่นำเข้าและเสียงประชุมหลังหยุดอัด">Select Use for file transcription to apply the engine to imported files and meeting recordings after Stop.</li>
+        </ol>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/main/docs/OPENTHAI_21.md" data-th="ดูไฟล์ที่ต้องใช้และสิทธิ์ของโมเดล">See the required files and model license</a>
       </section>
       <section id="text-models">
         <h2 data-th="ตั้งค่าเกลา แปล และสรุป">Set up text models</h2>
