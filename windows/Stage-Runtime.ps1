@@ -13,3 +13,5 @@ Copy-Item -Path (Join-Path $Packages '*') -Destination $Site -Recurse -Force
 if (-not (Test-Path (Join-Path $Target 'tcl'))) { throw 'Bundled Python has no Tcl/Tk runtime.' }
 python (Join-Path $PSScriptRoot 'license-inventory.py') $Site (Join-Path $Target 'THIRD-PARTY-INVENTORY.json')
 if ($LASTEXITCODE -ne 0) { throw 'Could not inventory the staged Python packages.' }
+python (Join-Path $PSScriptRoot 'native-inventory.py') $PSScriptRoot (Join-Path $Target 'NATIVE-INVENTORY.json')
+if ($LASTEXITCODE -ne 0) { throw 'Could not inventory the staged FFmpeg and Qt files.' }

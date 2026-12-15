@@ -24,6 +24,8 @@ if (-not (Test-Path $Python)) {
 }
 Invoke-Checked $Python @('-c', 'import struct; assert struct.calcsize("P") == 8, "Install 64-bit Python 3.12 for native dictation"')
 Invoke-Checked $Python @('-m', 'pip', 'install', '--index-url', 'https://download.pytorch.org/whl/cpu', 'torch==2.11.0', 'torchaudio==2.11.0')
+# Resolve these runtime wheels from the exact Windows artifacts audited for the offline build.
+Invoke-Checked $Python @('-m', 'pip', 'install', '--force-reinstall', '--no-deps', '--only-binary=:all:', '--require-hashes', '-r', (Join-Path $PSScriptRoot 'qt-wheels.txt'))
 $Requirements = @('-r', (Join-Path $Root 'requirements-windows.txt'))
 if ($Meetings) { $Requirements += @('-r', (Join-Path $Root 'requirements-meetings.txt')) }
 Invoke-Checked $Python (@('-m','pip','install') + $Requirements)

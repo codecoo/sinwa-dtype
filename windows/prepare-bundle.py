@@ -13,6 +13,7 @@ FFMPEG_URL = (
     "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/"
     "autobuild-2026-12-09-12-43/ffmpeg-n8.1.4-6-gb017be31ff-win64-lgpl-shared-8.1.zip"
 )
+FFMPEG_SHA256 = "e049b54216721009e113c226bbe8f9f851fc3110d999cfe35f9dcb8099bcf15b"
 PAXA_FILES = {
     "config.json": "78358f5c3641330c906baa889367943c5d7d145d3c88a234f4112a7b24c4ca4b",
     "model.int8.safetensors": "7eab7579fcf01491119c088eccef7d009095bb6ff877d77f99d11ffaafef001a",
@@ -41,7 +42,7 @@ def main():
                 raise SystemExit(f"Missing model distribution notice: {name}/{notice}")
         shutil.copytree(args.model_source / name, ROOT / "models" / name, dirs_exist_ok=True)
     if not args.skip_ffmpeg:
-        data = download(FFMPEG_URL, "e049b54216721009e113c226bbe8f9f851fc3110d999cfe35f9dcb8099bcf15b")
+        data = download(FFMPEG_URL, FFMPEG_SHA256)
         ffmpeg = ROOT / "windows" / "ffmpeg-x64"
         with ZipFile(io.BytesIO(data)) as archive:
             for member in archive.infolist():
@@ -53,8 +54,10 @@ def main():
         (ffmpeg / "SINWA-SOURCE.txt").write_text(
             "FFmpeg LGPL shared build (n8.1.4-6-gb017be31ff).\n"
             f"Original distribution: {FFMPEG_URL}\n"
+            f"Distribution SHA-256: {FFMPEG_SHA256}\n"
             "FFmpeg source: https://github.com/FFmpeg/FFmpeg/tree/b017be31ff\n"
-            "Build scripts and dependency sources: https://github.com/FFmpeg-Builds/FFmpeg-Builds\n",
+            "Build scripts at the distribution tag: "
+            "https://github.com/FFmpeg-Builds/FFmpeg-Builds/tree/451e14d68f79cb7aa7916ff7f50961fc306ffb1f\n",
             encoding="utf-8",
         )
 

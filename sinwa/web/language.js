@@ -13,6 +13,7 @@ const thai = {
   "Remember on this device": "จำคีย์บนเครื่องนี้",
   "Save on this device": "บันทึกคีย์บนเครื่องนี้",
   "Key saved in the system credential store.": "เก็บคีย์ในที่เก็บข้อมูลรับรองของระบบแล้ว",
+  "The system credential store is temporarily unavailable. Try again or enter your API key.": "ที่เก็บข้อมูลรับรองของระบบยังใช้ไม่ได้ ลองอีกครั้งหรือกรอก API key",
   "The system credential store is unavailable.": "ที่เก็บข้อมูลรับรองของระบบไม่พร้อมใช้งาน",
   "The system credential store could not be read.": "อ่านที่เก็บข้อมูลรับรองของระบบไม่ได้",
   "The system credential store could not save the change.": "บันทึกการเปลี่ยนแปลงในที่เก็บข้อมูลรับรองของระบบไม่ได้",

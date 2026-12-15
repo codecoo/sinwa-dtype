@@ -22,6 +22,7 @@ Source: "..\sinwa\*"; DestDir: "{app}\sinwa"; Flags: recursesubdirs createallsub
 Source: "..\models\paxa\*"; DestDir: "{app}\models\paxa"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "Launch.pyw"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}\windows"; Flags: ignoreversion
+Source: "qt-wheels.txt"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "..\models\community-1\*"; DestDir: "{app}\models\community-1"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "runtime-x64\*"; DestDir: "{app}\windows\runtime-x64"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "__pycache__,*.pyc,\Doc\*,\Lib\test\*,\Tools\*,\include\*,\libs\*"
 Source: "ffmpeg-x64\*"; DestDir: "{app}\windows\ffmpeg-x64"; Flags: recursesubdirs createallsubdirs ignoreversion

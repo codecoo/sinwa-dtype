@@ -59,7 +59,7 @@ class SinwaServer(ThreadingHTTPServer):
         self.provider_keys = {}
         self.provider_keys_lock = threading.Lock()
         self.remembered_provider_keys = set()
-        self.provider_store_loaded = False
+        self.loaded_provider_keys = set()
         self.credential_store = system_store()
 
     def server_close(self):
@@ -209,17 +209,20 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Could not open the product website.")
                     return self.respond(200, {})
             if path == "/api/provider-keys":
+                unavailable = []
                 with self.server.provider_keys_lock:
-                    if self.server.credential_store is not None and not self.server.provider_store_loaded:
-                        for provider in sorted(REMOTE):
-                            if key := self.read_system_key(provider):
-                                self.server.provider_keys.setdefault(provider, key)
-                                self.server.remembered_provider_keys.add(provider)
-                        self.server.provider_store_loaded = True
+                    for provider in sorted(REMOTE.keys() - self.server.loaded_provider_keys):
+                        try:
+                            self.load_system_key(provider)
+                        except ValueError:
+                            unavailable.append(provider)
                     configured = sorted(self.server.provider_keys)
                     remembered = sorted(self.server.remembered_provider_keys)
-                return self.respond(200, {"configured": configured, "remembered": remembered,
-                                          "canRemember": self.server.credential_store is not None})
+                result = {"configured": configured, "remembered": remembered,
+                          "canRemember": self.server.credential_store is not None}
+                if unavailable:
+                    result["unavailable"] = unavailable
+                return self.respond(200, result)
             if path.startswith("/api/provider-key/"):
                 provider = path.rsplit("/", 1)[-1]
                 buffer = io.BytesIO()
@@ -240,9 +243,11 @@ class Handler(BaseHTTPRequestHandler):
                     if store is not None:
                         if key is not None and remember:
                             self.write_system_key(provider, key)
-                        elif provider in self.server.remembered_provider_keys or (
-                                not self.server.provider_store_loaded and self.read_system_key(provider)):
-                            self.write_system_key(provider, None)
+                        else:
+                            self.load_system_key(provider)
+                            if provider in self.server.remembered_provider_keys:
+                                self.write_system_key(provider, None)
+                    self.server.loaded_provider_keys.add(provider)
                     if remember and key is not None:
                         self.server.remembered_provider_keys.add(provider)
                     else:
@@ -577,18 +582,22 @@ class Handler(BaseHTTPRequestHandler):
         if provider not in REMOTE or supplied:
             return supplied
         with self.server.provider_keys_lock:
-            return self.server.provider_keys.get(provider) or (
-                None if self.server.provider_store_loaded else self.read_system_key(provider))
+            self.load_system_key(provider)
+            return self.server.provider_keys.get(provider)
 
-    def read_system_key(self, provider):
+    def load_system_key(self, provider):
+        if provider in self.server.loaded_provider_keys:
+            return
         store = self.server.credential_store
-        if store is None:
-            return None
-        try:
-            key = store.get_password(SERVICE, provider)
-            return key if valid_key(key) else None
-        except Exception:
-            raise ValueError("The system credential store could not be read.") from None
+        if store is not None:
+            try:
+                key = store.get_password(SERVICE, provider)
+            except Exception:
+                raise ValueError("The system credential store could not be read.") from None
+            if valid_key(key):
+                self.server.provider_keys[provider] = key
+                self.server.remembered_provider_keys.add(provider)
+        self.server.loaded_provider_keys.add(provider)
 
     def write_system_key(self, provider, key):
         store = self.server.credential_store

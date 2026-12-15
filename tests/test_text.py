@@ -148,6 +148,31 @@ class TextTests(unittest.TestCase):
         post(second, "/api/provider-key/openai", {"key": None})
         self.assertEqual(store.values, {})
 
+    def test_key_store_read_failure_is_isolated_and_retry_recovers_the_saved_key(self):
+        class Store:
+            locked = True
+
+            def get_password(self, service, provider):
+                if self.locked and provider == "openai":
+                    raise OSError("Key store temporarily locked")
+                return f"fixture-{provider}"
+
+        store = Store()
+        with patch.object(server, "system_store", return_value=store):
+            app = self.start_server(server.Handler)
+
+        def status():
+            request = urllib.request.Request(app + "/api/provider-keys", data=b"",
+                                             headers={"X-Sinwa-Token": server.TOKEN})
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return json.load(response)
+
+        self.assertEqual(status(), {"configured": ["openrouter"], "remembered": ["openrouter"],
+                                    "unavailable": ["openai"], "canRemember": True})
+        store.locked = False
+        self.assertEqual(status(), {"configured": ["openai", "openrouter"], "remembered": ["openai", "openrouter"],
+                                    "canRemember": True})
+
     def test_chinese_script_translation_and_summary_keep_original_quotes(self):
         app = self.start_server(server.Handler)
         original = "张伟确认周五交付，订单金额为1500元。"

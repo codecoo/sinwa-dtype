@@ -1088,10 +1088,9 @@ async function textProvider(opener) {
   const config = {provider, model: $('model').value.trim()};
   if (!config.model) throw new Error(tr("Choose a text model in Settings."));
   if (provider === 'local') return config;
-  await credentialsReady;
   const apiKey = $('provider-key').value.trim();
-  if (!apiKey && !configuredKeys.has(provider)) throw new Error(tr("Enter an API key in Settings."));
   const name = $('provider').selectedOptions[0].textContent;
+  if (!apiKey) await checkSavedKey(provider);
   if (!await confirmAction(tr("Send text to {provider}?", {provider: name}),
     tr("Sinwa will send the text for this task to the selected provider."), {accept: "Send text", opener})) return null;
   return {...config, ...(apiKey ? {apiKey} : {}), allowRemote: true};
@@ -1105,6 +1104,9 @@ let modelListLoaded = false;
 let providerReady = false;
 const configuredKeys = new Set();
 const rememberedKeys = new Set();
+let unavailableKeys = new Set();
+let credentialsReady;
+const credentialUnavailable = "The system credential store is temporarily unavailable. Try again or enter your API key.";
 let canRememberKey = false;
 const keyDrafts = new Map();
 let changingKey = false;
@@ -1299,6 +1301,7 @@ function resetModelList() {
   renderModels();
   const provider = $('provider').value;
   $('model-status').textContent = provider === 'local' ? tr("Load the models installed in Ollama.") :
+    unavailableKeys.has(provider) ? tr(credentialUnavailable) :
     configuredKeys.has(provider) ? tr("Load models or test the connection.") : tr("Enter an API key, then select Load models.");
 }
 
@@ -1313,7 +1316,8 @@ function renderCredential() {
   const saveLabel = canRememberKey && $('remember-provider-key').checked ? "Save on this device" : "Save for this app session";
   $('save-provider-key').dataset.i18n = saveLabel;
   setText('save-provider-key', tr(saveLabel));
-  const keyStatus = rememberedKeys.has(provider) ? "Key saved in the system credential store." :
+  const keyStatus = unavailableKeys.has(provider) ? credentialUnavailable :
+    rememberedKeys.has(provider) ? "Key saved in the system credential store." :
     stored ? "Key saved for this app session." : "No key saved for this provider.";
   setText('credential-status', tr(keyStatus));
 }
@@ -1328,6 +1332,7 @@ async function storeProviderKey(remove) {
   try {
     await credentialsReady;
     const result = await api('/api/provider-key/' + provider, JSON.stringify({key, remember}), {'Content-Type': 'application/json'});
+    unavailableKeys.delete(provider);
     if (result.configured) configuredKeys.add(provider);
     else configuredKeys.delete(provider);
     if (result.remembered) rememberedKeys.add(provider);
@@ -1365,10 +1370,17 @@ function showProvider() {
 }
 
 async function refreshModels() {
-  if ($('provider').value !== 'local') await credentialsReady;
+  if ($('provider').value !== 'local') {
+    await credentialsReady;
+    if (unavailableKeys.has($('provider').value) && !$('provider-key').value.trim()) await refreshCredentials();
+  }
   const provider = $('provider').value;
   const key = $('provider-key').value.trim();
   if (provider !== 'local' && !key && !configuredKeys.has(provider)) {
+    if (unavailableKeys.has(provider)) {
+      setText('model-status', tr(credentialUnavailable));
+      return;
+    }
     $('model-status').textContent = tr("Enter an API key, then select Load models.");
     $('provider-key').focus();
     return;
@@ -1407,16 +1419,31 @@ $('provider-key').oninput = () => {
 $('save-provider-key').onclick = () => storeProviderKey(false);
 $('forget-provider-key').onclick = () => storeProviderKey(true);
 $('remember-provider-key').onchange = renderCredential;
-const credentialsReady = api('/api/provider-keys').then(({configured, remembered = [], canRemember}) => {
-  canRememberKey = Boolean(canRemember);
-  for (const provider of configured) configuredKeys.add(provider);
-  for (const provider of remembered) rememberedKeys.add(provider);
-  $('remember-provider-key').checked = rememberedKeys.has($('provider').value);
-  renderCredential();
-  if (configuredKeys.has($('provider').value) && !modelListLoaded && !$('refresh-models').disabled) resetModelList();
-}).catch(error => {
-  if ($('provider').value !== 'local') setText('credential-status', error.message);
-});
+function refreshCredentials() {
+  if (credentialsReady) return credentialsReady;
+  credentialsReady = api('/api/provider-keys').then(({configured, remembered = [], canRemember, unavailable = []}) => {
+    canRememberKey = Boolean(canRemember);
+    unavailableKeys = new Set(unavailable);
+    for (const provider of configured) configuredKeys.add(provider);
+    for (const provider of remembered) rememberedKeys.add(provider);
+    $('remember-provider-key').checked = rememberedKeys.has($('provider').value);
+    renderCredential();
+    if (configuredKeys.has($('provider').value) && !modelListLoaded && !$('refresh-models').disabled) resetModelList();
+  }).catch(error => {
+    unavailableKeys = new Set(['openai', 'openrouter']);
+    if ($('provider').value !== 'local') setText('credential-status', error.message);
+  }).finally(() => { credentialsReady = null; });
+  return credentialsReady;
+}
+
+async function checkSavedKey(provider) {
+  await credentialsReady;
+  if (unavailableKeys.has(provider)) await refreshCredentials();
+  if (unavailableKeys.has(provider)) throw new Error(tr(credentialUnavailable));
+  if (!configuredKeys.has(provider)) throw new Error(tr("Enter an API key in Settings."));
+}
+
+void refreshCredentials();
 $('refresh-models').onclick = refreshModels;
 $('model-filter').oninput = renderModels;
 $('model-choices').onchange = () => {

@@ -5,6 +5,7 @@ on:
       - 'macos/**'
       - 'sinwa/**'
       - 'requirements*.txt'
+      - 'tests/native_credentials.py'
       - '.github/workflows/macos-preview.yml'
   workflow_dispatch:
 permissions:
@@ -81,3 +82,25 @@ jobs:
           print("Verified installed Paxa transcription")
           PY
           kill -0 "$pid"
+      - name: Verify native Keychain persistence across restarts
+        shell: bash
+        run: |
+          set -euo pipefail
+          credential_test="$PWD/tests/native_credentials.py"
+          resources="$SINWA_MAC_APPLICATIONS/Sinwa Dtype.app/Contents/Resources"
+          keychain="$RUNNER_TEMP/sinwa-native-credentials.keychain-db"
+          old_default=$(security default-keychain -d user | xargs)
+          old_search=$(security list-keychains -d user)
+          password=$(openssl rand -hex 24)
+          security create-keychain -p "$password" "$keychain"
+          restore() {
+            security default-keychain -d user -s "$old_default"
+            python -c 'import shlex, subprocess, sys; subprocess.run(["security", "list-keychains", "-d", "user", "-s", *shlex.split(sys.argv[1])], check=True)' "$old_search"
+            security delete-keychain "$keychain"
+          }
+          trap restore EXIT
+          security list-keychains -d user -s "$keychain"
+          security default-keychain -d user -s "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          cd "$resources"
+          "$(cat python-path)" "$credential_test"

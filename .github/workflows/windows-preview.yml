@@ -82,6 +82,9 @@ jobs:
           $LauncherSmoke = Resolve-Path tests/windows_launcher.py
           $FocusSmoke = Resolve-Path tests/windows_focus.py
           $RecoverySmoke = Resolve-Path tests/windows_webview_recovery.py
+          $CredentialSmoke = Resolve-Path tests/native_credentials.py
+          $InventoryCheck = Resolve-Path windows/native-inventory.py
+          $Inventory = Resolve-Path windows/runtime-x64/NATIVE-INVENTORY.json
           $Target = Join-Path $env:RUNNER_TEMP "sinwa-installed-x64"
           $Setup = Resolve-Path "dist/*-x64-offline-setup.exe"
           $Arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$Target`"")
@@ -104,10 +107,26 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & "$env:PYTHONHOME/python.exe" -X utf8 $RecoverySmoke
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & "$env:PYTHONHOME/python.exe" -X utf8 $CredentialSmoke
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & "$env:PYTHONHOME/python.exe" -X utf8 $InventoryCheck (Join-Path $Target 'windows') $Inventory --verify
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally {
             Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue
             Pop-Location
           }
+          $Hash = (Get-FileHash -Algorithm SHA256 $Setup).Hash.ToLowerInvariant()
+          "$Hash  $(Split-Path -Leaf $Setup)" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SinwaDtype-windows-build-evidence
+          path: |
+            dist/SHA256SUMS.txt
+            windows/runtime-x64/NATIVE-INVENTORY.json
+            windows/runtime-x64/THIRD-PARTY-INVENTORY.json
+            windows/ffmpeg-x64/SINWA-SOURCE.txt
+            windows/qt-wheels.txt
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: SinwaDtype-windows-x64

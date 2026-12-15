@@ -11,6 +11,7 @@ export const simplifiedChinese = {
   "Remember on this device": "在此设备上记住密钥",
   "Save on this device": "保存到此设备",
   "Key saved in the system credential store.": "密钥已存入系统凭据库。",
+  "The system credential store is temporarily unavailable. Try again or enter your API key.": "系统凭据库暂时无法访问。请重试或输入 API 密钥。",
   "The system credential store is unavailable.": "系统凭据库不可用。",
   "The system credential store could not be read.": "无法读取系统凭据库。",
   "The system credential store could not save the change.": "无法保存对系统凭据库的修改。",
