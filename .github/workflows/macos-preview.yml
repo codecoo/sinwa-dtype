@@ -21,7 +21,7 @@ jobs:
           - runner: macos-15-intel
             arch: x86_64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       EXPECTED_ARCH: ${{ matrix.arch }}
     steps:
@@ -45,6 +45,10 @@ jobs:
           set -euo pipefail
           export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
           launcher="$SINWA_MAC_APPLICATIONS/Sinwa Dtype.app/Contents/MacOS/SinwaDtype"
+          if [[ "$EXPECTED_ARCH" == x86_64 ]]; then
+            runtime=$(cat "$SINWA_MAC_APPLICATIONS/Sinwa Dtype.app/Contents/Resources/python-path")
+            "$runtime" -c 'import platform, torch; assert platform.machine() == "x86_64" and torch.__version__.split("+", 1)[0] == "2.15.0"; print("PASS native Intel PyTorch", torch.__version__)'
+          fi
           "$launcher" --check | grep "ready ($EXPECTED_ARCH)"
           "$launcher" > "$RUNNER_TEMP/sinwa-mac.log" 2>&1 &
           pid=$!

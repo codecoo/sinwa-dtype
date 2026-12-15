@@ -17,26 +17,25 @@ support="${SINWA_MAC_SUPPORT:-$HOME/Library/Application Support/SinwaDtype}"
 applications="${SINWA_MAC_APPLICATIONS:-$HOME/Applications}"
 python="${SINWA_MAC_PYTHON:-$(command -v python3.12 || true)}"
 ffmpeg="$(command -v ffmpeg || true)"
-if [[ -z "$python" ]]; then
-  printf '%s\n' 'Install native Python 3.12 from python.org or Homebrew, then run the installer again.' >&2
-  exit 1
-fi
 cpu=x86_64
-requirements=requirements-intel.txt
 if [[ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" == 1 ]]; then
   cpu=arm64
-  requirements=requirements-arm64.txt
-fi
-if ! "$python" -c 'import platform,sys; sys.exit(not (sys.version_info[:2] == (3, 12) and platform.machine() == sys.argv[1]))' "$cpu"; then
-  printf 'Use a native %s build of Python 3.12.\n' "$cpu" >&2
-  exit 1
+  if [[ -z "$python" ]] || ! "$python" -c 'import platform,sys; sys.exit(not (sys.version_info[:2] == (3,12) and platform.machine() == "arm64"))'; then
+    printf '%s\n' 'Install native Apple Silicon Python 3.12 from python.org or Homebrew, then run the installer again.' >&2
+    exit 1
+  fi
 fi
 mkdir -p "$support" "$applications"
 support="$(cd "$support" && pwd -P)"
 applications="$(cd "$applications" && pwd -P)"
-venv="$support/python-3.12-$cpu"
-"$python" -m venv "$venv"
-"$venv/bin/python" -m pip install --only-binary=torch,torchaudio,torchcodec -r "$root/macos/$requirements"
+if [[ "$cpu" == x86_64 ]]; then
+  venv="$support/python-3.12-x86_64-torch-2.15.0"
+  bash "$root/macos/install-intel-runtime.sh" "$support" "$venv" "$root/macos/requirements-intel.txt"
+else
+  venv="$support/python-3.12-$cpu"
+  "$python" -m venv "$venv"
+  "$venv/bin/python" -m pip install --only-binary=torch,torchaudio,torchcodec -r "$root/macos/requirements-arm64.txt"
+fi
 if [[ -z "$ffmpeg" ]] || ! "$ffmpeg" -version >/dev/null 2>&1; then
   "$venv/bin/python" -m pip install --only-binary=:all: imageio-ffmpeg==0.6.0
   executable="$(env -u IMAGEIO_FFMPEG_EXE "$venv/bin/python" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')"
