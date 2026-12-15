@@ -4,7 +4,7 @@ The desktop preview supports macOS 14 Sonoma or later. Both Apple Silicon and In
 
 ## Install from source
 
-Install a native Python 3.12 first. You can use the [macOS universal2 installer from Python.org](https://www.python.org/downloads/release/python-31210/) or Homebrew.
+On Apple Silicon, install native Python 3.12 using the macOS universal2 installer or Homebrew. On Intel, the Sinwa installer downloads a private Python 3.12 environment with PyTorch 2.15.0 from conda-forge. [Python.org installer](https://www.python.org/downloads/release/python-31210/) · [Intel PyTorch packages](https://anaconda.org/conda-forge/pytorch/files)
 
 ```bash
 bash macos/install.sh
@@ -18,7 +18,7 @@ For optional file transcription engines, open **Settings → Speech recognition*
 
 Open **Sinwa Dtype** in Finder and allow microphone access when macOS asks. If access was denied, check **System Settings → Privacy & Security → Microphone** and reopen the app. Dictation and meetings can record from the selected microphone. The keyboard shortcut **Option + Shift + D** is active while Sinwa is focused. In the current source, use **Hold to talk** or **Start / Stop** in Dictation. Windows global hotkeys, the tray and Windows system-output capture are platform-specific.
 
-On Intel, meeting transcription, manual speaker labels and summaries remain available. Automatic speaker identification uses a newer PyTorch build available for Apple Silicon.
+On Intel, meeting transcription, manual speaker labels and summaries are available. Automatic speaker identification is currently included in the Apple Silicon installation.
 
 For a browser that supports screen sharing, quit Sinwa before starting this terminal command. The browser maintains its own local recording history.
 

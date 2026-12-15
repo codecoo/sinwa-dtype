@@ -31,24 +31,36 @@ print(f"Verified Intel conda-forge PyTorch {torch.__version__}")
 PY
 }
 
+lock="$prefix.installing"
+if ! mkdir "$lock"; then
+  printf '%s\n' "The Intel runtime is already being installed. If the earlier installer was interrupted, remove the empty lock directory at $lock and try again." >&2
+  exit 1
+fi
+scratch=
+created=0
+cleanup() {
+  status=$?
+  if [[ -n "$scratch" ]]; then rm -rf "$scratch"; fi
+  if (( status != 0 && created )); then rm -rf "$prefix"; fi
+  rmdir "$lock"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 if [[ ! -e "$prefix" ]]; then
   scratch=$(mktemp -d "$support/.intel-install.XXXXXX")
-  cleanup() {
-    status=$?
-    rm -rf "$scratch"
-    if (( status != 0 )); then rm -rf "$prefix"; fi
-  }
-  trap cleanup EXIT
   archive="$scratch/micromamba.tar.bz2"
   curl --fail --silent --show-error --location --retry 2 --max-time 120 \
     https://conda.anaconda.org/conda-forge/osx-64/micromamba-2.10.0-0.tar.bz2 -o "$archive"
   printf '%s  %s\n' '17b20c4271d65c030a5c86788f5ca86eb575187209f626edabdb8c6a875c6838' "$archive" | shasum -a 256 -c
   tar -xjf "$archive" -C "$scratch" bin/micromamba
   export MAMBA_ROOT_PREFIX="$support/conda-cache"
+  created=1
   "$scratch/bin/micromamba" --no-rc create --yes --prefix "$prefix" --platform osx-64 \
     --override-channels -c https://conda.anaconda.org/conda-forge \
     'python=3.12' "pytorch=2.15.0=$torch_build" "libtorch=2.15.0=$libtorch_build" \
-    'pip=26.3' 'setuptools=84.1.0' 'filelock=4.3.3'
+    'pip=26.3' 'setuptools=84.1.0' 'filelock=4.3.3' 'proxy-tools=0.1.0=pyhd8ed1ab_0'
 fi
 
 verify
