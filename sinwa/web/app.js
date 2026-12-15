@@ -1145,7 +1145,13 @@ function showActiveAsr() {
 }
 showActiveAsr();
 let cacheRequest = 0;
+let clearingCache = false;
 async function updateCacheStats(clear = false) {
+  if (clearingCache) return;
+  if (clear) {
+    clearingCache = true;
+    $('clear-asr-cache').disabled = true;
+  }
   const request = ++cacheRequest;
   try {
     const stats = await api(clear ? '/api/asr/cache/clear' : '/api/asr/cache/stats');
@@ -1157,6 +1163,11 @@ async function updateCacheStats(clear = false) {
     if (request !== cacheRequest) return;
     setText('asr-cache-stats', '');
     if (clear) status(error.message, true);
+  } finally {
+    if (clear) {
+      clearingCache = false;
+      $('clear-asr-cache').disabled = false;
+    }
   }
 }
 $('use-asr-cache').checked = localStorage.getItem('sinwa-asr-cache') !== '0';

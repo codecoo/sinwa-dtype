@@ -5,7 +5,8 @@ import hashlib
 import io
 import shutil
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +22,10 @@ PAXA_FILES = {
 
 
 def download(url, sha256=None, limit=100 * 1024 * 1024):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "SinwaDtype build"}), timeout=90) as response:
+    if urlsplit(url).scheme != "https":
+        raise ValueError("Bundle assets require HTTPS.")
+    request = urllib.request.Request(url, headers={"User-Agent": "SinwaDtype build"})
+    with urllib.request.urlopen(request, timeout=90) as response:  # nosec B310 - HTTPS and pinned archive digest.
         data = response.read(limit + 1)
     if len(data) > limit or (sha256 and hashlib.sha256(data).hexdigest() != sha256):
         raise SystemExit(f"Unexpected download size or SHA-256: {url}")
@@ -48,7 +52,10 @@ def main():
             for member in archive.infolist():
                 _, _, name = member.filename.partition("/")
                 if name and not member.is_dir():
-                    dest = ffmpeg / name
+                    relative = PurePosixPath(name)
+                    if relative.is_absolute() or ".." in relative.parts or ":" in name or "\\" in name:
+                        raise ValueError("Unexpected path in the pinned FFmpeg archive.")
+                    dest = ffmpeg.joinpath(*relative.parts)
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     dest.write_bytes(archive.read(member))
         (ffmpeg / "SINWA-SOURCE.txt").write_text(

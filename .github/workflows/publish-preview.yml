@@ -41,6 +41,8 @@ jobs:
           gh run download "$BUILD" --name SinwaDtype-windows-x64 --dir dist
           test "$(find dist -maxdepth 1 -type f -name '*-x64-offline-setup.exe' | wc -l)" -eq 1
           gh run download "$BUILD" --name SinwaDtype-windows-build-evidence --dir evidence
+          jq -e '.packages | length > 0 and all(.[]; has("advisories") and (.advisories | length == 0))' \
+            evidence/windows/runtime-x64/PYPI-ADVISORY-REPORT.json >/dev/null
           test -f "dist/$installer"
           tr -d '\r' < evidence/dist/SHA256SUMS.txt > dist/SHA256SUMS.txt
           test "$(wc -l < dist/SHA256SUMS.txt)" -eq 1

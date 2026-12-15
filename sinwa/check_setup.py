@@ -4,6 +4,7 @@ import shutil
 import struct
 import subprocess
 import sys
+from importlib import import_module
 
 from .models import bundled_model
 
@@ -26,13 +27,11 @@ def main():
     version = subprocess.check_output([ffmpeg, "-version"], encoding="utf-8", errors="replace", timeout=10).splitlines()[0]
     print(f"PASS Python {sys.version.split()[0]} x64")
     print(f"PASS {version}")
-    import tkinter
-    import pyannote.audio
-    import sounddevice
-    import pystray
     import torch
     from .worker import asr_model, speaker_model
 
+    for module in ("tkinter", "pyannote.audio", "sounddevice", "pystray"):
+        import_module(module)
     asr_model()
     speaker_model()
     print(f"PASS bundled Paxa and pyannote loaded with PyTorch {torch.__version__}")

@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import webbrowser
+from importlib import import_module
 from pathlib import Path
 from platform import machine
 from threading import Thread
@@ -33,10 +34,11 @@ def check_setup(support):
             missing.add(model)
     if missing:
         raise SystemExit("Sinwa setup is incomplete. Run the installer again. Missing: " + ", ".join(sorted(missing)))
-    import poopeyasr  # Check native imports before opening the app.
     import webview
+
+    import_module("poopeyasr")  # Check native imports before opening the app.
     if MacHandler.speaker_labels:
-        import pyannote.audio
+        import_module("pyannote.audio")
 
     return webview
 

@@ -75,8 +75,10 @@ def decoder(root, engine):
 
             model_dir = str(root / "model")
             local = {"local_files_only": True, "trust_remote_code": False}
-            processor = AutoProcessor.from_pretrained(model_dir, **local)
-            model = AutoModelForSpeechSeq2Seq.from_pretrained(model_dir, use_safetensors=True, **local)
+            processor = AutoProcessor.from_pretrained(model_dir, **local)  # nosec B615 - Local-only files.
+            model = AutoModelForSpeechSeq2Seq.from_pretrained(  # nosec B615 - Local-only safetensors.
+                model_dir, use_safetensors=True, **local,
+            )
             yield model, processor
         elif engine == "gemma":
             import litert_lm

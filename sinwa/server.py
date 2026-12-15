@@ -61,6 +61,10 @@ def media_input(path):
     return ["-protocol_whitelist", "file", "-format_whitelist", MEDIA_FORMATS, "-i", str(path)]
 
 
+class UploadCancelled(Exception):
+    """An in-progress request body was closed by the cancel endpoint."""
+
+
 class SinwaServer(ThreadingHTTPServer):
     def __init__(self, address, handler):
         super().__init__(address, handler)
@@ -111,11 +115,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", self.content_policy)
         self.send_header("Referrer-Policy", "no-referrer")
-        self.end_headers()
         try:
+            self.end_headers()
             self.wfile.write(data)
-        except (BrokenPipeError, ConnectionResetError, TimeoutError):
-            pass
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True
 
     def do_GET(self):
         if not self.allowed_host():
@@ -165,13 +169,13 @@ class Handler(BaseHTTPRequestHandler):
         if state is not None:
             with LOCK:
                 if state["cancelled"]:
-                    raise ValueError("ยกเลิกงานแล้ว")
+                    raise UploadCancelled
                 state.update(upload=self.connection, received=0, upload_size=size)
         try:
             while size:
                 chunk = self.rfile.read1(min(size, 1024 * 1024))
                 if state is not None and state["cancelled"]:
-                    raise ValueError("ยกเลิกงานแล้ว")
+                    raise UploadCancelled
                 if not chunk:
                     raise ValueError("รับข้อมูลไม่ครบ")
                 destination.write(chunk)
@@ -183,6 +187,10 @@ class Handler(BaseHTTPRequestHandler):
         except TimeoutError:
             self.close_connection = True
             raise ValueError("รับไฟล์ช้าเกินไป กรุณาเลือกไฟล์และลองอีกครั้ง") from None
+        except OSError:
+            if state is not None and state["cancelled"]:
+                raise UploadCancelled from None
+            raise
         finally:
             if state is not None:
                 with LOCK:
@@ -325,7 +333,7 @@ class Handler(BaseHTTPRequestHandler):
                         upload = job.get("upload")
                         if upload is not None:
                             try:
-                                upload.shutdown(socket.SHUT_RD)
+                                upload.shutdown(socket.SHUT_RDWR)
                             except OSError:
                                 pass
                         process = job.get("process")
@@ -343,6 +351,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/text":
                 return self.run_text_task()
             self.respond(404, {"error": "Not found"})
+        except UploadCancelled:
+            self.close_connection = True
         except (TimeoutError, subprocess.TimeoutExpired):
             self.respond(504, {"error": "หมดเวลาประมวลผล ลองใช้ไฟล์สั้นลงหรือตรวจโมเดล"})
         except ProviderError as error:
@@ -710,10 +720,20 @@ class Handler(BaseHTTPRequestHandler):
             sources = source_rows(request.get("rows"))
             items, rejected, seen = [], 0, set()
             batches = list(chunks(sources))
-            schema = summary_schema(action_only=template == "actions")
+            action_only = template == "actions"
+            schema = summary_schema(action_only=action_only)
+            instruction = (
+                "Extract explicit assignments and commitments. Use kind action for each agreed next step, "
+                "including statements about what someone will do. Preserve the stated owner and deadline. "
+                if action_only else
+                "Use kind action for each explicit assignment or future commitment. Preserve the stated "
+                "owner and deadline. Use decision for an agreed outcome, and discussion for other key points. "
+            )
             for index, batch in enumerate(batches, 1):
                 state.update(stage="summarizing", batch=index, total=len(batches))
-                prompt = {"request": "Write meeting notes from the transcript below.", "transcript": batch}
+                request_description = ("List the explicit action items and commitments in the transcript below."
+                                       if action_only else "Write meeting notes from the transcript below.")
+                prompt = {"request": request_description, "transcript": batch}
                 if emphasis:
                     prompt["emphasis"] = emphasis
                 raw = generate({
@@ -728,8 +748,7 @@ class Handler(BaseHTTPRequestHandler):
                         "Include the owner and deadline in an action only when explicitly stated. "
                         f"{SUMMARY_TEMPLATES[template]}"
                         "Return an empty items list only if the transcript has no information matching the template. "
-                        "Use kind action for each explicit assignment or future commitment. Preserve the stated "
-                        "owner and deadline. Use decision for an agreed outcome, and discussion for other key points. "
+                        f"{instruction}"
                         "For every item copy the source object's row field, not its start time or array index. "
                         "Copy an exact, continuous quote of at least four characters from that same row. "
                         "For example, given row 17 with the text 'I will call at noon', a valid action is "

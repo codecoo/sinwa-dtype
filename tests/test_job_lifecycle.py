@@ -51,10 +51,13 @@ class JobLifecycleTests(unittest.TestCase):
                         time.sleep(0.02)
                     self.assertEqual((status, progress["totalBytes"]), (200, 32))
                     self.assertEqual(self.request("/api/cancel/" + identifier), (200, {}))
-                    response = upload.getresponse()
-                    self.assertEqual(response.status, 400)
-                    self.assertIn("ยกเลิก", json.load(response)["error"])
-                self.assertEqual(self.request(progress_path), (200, {"stage": None}))
+                    with self.assertRaises(ConnectionError):
+                        upload.getresponse()
+                deadline = time.monotonic() + 3
+                while (result := self.request(progress_path)) != (200, {"stage": None}):
+                    if time.monotonic() >= deadline:
+                        self.fail(f"Cancelled upload still occupied the slot: {result}")
+                    time.sleep(0.02)
 
     def test_decode_limit_rejects_partial_pcm_before_speech_recognition(self):
         def decode(state, command, stderr, timeout):

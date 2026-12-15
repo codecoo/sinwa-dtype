@@ -81,7 +81,8 @@ def main():
             )
             action_notes = post("/api/text", task="summary", rows=rows, language="en", template="actions")["items"]
             assert action_notes and all(item["kind"] == "action" and item["row"] == 2 for item in action_notes), (
-                f"Expected the actions-only template to select the synthetic second row. Result: {action_notes}"
+                f"Expected the actions-only template to select the synthetic second row. "
+                f"Result: {action_notes}. Local response: {raw_notes[-1:]}"
             )
             print("PASS polish, English translation, and grounded notes on the configured model")
         finally:

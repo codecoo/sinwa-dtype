@@ -33,7 +33,8 @@ def checked_copy(source, destination, architecture):
             shutil.copyfile(local, target)
         else:
             print(f"Downloading {name}", flush=True)
-            with urllib.request.urlopen(BASE + name, timeout=60) as remote, target.open("wb") as handle:
+            # The HTTPS origin, revision, asset names, sizes, and hashes are fixed above.
+            with urllib.request.urlopen(BASE + name, timeout=60) as remote, target.open("wb") as handle:  # nosec B310
                 remaining = size + 1
                 while remaining:
                     block = remote.read(min(1024 * 1024, remaining))
