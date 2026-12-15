@@ -1,5 +1,24 @@
 # Release verification
 
+## 0.1.19 Preview review
+
+The review follows the Windows and macOS startup paths, the loopback request boundary, file decoding and cancellation, cache lifetime, text-provider consent, and installers. The Windows Preview uses the signed-in GitHub Actions download. Public distribution remains subject to the outstanding source and license evidence below.
+
+| Check | Evidence or outstanding requirement |
+| --- | --- |
+| Source review and regressions | 81 Python tests and 28 Chromium E2E scenarios. Pyflakes reported no findings. Bandit reported zero medium- or high-severity findings after manual review of five calls that use fixed HTTPS paths or local model files. |
+| Upload and processing lifecycle | Tested partial-upload cancellation for audio and text, clearing the job slot, suppressing late text results, and retaining the audio or transcript after cancellation. The progress panel reports received bytes during upload and elapsed time and stage during processing. |
+| Media input and cache | FFmpeg accepts local file inputs from the supported container list. The decoder rejects output at the 256 MiB limit before ASR. Cache clearing invalidates in-flight cache writes and reports the remaining entry count and bytes. |
+| Native credentials and local models | Native key stores, offline Mandarin transcription with two speaker labels, and actual Ollama polish, translation, notes, and actions-only output are verified with test fixtures. |
+| Windows dependency staging | Pillow 13.0.0, pip 26.3, and setuptools 84.1.0 replace affected versions found in the previous installer. The new audit also detected that an older `filelock` was retained from the PyTorch package index, so the final Windows build explicitly installs `filelock` 4.3.3. Staging uses one virtual environment's packages and records the advisory check for each distribution. |
+| Windows installer integrity | CI checks the installed native files against the staged hashes. The publishing workflow verifies the release version, installer hash, and dependency-advisory report against the successful build evidence. |
+| Authenticated cloud generation | Requires a valid OpenAI or OpenRouter account key. The earlier HTTP 401 checks covered rejected keys against the real endpoints. |
+| Real meeting capture | Requires a Windows meeting session with labeled speakers for Teams or Meet. Confirm the microphone and system output separately, then measure DER on the combined recording. The AMI figures below cover annotated audio rather than the conferencing-device path. |
+| Native distribution evidence | Complete corresponding source and notices for the exact FFmpeg and Qt/Chromium dependencies remain open. The artifact inventories binaries and package versions separately. |
+| Intel macOS dependency review | The Intel source install uses PyTorch 2.2.2 for x86_64. The checked PyPI metadata lists advisories for that version, and the newer audited PyTorch version has no official CPython 3.12 Intel macOS wheel. Keep this separate from the Windows dependency results. [PyTorch 2.2.2](https://pypi.org/project/torch/2.2.2/) · [PyTorch 2.15.0 files](https://pypi.org/project/torch/2.15.0/#files) |
+
+[Windows CI](https://github.com/codecoo/sinwa-dtype/actions/runs/49525766524) · [macOS CI](https://github.com/codecoo/sinwa-dtype/actions/runs/49525766504) · [Ollama CI](https://github.com/codecoo/sinwa-dtype/actions/runs/49525766557)
+
 ## Speaker diarization
 
 `sinwa.diarization_benchmark` scores an annotated recording against pyannote Community‑1. It reports missed speech, false alarms, speaker confusion, speaker count, and processing time for both overlap-aware turns and the exclusive turns used to label the transcript. The threshold sweep reuses segmentation and speaker embeddings after the first pass. The reported DER includes overlapping speech and uses a zero-second tolerance around annotation boundaries.

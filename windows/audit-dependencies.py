@@ -16,7 +16,8 @@ def check(package):
     report = {"name": name, "version": version, "pypi_version": public_version}
     url = f"https://pypi.org/pypi/{quote(name, safe='')}/{quote(public_version, safe='')}/json"
     try:
-        with urlopen(url, timeout=15) as response:  # nosec B310 - Fixed PyPI HTTPS host and encoded path segments.
+        # The host is fixed and both variable path segments are percent encoded.
+        with urlopen(url, timeout=15) as response:  # nosec B310
             release = json.load(response)
     except HTTPError as error:
         report["unavailable"] = f"HTTP {error.code}"

@@ -25,7 +25,7 @@ def download(url, sha256=None, limit=100 * 1024 * 1024):
     if urlsplit(url).scheme != "https":
         raise ValueError("Bundle assets require HTTPS.")
     request = urllib.request.Request(url, headers={"User-Agent": "SinwaDtype build"})
-    with urllib.request.urlopen(request, timeout=90) as response:  # nosec B310 - HTTPS and pinned archive digest.
+    with urllib.request.urlopen(request, timeout=90) as response:  # nosec B310
         data = response.read(limit + 1)
     if len(data) > limit or (sha256 and hashlib.sha256(data).hexdigest() != sha256):
         raise SystemExit(f"Unexpected download size or SHA-256: {url}")

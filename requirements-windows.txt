@@ -4,6 +4,7 @@ soundcard==0.4.6
 pystray==0.19.5
 Pillow==13.0.0
 setuptools==84.1.0
+filelock==4.3.3
 pywebview==6.2.1
 PySide6-WebEngine==6.12.1.140
 webrtcvad-wheels==2.0.14
