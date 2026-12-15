@@ -6,28 +6,30 @@ import unicodedata
 
 KINDS = ("discussion", "decision", "action")
 
-SCHEMA = {
-    "type": "object",
-    "properties": {
-        "items": {
-            "type": "array",
-            "maxItems": 10,
+
+def summary_schema(action_only=False):
+    return {
+        "type": "object",
+        "properties": {
             "items": {
-                "type": "object",
-                "properties": {
-                    "kind": {"enum": list(KINDS)},
-                    "text": {"type": "string"},
-                    "row": {"type": "integer"},
-                    "quote": {"type": "string"},
+                "type": "array",
+                "maxItems": 10,
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "kind": {"type": "string", "enum": ["action"] if action_only else list(KINDS)},
+                        "text": {"type": "string", "description": "A concise meeting note"},
+                        "row": {"type": "integer", "minimum": 1, "description": "The row field of the source"},
+                        "quote": {"type": "string", "description": "An exact quote from that source row"},
+                    },
+                    "required": ["kind", "text", "row", "quote"],
+                    "additionalProperties": False,
                 },
-                "required": ["kind", "text", "row", "quote"],
-                "additionalProperties": False,
             },
         },
-    },
-    "required": ["items"],
-    "additionalProperties": False,
-}
+        "required": ["items"],
+        "additionalProperties": False,
+    }
 
 
 def source_rows(rows):

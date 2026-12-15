@@ -25,7 +25,7 @@ from .live_caption import CHUNK_BYTES, CaptionService
 from .providers import REMOTE, ProviderError, available_models, connection_check, installed_models, local_model, ollama_generate, remote_generate, valid_key
 from .windows_loopback import mix_filter
 from .meet_companion import MeetCompanion, extension_origin
-from .meeting_summary import SCHEMA, chunks, source_rows, verified_items
+from .meeting_summary import chunks, source_rows, summary_schema, verified_items
 from .transcript import little_recognized_speech, recording_seconds
 
 WEB = Path(__file__).with_name("web")
@@ -660,10 +660,14 @@ class Handler(BaseHTTPRequestHandler):
             sources = source_rows(request.get("rows"))
             items, rejected, seen = [], 0, set()
             batches = list(chunks(sources))
+            schema = summary_schema(action_only=template == "actions")
             for index, batch in enumerate(batches, 1):
                 state.update(stage="summarizing", batch=index, total=len(batches))
+                prompt = {"request": "Write meeting notes from the transcript below.", "transcript": batch}
+                if emphasis:
+                    prompt["emphasis"] = emphasis
                 raw = generate({
-                    "model": model, "stream": False, "format": SCHEMA,
+                    "model": model, "stream": False, "format": schema,
                     "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 2048},
                     "system": (
                         f"Summarize key discussion points, decisions, and action items in {language_name} "
@@ -673,14 +677,16 @@ class Handler(BaseHTTPRequestHandler):
                         "or numbers. Use discussion for key points without a decision or assignment. "
                         "Include the owner and deadline in an action only when explicitly stated. "
                         f"{SUMMARY_TEMPLATES[template]}"
-                        "If there is no substantive information, return an empty items list. "
+                        "Return an empty items list only if the transcript has no information matching the template. "
                         "Use kind action for each explicit assignment or future commitment. Preserve the stated "
                         "owner and deadline. Use decision for an agreed outcome, and discussion for other key points. "
                         "For every item copy the source object's row field, not its start time or array index. "
-                        "Copy an exact, continuous quote of at least four characters from that same row."
+                        "Copy an exact, continuous quote of at least four characters from that same row. "
+                        "For example, given row 17 with the text 'I will call at noon', a valid action is "
+                        '{"kind":"action","row":17,"text":"Call at noon","quote":"I will call at noon"}. '
+                        "Use the supplied transcript as the only source for your answer."
                     ),
-                    "prompt": json.dumps({"emphasis": emphasis, "transcript": batch} if emphasis else batch,
-                                         ensure_ascii=False),
+                    "prompt": json.dumps(prompt, ensure_ascii=False),
                 })
                 valid, discarded = verified_items(raw, batch)
                 rejected += discarded

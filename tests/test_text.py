@@ -15,7 +15,7 @@ class FakeOllama(BaseHTTPRequestHandler):
         payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
 
         if "format" in payload:
-            rows = json.loads(payload["prompt"])
+            rows = json.loads(payload["prompt"])["transcript"]
             response = json.dumps({"items": [
                 {"kind": "decision", "row": rows[0]["row"], "text": "มติราคา 100 บาท", "quote": "ราคา 100 บาท"},
                 {"kind": "action", "row": rows[0]["row"], "text": "ชำระพรุ่งนี้", "quote": "พรุ่งนี้"},
@@ -55,6 +55,8 @@ class TextTests(unittest.TestCase):
         with patch.object(server.Handler, "generate_text", return_value=json.dumps(response)) as model:
             notes = post(template="actions")
             self.assertEqual([item["kind"] for item in notes["items"]], ["action"])
+            schema = model.call_args.args[0]["format"]
+            self.assertEqual(schema["properties"]["items"]["items"]["properties"]["kind"]["enum"], ["action"])
             notes = post(template="custom", emphasis="Emphasize follow-up dates.")
             prompt = json.loads(model.call_args.args[0]["prompt"])
             self.assertEqual(prompt["emphasis"], "Emphasize follow-up dates.")
@@ -313,7 +315,7 @@ class TextTests(unittest.TestCase):
                 self.assertEqual(result["quote"], item["quote"])
                 self.assertEqual(result["kind"], "discussion")
             self.assertIn("in English", model.call_args.args[0]["system"])
-            self.assertEqual(json.loads(model.call_args.args[0]["prompt"])[0]["speaker"], "Alex")
+            self.assertEqual(json.loads(model.call_args.args[0]["prompt"])["transcript"][0]["speaker"], "Alex")
             model.reset_mock()
             with self.assertRaises(urllib.error.HTTPError) as error:
                 post("unknown")
@@ -335,7 +337,7 @@ class TextTests(unittest.TestCase):
             with urllib.request.urlopen(summary, timeout=5) as response:
                 self.assertEqual(json.load(response), {"items": [], "rejected": 0})
             self.assertGreater(model.call_count, 1)
-            sent = [row for call in model.call_args_list for row in json.loads(call.args[0]["prompt"])]
+            sent = [row for call in model.call_args_list for row in json.loads(call.args[0]["prompt"])["transcript"]]
             self.assertEqual(sent[-1]["row"], len(rows))
             self.assertEqual(len(sent), len(rows))
             model.reset_mock()
