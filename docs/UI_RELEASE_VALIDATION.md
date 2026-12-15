@@ -2,6 +2,8 @@
 
 This work follows the recent Settings and Meetings roadmap. P3 records regression and release checks. The optional enhancements in P2 have separate platform and media checks.
 
+The subsequent [release verification](RELEASE_VERIFICATION.md) records the native credential checks, annotated meeting benchmarks, and evidence from the Windows installer.
+
 | Priority | Implemented in this checkout |
 | --- | --- |
 | P0 | System, Dark, and Light with a custom primary color. Text Models shows the selected model, key status, and independent connection and generation results. Provider HTTP responses distinguish rejected credentials, credits, access, missing resources, and rate limits. Session keys survive renderer reloads. The optional Remember on this device setting selects Windows Credential Manager or macOS Keychain through keyring. A late connection response cannot mark a newly selected model as ready. |

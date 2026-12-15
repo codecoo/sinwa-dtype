@@ -12,14 +12,15 @@ python -m sinwa.diarization_benchmark ES2004a.Mix-Headset.wav ES2004a.rttm \
 
 Measure a known speaker count with `--expected-speakers N` as a separate run. For a Windows installation, use the installed Python runtime from the app directory. Keep audio and RTTM files on the test machine.
 
-The first pass used seconds 30–90 of the public AMI meeting `ES2004a`. The reference had three speakers with 23.21 speaker-seconds in that interval. A speaker-second counts each simultaneous speaker separately. [AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/) · [Pinned RTTM](https://github.com/pyannote/AMI-diarization-setup/blob/67c2d539286e89f68952d5dcf83912bd9f01dfae/only_words/rttms/test/ES2004a.rttm)
+The sample uses seconds 30–90 from two meetings in the AMI test split. `ES2004a` uses the pinned RTTM and `EN2002b` uses the audio and annotations from row 0 of the first SDM test shard. A speaker-second counts each simultaneous speaker separately. [AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/) · [Pinned RTTM](https://github.com/pyannote/AMI-diarization-setup/blob/67c2d539286e89f68952d5dcf83912bd9f01dfae/only_words/rttms/test/ES2004a.rttm) · [Pinned SDM test shard](https://huggingface.co/datasets/diarizers-community/ami/blob/8cdaae2eaf968f3b000b6eb1204ab9b8db006ed0/sdm/test-00000-of-00003.parquet)
 
-| AMI audio source | Overlap-aware DER | Exclusive DER | Exclusive missed / false alarm / confusion |
-| --- | ---: | ---: | --- |
-| Mixed headset mics | 49.01% | 50.84% | 10.793 / 0.020 / 0.987 speaker-seconds |
-| Single room mic | 114.09% | 111.04% | 14.040 / 9.291 / 2.441 speaker-seconds |
+| AMI audio source | Reference speakers | Overlap-aware DER | Exclusive DER | Exclusive missed / false alarm / confusion |
+| --- | ---: | ---: | ---: | --- |
+| ES2004a mixed headset mics | 3 | 49.01% | 50.84% | 10.793 / 0.020 / 0.987 speaker-seconds |
+| ES2004a single room mic | 3 | 114.09% | 111.04% | 14.040 / 9.291 / 2.441 speaker-seconds |
+| EN2002b single room mic | 4 | 61.83% | 63.56% | 12.801 / 1.864 / 6.551 speaker-seconds |
 
-All three thresholds produced the same scores on this excerpt. Community‑1 keeps its default threshold of `0.60`. DER can exceed 100% when the error time exceeds the reference speech time. Most error in the headset sample came from missed speech. The room mic sample also had substantially more false alarms. Validate labeled Thai and mixed-language meetings, including Teams or Meet calls with overlap and room noise, before using these results to estimate accuracy on user recordings.
+All three thresholds produced the same score within each test case. Community‑1 keeps its default threshold of `0.60`. DER can exceed 100% when the error time exceeds the reference speech time. Missed speech was the largest error in all three cases. The ES2004a room mic also had substantially more false alarms than the headset mix. Validate labeled Thai and mixed-language meetings, including Teams or Meet calls with overlap and room noise, before using these results to estimate accuracy on user recordings.
 
 ## Provider and key checks
 

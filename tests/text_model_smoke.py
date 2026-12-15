@@ -22,6 +22,17 @@ def main():
     args = parser.parse_args()
     server.OLLAMA = f"http://127.0.0.1:{args.ollama_port}/api/generate"
     config = {"provider": args.provider, "model": args.model}
+    raw_notes = []
+    if args.provider == "local":
+        generate = server.ollama_generate
+
+        def capture_summary(url, payload, **options):
+            result = generate(url, payload, **options)
+            if "format" in payload:
+                raw_notes.append(result)
+            return result
+
+        server.ollama_generate = capture_summary
     if args.provider != "local":
         name = f"{args.provider.upper()}_API_KEY"
         key = os.environ.get(name)
@@ -64,7 +75,7 @@ def main():
             rows = [{"start": 0, "text": SOURCE}, {"start": 4, "text": TASK}]
             summary = post("/api/text", task="summary", rows=rows, language="en")
             notes = summary["items"]
-            assert notes, "The provider returned no grounded meeting notes."
+            assert notes, f"No grounded notes for the synthetic sample. Validated: {summary}. Local response: {raw_notes}"
             assert any(item["kind"] == "action" and item["row"] == 2 and item["quote"] in TASK for item in notes), (
                 f"Expected an action linked to the synthetic second row. Summary: {summary}"
             )
