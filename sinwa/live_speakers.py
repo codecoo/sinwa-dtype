@@ -22,11 +22,17 @@ def match_speakers(turns, previous, next_id):
                 key = (name, old_name)
                 scores[key] = scores.get(key, 0) + overlap
     assigned = {}
-    used = set()
-    for (name, old_name), overlap in sorted(scores.items(), key=lambda entry: -entry[1]):
-        if overlap >= 0.35 and name not in assigned and old_name not in used:
-            assigned[name] = old_name
-            used.add(old_name)
+    scores = {pair: seconds for pair, seconds in scores.items() if seconds >= 0.35}
+    if scores:
+        from scipy.optimize import linear_sum_assignment
+
+        names = sorted({name for name, _ in scores})
+        old_names = sorted({name for _, name in scores})
+        weights = [[scores.get((name, old_name), 0) for old_name in old_names] for name in names]
+        rows, columns = linear_sum_assignment(weights, maximize=True)
+        for row, column in zip(rows, columns):
+            if weights[row][column] > 0:
+                assigned[names[row]] = old_names[column]
     result = []
     for start, end, name in turns:
         if name not in assigned:
@@ -78,7 +84,8 @@ class LiveSpeakers:
             # Skip label carry-over if a window was skipped or silence broke continuity.
             previous = [turn for turn in self.previous if turn[1] > absolute and turn[0] < start]
             data = np.frombuffer(prior_audio + pcm, dtype="<f4").copy()
-            options = {"num_speakers": self.expected} if self.expected is not None else {}
+            # A short window can contain only some of the meeting's participants.
+            options = {"max_speakers": self.expected} if self.expected is not None else {}
             result = speaker_model()({"waveform": torch.from_numpy(data).unsqueeze(0), "sample_rate": RATE},
                                      **options)
             turns = [(absolute + turn.start, absolute + turn.end, name)
