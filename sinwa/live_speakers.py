@@ -84,7 +84,8 @@ class LiveSpeakers:
             # Skip label carry-over if a window was skipped or silence broke continuity.
             previous = [turn for turn in self.previous if turn[1] > absolute and turn[0] < start]
             data = np.frombuffer(prior_audio + pcm, dtype="<f4").copy()
-            options = {"num_speakers": self.expected} if self.expected is not None else {}
+            # A short window can contain only some of the meeting's participants.
+            options = {"max_speakers": self.expected} if self.expected is not None else {}
             result = speaker_model()({"waveform": torch.from_numpy(data).unsqueeze(0), "sample_rate": RATE},
                                      **options)
             turns = [(absolute + turn.start, absolute + turn.end, name)
