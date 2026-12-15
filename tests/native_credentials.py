@@ -12,8 +12,10 @@ import uuid
 
 
 APPLICATION = """
+import faulthandler
 import sys
 from pathlib import Path
+faulthandler.dump_traceback_later(35)
 from sinwa import server
 
 server.SERVICE, ready = sys.argv[1:]
@@ -24,6 +26,7 @@ def verify(provider, key, payload):
 server.remote_generate = verify
 with server.SinwaServer(('127.0.0.1', 0), server.Handler) as app:
     Path(ready).write_text(str(app.server_port), encoding='ascii')
+    faulthandler.cancel_dump_traceback_later()
     app.serve_forever()
 """
 
@@ -34,7 +37,8 @@ def app_process(service):
         ready = Path(temporary) / "port"
         with subprocess.Popen([sys.executable, "-c", APPLICATION, service, str(ready)]) as child:
             try:
-                for _ in range(150):
+                deadline = time.monotonic() + 50
+                while time.monotonic() < deadline:
                     if child.poll() is not None:
                         raise RuntimeError(f"The test server exited with status {child.returncode}.")
                     if ready.is_file() and (port := ready.read_text(encoding="ascii")):

@@ -1180,6 +1180,28 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await appearanceContext.close();
     console.log('PASS per-provider session key, reload, forget and stale connection result');
 
+    const credentialPage = await browser.newPage();
+    credentialPage.on('pageerror', error => errors.push(error.message));
+    let statusReads = 0;
+    await credentialPage.route('**/api/provider-keys', route => route.fulfill({json: ++statusReads === 1 ?
+      {configured:['openrouter'], remembered:['openrouter'], canRemember:true, unavailable:['openai']} :
+      {configured:['openai', 'openrouter'], remembered:['openai', 'openrouter'], canRemember:true}}));
+    await credentialPage.route('**/api/models', route => {
+      assert.deepEqual(route.request().postDataJSON(), {provider:'openai', apiKey:''});
+      return route.fulfill({json:{models:[{id:'fixture-model', name:'Fixture model'}]}});
+    });
+    await credentialPage.goto(baseUrl);
+    await credentialPage.locator('[data-panel=settings]').click();
+    await credentialPage.waitForFunction(() => document.querySelector('#credential-status').textContent.includes('Key saved'));
+    await credentialPage.locator('#provider').selectOption('openai');
+    assert.match(await credentialPage.locator('#credential-status').textContent(), /temporarily unavailable/);
+    await credentialPage.locator('#refresh-models').click();
+    await credentialPage.locator('#model-choices option[value="fixture-model"]').waitFor({state:'attached'});
+    assert.equal(await credentialPage.locator('#provider-key').inputValue(), '');
+    assert.equal(statusReads, 2);
+    await credentialPage.close();
+    console.log('PASS locked credential is retried without asking for an already saved key');
+
     const queueContext = await browser.newContext({permissions:['microphone']});
     const queuePage = await queueContext.newPage();
     queuePage.on('pageerror', error => errors.push(error.message));

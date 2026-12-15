@@ -102,5 +102,7 @@ jobs:
           security list-keychains -d user -s "$keychain"
           security default-keychain -d user -s "$keychain"
           security unlock-keychain -p "$password" "$keychain"
+          export PYTHONUTF8=1 PYTHONNOUSERSITE=1 HF_HUB_OFFLINE=1
+          export PYTHAINLP_DATA="$SINWA_MAC_SUPPORT/pythainlp"
           cd "$resources"
           "$(cat python-path)" "$credential_test"

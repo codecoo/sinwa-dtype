@@ -29,8 +29,7 @@ jobs:
           curl -fsSL --retry 3 --max-time 180 -o "$archive" \
             https://github.com/ollama/ollama/releases/download/v0.40.22/ollama-linux-amd64.tar.zst
           printf '%s  %s\n' '6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2' "$archive" | sha256sum --check
-          tar --zstd -tf "$archive" | awk '/^bin\/ollama$|^lib\/ollama\/libggml[^/]+\.so(\.|$)/' > "$runtime/cpu-files"
-          tar --zstd -xf "$archive" -C "$runtime" --files-from="$runtime/cpu-files"
+          tar --zstd -xf "$archive" -C "$runtime"
           rm "$archive"
           export OLLAMA_HOST=127.0.0.1:11491 OLLAMA_MODELS="$runtime/models" OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1
           "$runtime/bin/ollama" serve > "$runtime/ollama.log" 2>&1 &

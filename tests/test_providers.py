@@ -6,10 +6,21 @@ from unittest.mock import patch
 from sinwa.meeting_detection import classify_titles
 from sinwa.providers import (EMPTY_TEXT_RESPONSE, OLLAMA_FAILED, OLLAMA_INVALID, OLLAMA_MEMORY, OLLAMA_MISSING_MODEL,
                              OLLAMA_TIMEOUT, OLLAMA_UNREACHABLE, OLLAMA_UNSUPPORTED, available_models,
-                             ProviderError, connection_check, installed_models, local_model, ollama_generate, remote_generate)
+                             ProviderError, connection_check, installed_models, local_model, ollama_generate, read_json,
+                             remote_generate)
 
 
 class ProviderTests(unittest.TestCase):
+    def test_remote_proxy_support_does_not_route_loopback_ollama_through_a_proxy(self):
+        with patch("urllib.request.getproxies", return_value={"https": "http://configured-proxy:3128"}), \
+                patch("urllib.request.build_opener") as make_opener:
+            make_opener.return_value.open.return_value.__enter__.return_value.read.return_value = b"{}"
+            read_json("https://openrouter.ai/api/v1/key", secret="fixture-api-key")
+            remote_proxy = make_opener.call_args.args[0]
+            self.assertEqual(remote_proxy.proxies, {"https": "http://configured-proxy:3128"})
+            read_json("http://127.0.0.1:11434/api/tags")
+            self.assertEqual(make_opener.call_args.args[0].proxies, {})
+
     def test_remote_http_status_distinguishes_key_quota_and_permissions(self):
         for status, code in ((401, "key_rejected"), (402, "quota"), (403, "access_denied"), (429, "rate_limit")):
             with self.subTest(status=status), patch("sinwa.providers.read_json",

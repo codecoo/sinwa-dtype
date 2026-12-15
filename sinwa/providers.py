@@ -55,7 +55,9 @@ def read_json(url, payload=None, *, secret=None, timeout=180):
     if secret:
         headers["Authorization"] = f"Bearer {secret}"
     data = json.dumps(payload).encode() if payload is not None else None
-    client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+    # Remote providers use the system network settings. Ollama stays on loopback.
+    proxy = urllib.request.ProxyHandler() if secret else urllib.request.ProxyHandler({})
+    client = urllib.request.build_opener(proxy, NoRedirect())
     with client.open(urllib.request.Request(url, data=data, headers=headers), timeout=timeout) as response:
         limit = 4 * 1024 * 1024
         body = response.read(limit + 1)
