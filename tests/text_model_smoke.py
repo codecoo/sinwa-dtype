@@ -62,10 +62,11 @@ def main():
                 "Expected an English translation preserving the amount."
             )
             rows = [{"start": 0, "text": SOURCE}, {"start": 4, "text": TASK}]
-            notes = post("/api/text", task="summary", rows=rows, language="en")["items"]
+            summary = post("/api/text", task="summary", rows=rows, language="en")
+            notes = summary["items"]
             assert notes, "The provider returned no grounded meeting notes."
-            assert any(item["kind"] == "action" and item["quote"] in TASK for item in notes), (
-                "Expected the action item linked to an exact transcript quote."
+            assert any(item["kind"] == "action" and item["row"] == 2 and item["quote"] in TASK for item in notes), (
+                f"Expected an action linked to the synthetic second row. Summary: {summary}"
             )
             print("PASS polish, English translation, and grounded notes on the configured model")
         finally:

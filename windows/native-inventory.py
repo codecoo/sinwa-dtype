@@ -38,6 +38,8 @@ def write_inventory(windows, target):
         "ffmpeg_build_configuration": ffmpeg.stdout.strip(),
         "ffmpeg_source_notice_sha256": digest(ffmpeg_root / "SINWA-SOURCE.txt"),
         "qt_wheel_pins_sha256": digest(windows / "qt-wheels.txt"),
+        "qt_license_sha256": {f"licenses/{name}": digest(windows / "licenses" / name)
+                               for name in ("LGPL-3.0-only.txt", "GPL-3.0-only.txt")},
     }
     target.write_text(json.dumps(inventory, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
@@ -55,6 +57,9 @@ def verify_inventory(windows, expected):
                       (windows / "qt-wheels.txt", "qt_wheel_pins_sha256")):
         if digest(path) != inventory[key]:
             raise ValueError(f"Installed source notice or wheel lock differs: {path.name}.")
+    for path, sha in inventory["qt_license_sha256"].items():
+        if digest(windows / path) != sha:
+            raise ValueError(f"Installed Qt license differs: {path}.")
     return sum(len(files) for files in actual.values())
 
 

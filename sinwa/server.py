@@ -674,8 +674,10 @@ class Handler(BaseHTTPRequestHandler):
                         "Include the owner and deadline in an action only when explicitly stated. "
                         f"{SUMMARY_TEMPLATES[template]}"
                         "If there is no substantive information, return an empty items list. "
-                        "For every item copy the source row number and an exact quote of at least four "
-                        "characters from that row. Use kind discussion, decision, or action."
+                        "Use kind action for each explicit assignment or future commitment. Preserve the stated "
+                        "owner and deadline. Use decision for an agreed outcome, and discussion for other key points. "
+                        "For every item copy the source object's row field, not its start time or array index. "
+                        "Copy an exact, continuous quote of at least four characters from that same row."
                     ),
                     "prompt": json.dumps({"emphasis": emphasis, "transcript": batch} if emphasis else batch,
                                          ensure_ascii=False),

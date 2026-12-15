@@ -1,0 +1,47 @@
+# Release verification
+
+## Speaker diarization
+
+`sinwa.diarization_benchmark` scores an annotated recording against pyannote Community‑1. It reports missed speech, false alarms, speaker confusion, speaker count, and processing time for both overlap-aware turns and the exclusive turns used to label the transcript. The threshold sweep reuses segmentation and speaker embeddings after the first pass. The reported DER includes overlapping speech and uses a zero-second tolerance around annotation boundaries.
+
+```sh
+python -m sinwa.diarization_benchmark ES2004a.Mix-Headset.wav ES2004a.rttm \
+  --start 30 --duration 60 --threshold 0.55 --threshold 0.60 --threshold 0.65 \
+  --output speaker-results.json
+```
+
+Measure a known speaker count with `--expected-speakers N` as a separate run. For a Windows installation, use the installed Python runtime from the app directory. Keep audio and RTTM files on the test machine.
+
+The first pass used seconds 30–90 of the public AMI meeting `ES2004a`. The reference had three speakers with 23.21 speaker-seconds in that interval. A speaker-second counts each simultaneous speaker separately. [AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/) · [Pinned RTTM](https://github.com/pyannote/AMI-diarization-setup/blob/67c2d539286e89f68952d5dcf83912bd9f01dfae/only_words/rttms/test/ES2004a.rttm)
+
+| AMI audio source | Overlap-aware DER | Exclusive DER | Exclusive missed / false alarm / confusion |
+| --- | ---: | ---: | --- |
+| Mixed headset mics | 49.01% | 50.84% | 10.793 / 0.020 / 0.987 speaker-seconds |
+| Single room mic | 114.09% | 111.04% | 14.040 / 9.291 / 2.441 speaker-seconds |
+
+All three thresholds produced the same scores on this excerpt. Community‑1 keeps its default threshold of `0.60`. DER can exceed 100% when the error time exceeds the reference speech time. Most error in the headset sample came from missed speech. The room mic sample also had substantially more false alarms. Validate labeled Thai and mixed-language meetings, including Teams or Meet calls with overlap and room noise, before using these results to estimate accuracy on user recordings.
+
+## Provider and key checks
+
+Windows and macOS CI exercise the native credential backend with a uniquely named synthetic key. The check saves it through the installed app, starts a fresh process to read and use it against a fixture, clears it, and starts another fresh process to check removal. macOS uses a temporary Keychain on the CI runner. The browser regression covers a temporary Keychain or Credential Manager read failure without prompting for an already saved key when the store recovers.
+
+The Ollama job uses an official runner and `qwen2.5:3b` on CPU. The test queries the catalogue and runs polish, English translation, and grounded meeting notes with synthetic inputs. Run the same test against a user-configured cloud model by setting the appropriate API key in the environment of a trusted machine. The script sends only its built-in sample text.
+
+```sh
+python -m tests.text_model_smoke --provider local --model qwen2.5:3b
+python -m tests.text_model_smoke --provider openrouter --model openrouter/free
+```
+
+OpenAI uses `OPENAI_API_KEY` and the model selected in that account. OpenRouter uses `OPENROUTER_API_KEY`. A rejected-key check can establish reachability and error handling. A valid account is required to check generation and account-specific limits.
+
+## Windows distribution evidence
+
+The Windows workflow publishes a separate `SinwaDtype-windows-build-evidence` artifact. It contains the installer SHA‑256, the audited wheel pins, the package and native file inventories, the FFmpeg source notice, and the Qt LGPL/GPL texts. The native inventory is compared against files from a clean installation before the installer artifact is uploaded. [Windows Actions](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml)
+
+| Item | Evidence and remaining review |
+| --- | --- |
+| FFmpeg | The pinned archive identifies revision `b017be31ff`. The inventory records FFmpeg's actual build configuration. Match enabled native libraries, patches, and build material against the sources for the exact distribution. [Pinned build recipes](https://github.com/FFmpeg-Builds/FFmpeg-Builds/tree/451e14d68f79cb7aa7916ff7f50961fc306ffb1f) |
+| Qt and Shiboken | All four Windows wheels are SHA‑256 pinned. The inspected `.dist-info/licenses` directories carried the Qt Commercial text. Sinwa preserves those files and includes the LGPLv3 and referenced GPLv3 texts published with PySide 6.12.1. Confirm license and source coverage for each included Qt module and native dependency. [PySide source at 6.12.1](https://code.qt.io/cgit/pyside/pyside-setup.git/tree/?h=v6.12.1) |
+| Qt WebEngine and Chromium | The inspected wheel's native library contains `Chrome/140.0.7339.264`. Match the Qt WebEngine integration revision, complete Chromium third-party notices, and corresponding source and build instructions to that binary before public distribution. [Qt WebEngine Chromium repository](https://code.qt.io/cgit/qt/qtwebengine-chromium.git/) |
+
+The file evidence identifies the binaries that shipped in the test installer. Public distribution review still needs the complete corresponding materials and applicable LGPL replacement terms for those binaries. [Third-party notices](../THIRD_PARTY_NOTICES.md)
