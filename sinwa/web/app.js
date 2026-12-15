@@ -733,6 +733,7 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
           $('save-tracks').hidden = true;
           const supplements = Promise.all([Promise.all(tracks.map(track => track.done)), nativeTrack]).then(async ([blobs, output]) => {
             if (recordingFile !== captured) return;
+            const microphone = captured;
             if (output.available) {
               recordingLoopback = {id: entry.outputSession, started: entry.started};
               $('save-native-audio').hidden = false;
@@ -754,7 +755,10 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
             else if (entry.outputSession && !output.available) {
               setText('meeting-capture-warning', tr("No Windows output was captured. Check the speaker device and try again."));
             }
-            recordingTracks = mixedAudio ? blobs.slice(0, 2) : [];
+            recordingTracks = mixedAudio ? blobs.slice(0, 2) : recordingLoopback?.mixed ? [microphone] : [];
+            for (const option of $('save-tracks').options) {
+              if (option.value) option.disabled = !recordingTracks[Number(option.value) - 1]?.size;
+            }
             $('save-tracks').hidden = !recordingTracks.some(blob => blob?.size);
             if (video) {
               const blob = blobs.at(-1);

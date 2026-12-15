@@ -137,6 +137,7 @@ export const simplifiedChinese = {
   "Shared audio": "共享音频",
   "Save recording": "保存录音",
   "Save Windows audio track": "保存 Windows 音轨",
+  "Windows system audio was silent. Check the meeting app's speaker device. The microphone recording is still available.": "未录到 Windows 系统声音。请检查会议应用的扬声器设置。麦克风录音仍可使用。",
   "Save screen video": "保存屏幕录像",
   "Transcribe recording": "转录录音",
   "Save the current files before starting another recording.": "开始新录音之前，请保存当前文件。",

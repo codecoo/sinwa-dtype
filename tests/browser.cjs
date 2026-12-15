@@ -653,6 +653,11 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
       desktopPage.waitForEvent('download'), desktopPage.locator('#save-native-audio').click(),
     ]);
     assert.match(windowsTrack.suggestedFilename(), /windows-audio[.]wav$/);
+    assert.equal(await desktopPage.locator('#save-tracks option[value="2"]').isDisabled(), true);
+    const [microphoneTrack] = await Promise.all([
+      desktopPage.waitForEvent('download'), desktopPage.locator('#save-tracks').selectOption('1'),
+    ]);
+    assert.match(microphoneTrack.suggestedFilename(), /^microphone[.](webm|m4a)$/);
     assert.equal(automaticSummary.provider, 'local');
     assert.equal(automaticSummary.model, 'typhoon:latest');
     assert.equal(automaticSummary.task, 'summary');

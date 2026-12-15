@@ -62,7 +62,7 @@ def main():
             "FFmpeg LGPL shared build (n8.1.4-6-gb017be31ff).\n"
             f"Original distribution: {FFMPEG_URL}\n"
             f"Distribution SHA-256: {FFMPEG_SHA256}\n"
-            "FFmpeg source: https://github.com/FFmpeg/FFmpeg/tree/b017be31ff\n"
+            "FFmpeg source: https://github.com/FFmpeg/FFmpeg/tree/b017be31ff4553d6f20b0b50eaa4fb4405a0855b\n"
             "Build scripts at the distribution tag: "
             "https://github.com/FFmpeg-Builds/FFmpeg-Builds/tree/451e14d68f79cb7aa7916ff7f50961fc306ffb1f\n",
             encoding="utf-8",

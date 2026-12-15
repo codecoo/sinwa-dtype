@@ -37,9 +37,12 @@ def write_inventory(windows, target):
         "native_sha256": native_files(windows),
         "ffmpeg_build_configuration": ffmpeg.stdout.strip(),
         "ffmpeg_source_notice_sha256": digest(ffmpeg_root / "SINWA-SOURCE.txt"),
+        "ffmpeg_license_sha256": digest(ffmpeg_root / "LICENSE.txt"),
         "qt_wheel_pins_sha256": digest(windows / "qt-wheels.txt"),
-        "qt_license_sha256": {f"licenses/{name}": digest(windows / "licenses" / name)
-                               for name in ("LGPL-3.0-only.txt", "GPL-3.0-only.txt")},
+        "qt_license_sha256": {
+            f"licenses/{name}": digest(windows / "licenses" / name)
+            for name in ("CHROMIUM-LICENSE.txt", "LGPL-2.1.txt", "LGPL-3.0-only.txt", "GPL-3.0-only.txt", "SOURCES.txt")
+        },
     }
     target.write_text(json.dumps(inventory, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
@@ -54,6 +57,7 @@ def verify_inventory(windows, expected):
     if differences:
         raise ValueError("Installed native files differ from the staged build: " + ", ".join(sorted(differences)))
     for path, key in ((windows / "ffmpeg-x64" / "SINWA-SOURCE.txt", "ffmpeg_source_notice_sha256"),
+                      (windows / "ffmpeg-x64" / "LICENSE.txt", "ffmpeg_license_sha256"),
                       (windows / "qt-wheels.txt", "qt_wheel_pins_sha256")):
         if digest(path) != inventory[key]:
             raise ValueError(f"Installed source notice or wheel lock differs: {path.name}.")

@@ -11,6 +11,7 @@ from pathlib import Path
 
 RATE = 16_000
 LEASE_SECONDS = 12
+SILENT_OUTPUT = "Windows system audio was silent. Check the meeting app's speaker device. The microphone recording is still available."
 
 
 @dataclass
@@ -22,6 +23,7 @@ class OutputRecording:
     heartbeat: float = field(default_factory=time.monotonic)
     started: int = 0
     frames: int = 0
+    has_signal: bool = False
     error: str = ""
 
 
@@ -65,11 +67,15 @@ class WindowsLoopback:
                     block = source.record(numframes=4800)
                     if recording.stopped.is_set() or time.monotonic() - recording.heartbeat >= LEASE_SECONDS:
                         break
+                    if not len(block):
+                        continue
                     if not recording.started:
                         recording.started = int(time.time() * 1000 - len(block) / 48)
                     mono = resample_poly(np.asarray(block).mean(axis=1), 1, 3)
                     pcm = (np.clip(np.nan_to_num(mono), -1, 1) * 32767).astype("<i2")
                     stream.writeframesraw(pcm.tobytes())
+                    if not recording.has_signal:
+                        recording.has_signal = bool(np.any(pcm))
                     recording.frames += pcm.size
         except Exception:
             recording.error = "Windows system audio stopped. The microphone recording is still available."
@@ -95,12 +101,13 @@ class WindowsLoopback:
             with self.lock:
                 self.recordings.pop(identifier, None)
             return {"available": False}
-        return {"available": bool(recording.frames), "error": recording.error}
+        error = recording.error or (SILENT_OUTPUT if recording.frames and not recording.has_signal else "")
+        return {"available": recording.has_signal, "error": error}
 
     def track(self, identifier):
         with self.lock:
             recording = self.recordings.get(identifier)
-            if not recording or not recording.finished.is_set() or not recording.frames or not recording.path.is_file():
+            if not recording or not recording.finished.is_set() or not recording.has_signal or not recording.path.is_file():
                 raise ValueError("The Windows audio track is no longer available.")
             return recording
 

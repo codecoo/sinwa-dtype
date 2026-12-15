@@ -1,22 +1,25 @@
 from array import array
+from contextlib import nullcontext
+from importlib.util import find_spec
 import math
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 from types import SimpleNamespace
 import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import wave
 
 from sinwa.live_speakers import match_speakers
 from sinwa.meeting_detection import MeetingWindows, meeting_candidates
 from sinwa.server import Handler, SinwaServer, TOKEN
 from sinwa.windows_clipboard import ClipboardHistory, CF_DIB, CF_HDROP, CF_UNICODETEXT, WindowsClipboard
-from sinwa.windows_loopback import mix_filter
+from sinwa.windows_loopback import OutputRecording, SILENT_OUTPUT, WindowsLoopback, mix_filter
 
 
 class FeatureBacklogTests(unittest.TestCase):
@@ -64,6 +67,41 @@ class FeatureBacklogTests(unittest.TestCase):
         self.assertIn("adelay=360:all=1", mix_filter(360))
         self.assertIn("atrim=start=0.400", mix_filter(-400))
         self.assertTrue(mix_filter(0).endswith("duration=first"))
+
+    def test_windows_capture_distinguishes_silent_and_audible_system_tracks(self):
+        if not find_spec("scipy"):
+            self.skipTest("Loopback resampling requires the audio dependencies.")
+        import numpy as np
+
+        loopback = WindowsLoopback()
+        self.addCleanup(loopback.close)
+        for signal in (False, True):
+            with self.subTest(signal=signal):
+                recording = OutputRecording(str(signal), Path(loopback.folder.name) / f"{signal}.wav")
+                loopback.recordings[recording.name] = recording
+                block = np.full((4800, 2), 0.1 if signal else 0.0)
+
+                def record_blocks():
+                    for frames in (np.empty((0, 2)), block):
+                        yield frames
+                    recording.stopped.set()
+                    yield block
+
+                # WASAPI can return frames containing only silence if the meeting plays on another device.
+                blocks = record_blocks()
+                source = SimpleNamespace(record=lambda **options: next(blocks))
+                device = SimpleNamespace(recorder=lambda **options: nullcontext(source))
+                soundcard = SimpleNamespace(default_speaker=lambda: SimpleNamespace(id="output"),
+                                            get_microphone=lambda **options: device)
+                with patch.dict(sys.modules, {"soundcard": soundcard}):
+                    loopback.capture(recording)
+                self.assertEqual(recording.frames, 1600)
+                self.assertEqual(loopback.stop(recording.name), {"available": signal, "error": "" if signal else SILENT_OUTPUT})
+                if signal:
+                    self.assertEqual(loopback.track(recording.name).path, recording.path)
+                else:
+                    with self.assertRaises(ValueError):
+                        loopback.track(recording.name)
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg is required to test meeting audio")
     def test_desktop_mix_returns_both_aligned_tracks_in_a_playable_file(self):

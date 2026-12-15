@@ -185,6 +185,7 @@ const thai = {
   "Windows system audio is unavailable in this installation.": "ชุดติดตั้งนี้ใช้การอัดเสียงระบบ Windows ไม่ได้",
   "The Windows audio track is no longer available.": "ไม่พบแทร็กเสียง Windows แล้ว",
   "Windows system audio stopped. The microphone recording is still available.": "การอัดเสียง Windows หยุด แต่เสียงไมค์ยังใช้งานได้",
+  "Windows system audio was silent. Check the meeting app's speaker device. The microphone recording is still available.": "ไม่ได้ยินเสียงระบบ Windows ตรวจสอบอุปกรณ์ลำโพงในแอปประชุม ไฟล์เสียงไมค์ยังใช้งานได้",
   "Windows system audio did not finish in time.": "การปิดไฟล์เสียง Windows ใช้เวลานานเกินกำหนด",
 
   "Windows clipboard history": "ประวัติคลิปบอร์ด Windows",

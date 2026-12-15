@@ -1,0 +1,22 @@
+Windows native build references
+
+FFmpeg x64 LGPL shared, n8.1.4-6-gb017be31ff
+See ../ffmpeg-x64/LICENSE.txt and ../ffmpeg-x64/SINWA-SOURCE.txt.
+FFmpeg source https://github.com/FFmpeg/FFmpeg/tree/b017be31ff4553d6f20b0b50eaa4fb4405a0855b
+Downstream build recipes https://github.com/FFmpeg-Builds/FFmpeg-Builds/tree/451e14d68f79cb7aa7916ff7f50961fc306ffb1f
+
+PySide and Shiboken 6.12.1
+Wheel pins are recorded in ../qt-wheels.txt. Installed wheels retain their notices.
+PySide sources https://code.qt.io/cgit/pyside/pyside-setup.git/tree/?h=v6.12.1
+Qt 6.12.1 module sources https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/
+
+PySide6-WebEngine 6.12.1.140
+The pinned Windows DLL contains Qt WebEngine 6.140.0, Chromium 140.0.7339.264,
+and Chromium security patch level 157.0.8103.50. These versions match:
+Qt WebEngine https://github.com/qt/qtwebengine/tree/e081473af432e2b09d17caa3ca3bffd45992a0bd
+Chromium submodule https://github.com/qt/qtwebengine-chromium/tree/e2b413ea3e2dc3c533335e12297abfda95b26cfa
+CHROMIUM-LICENSE.txt and LGPL-2.1.txt are from that Chromium submodule.
+
+These references identify upstream versions. Complete corresponding build
+inputs and third-party notices for the redistributed binaries require
+confirmation from the publishers.

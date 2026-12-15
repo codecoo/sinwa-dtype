@@ -20,6 +20,8 @@ def main():
     parser.add_argument("--model", required=True)
     parser.add_argument("--ollama-port", type=int, default=11434)
     args = parser.parse_args()
+    if not args.model.strip():
+        parser.error("Choose a model ID for this check.")
     server.OLLAMA = f"http://127.0.0.1:{args.ollama_port}/api/generate"
     config = {"provider": args.provider, "model": args.model}
     raw_notes = []

@@ -1,4 +1,4 @@
-name: Ollama text workflow
+name: Text model workflow
 on:
   push:
     paths:
@@ -8,10 +8,23 @@ on:
       - 'tests/text_model_smoke.py'
       - '.github/workflows/ollama-smoke.yml'
   workflow_dispatch:
+    inputs:
+      provider:
+        description: Provider to test with synthetic text
+        type: choice
+        default: local
+        options:
+          - local
+          - openai
+          - openrouter
+      model:
+        description: Model ID for the selected online provider
+        type: string
 permissions:
   contents: read
 jobs:
   ollama:
+    if: github.event_name == 'push' || inputs.provider == 'local'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -44,3 +57,22 @@ jobs:
           model=qwen3:4b-instruct-2507-q4_K_M
           "$runtime/bin/ollama" pull "$model"
           PYTHONPATH="$PWD" python tests/text_model_smoke.py --provider local --model "$model" --ollama-port 11491
+  online:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.provider != 'local'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: provider-smoke
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check authenticated model discovery, polish, translation, and meeting notes
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          MODEL: ${{ inputs.model }}
+          OPENAI_API_KEY: ${{ inputs.provider == 'openai' && secrets.OPENAI_API_KEY || '' }}
+          OPENROUTER_API_KEY: ${{ inputs.provider == 'openrouter' && secrets.OPENROUTER_API_KEY || '' }}
+        run: PYTHONPATH="$PWD" python tests/text_model_smoke.py --provider "$PROVIDER" --model "$MODEL"
