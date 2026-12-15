@@ -19,6 +19,8 @@
 
 **0.1.17 Preview** adds optional OpenThai 2.1 Offline transcription for files and meetings. Find the Windows x64 installer and SHA-256 checksum under [GitHub Releases](https://github.com/codecoo/sinwa-dtype/releases). macOS installation uses the source installer.
 
+**0.1.18 Preview** adds optional Mandarin transcription with Whisper Small, a meeting import queue and editable notes with links to transcript excerpts, and settings for appearance and provider credentials. Speaker labels use the combined overlap of each speaker's turns. [Preview validation](docs/UI_RELEASE_VALIDATION.md)
+
 ## Everyday workflows
 
 - **Dictate.** Hold the mic button to talk, then release it to finish. Select **Start / Stop** if you prefer a toggle. The current Windows source also supports **Ctrl+Alt+D** across apps and **Ctrl+Alt+Esc** to cancel.
@@ -26,7 +28,7 @@
 - **Polish, translate, and summarize.** Pick Ollama or connect OpenAI or OpenRouter under **Settings → Text models**. **Test translation** checks sample output before you use your own text.
 - **Tune recognition.** Start with Paxa int8. Windows Dictation can trim non-speech at the edges and reduce background audio during long pauses while preserving the timing. For file transcription, test installed alternatives in **Settings → Speech recognition**.
 
-### Mandarin in the development version
+### Mandarin in 0.1.18 Preview
 
 Install **Whisper Small** under **Settings → Speech recognition**. In **Meetings**, choose **Mandarin (Whisper Small)** or **Detect automatically (Whisper Small)**. In **Dictation**, choose **Mandarin (Whisper Small)** in the in-app speech selector and use the mic button. The transcript appears after recording stops. For other imported audio, select Whisper Small and Chinese under **Settings → Speech recognition**.
 

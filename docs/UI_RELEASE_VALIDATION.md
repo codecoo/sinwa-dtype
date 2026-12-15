@@ -1,4 +1,4 @@
-# Settings and Meetings validation
+# 0.1.18 Preview validation
 
 This work follows the recent Settings and Meetings roadmap. P3 records regression and release checks. The optional enhancements in P2 have separate platform and media checks.
 
@@ -9,9 +9,11 @@ This work follows the recent Settings and Meetings roadmap. P3 records regressio
 | P2 | Microphone-only recording supports Pause and Resume when live captions are off. The elapsed display excludes pauses and the configured recording limit still applies to the wall-clock session. Live captions can float inside the app and display original, translated when available, or both. Notes support general, brief, action items, and a custom emphasis. Cloud text still requires consent. Meeting detection sleeps without enumerating Windows titles when disabled, and a disappearing confirmed meeting can remind a manual recording user to stop. |
 | P3 | Python and Chromium regression suites, offline real-model smoke tests, and timing an editable multi-language transcript with 500 and 2,000 rows. |
 
+Speaker assignment sums a speaker's overlapping turns and keeps transcript rows from shrinking when ASR timestamps overlap. Optional live captions keep speaker labels stable across adjacent windows and treat the expected speaker count as an upper bound within each window. Whole-recording diarization still accepts the exact expected count when supplied.
+
 ## Verification
 
-- Python passed 70 tests covering history compatibility, cache, provider errors, summary evidence, and a simulated OS credential store across separate app server instances.
+- Python passed 76 tests covering speaker assignment and continuity, history compatibility, cache, provider errors, summary evidence, and a simulated OS credential store across separate app server instances.
 - Chromium passed 27 E2E scenarios using real FFmpeg and fixtures for ASR and text models. They cover mixed-success imports, Retry, pause/resume with a downloadable and transcribable recording, in-app live captions, language switching, theme and accent, speaker rename, and SRT export. A separate layout pass covered four viewports in English, Thai, and Simplified Chinese.
 - Paxa ran offline against one Thai clip, one English clip, and one Thai–English clip. It made 7 character edits across 212 characters after benchmark normalization (3.3% CER). The short set checks that recognition works in all three scenarios.
 - The offline Mandarin HTTP smoke test ran FFmpeg, Whisper Small int8, and pyannote Community-1 on a 12-second WebM. It returned two timestamped speaker labels in 35.3 seconds. Repeating the identical request hit the transcript cache.

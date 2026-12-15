@@ -1,4 +1,4 @@
-# Sinwa Dtype 0.1.17 · Windows Preview
+# Sinwa Dtype 0.1.18 · Windows Preview
 
 Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Windows 11 แบบ 64-bit รุ่นนี้ติดตั้งเฉพาะแอปเดสก์ท็อป
 
