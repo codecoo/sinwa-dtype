@@ -219,10 +219,14 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('#record-meeting').click();
     await page.locator('#recording-bar').waitFor();
     await page.waitForFunction(() => document.querySelector('#live-caption-draft').textContent === '[00:00:00] คำบรรยายสด Live captions');
+    await page.locator('#pin-captions').click();
+    assert.equal(await page.locator('#live-caption').evaluate(panel => getComputedStyle(panel).position), 'fixed');
+    assert.equal(await page.locator('#pause-meeting').isVisible(), false);
     await page.locator('#stop').click();
     await page.locator('#save-recording').waitFor();
     await page.locator('#live-caption-lines [data-caption-start="0"]').waitFor();
     assert.equal(await page.locator('#live-caption').isVisible(), true);
+    assert.equal(await page.locator('#pin-captions').getAttribute('aria-pressed'), 'false');
     await page.locator('#transcribe-recording').click();
     await waitStatus('ถอดเสียงเสร็จแล้ว');
     await page.locator('[data-panel=settings]').click();
@@ -320,17 +324,23 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.route('**/api/text', async route => {
       const input = route.request().postDataJSON();
       assert.equal(input.task, 'summary');
+      assert.equal(input.template, 'brief');
       assert.equal(input.rows[0].text, 'แก้คำแล้ว');
       await route.fulfill({json: {items: [
         {kind: 'decision', text: 'แก้คำแล้ว', quote: 'แก้คำแล้ว', row: 1, start: 0},
       ], rejected: 1}});
     });
+    await page.locator('#notes-tab').click();
+    await page.locator('#summary-template').selectOption('brief');
     await page.locator('#summarize').click();
     await waitStatus('ตัดรายการที่ตรวจหลักฐานไม่ได้ 1 รายการ');
     assert.match(await page.locator('#summary').inputValue(), /มติ \[00:00:00\] แก้คำแล้ว/);
     await page.locator('#summary-sources button').click();
     assert.equal(await page.locator('#rows textarea').first().evaluate(el => document.activeElement === el), true);
     await page.unroute('**/api/text');
+    await page.locator('#notes-tab').focus();
+    await page.keyboard.press('End');
+    assert.equal(await page.locator('#notes-tab').getAttribute('aria-selected'), 'true');
     const [summaryExport] = await Promise.all([
       page.waitForEvent('download'), page.locator('#export-summary').click(),
     ]);
@@ -344,6 +354,8 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('#review').waitFor();
     assert.equal(await page.locator('#rows textarea').first().inputValue(), 'แก้คำแล้ว');
     assert.match(await page.locator('#summary').inputValue(), /แก้คำแล้ว/);
+    await page.locator('#notes-tab').click();
+    assert.equal(await page.locator('#summary-template').inputValue(), 'brief');
     await page.locator('#summary-sources button').click();
     assert.equal(await page.locator('#rows textarea').first().evaluate(el => document.activeElement === el), true);
     const [backup] = await Promise.all([
@@ -453,10 +465,6 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
           {kind:'discussion', start:0, row:1, text:'Review the draft', quote:'Review the draft'},
         ], rejected:0}});
       }
-      if (payload.task === 'document') {
-        assert.match(payload.text, /Follow-up meeting notes/);
-        return route.fulfill({json:{text:'Please review the agenda.'}});
-      }
       assert.equal(payload.task, 'th');
       assert.match(payload.text, /Review the draft/);
       return route.fulfill({json:{text:'ตรวจร่างเอกสาร'}});
@@ -497,7 +505,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await desktopPage.locator('#model-choices').selectOption('typhoon:latest');
     assert.equal(await desktopPage.locator('#model').inputValue(),'typhoon:latest');
     await desktopPage.locator('#test-provider').click();
-    await desktopPage.waitForFunction(() => document.querySelector('#model-status').textContent.includes('พบโมเดลที่ติดตั้งแล้ว'));
+    await desktopPage.waitForFunction(() => document.querySelector('#connection-status').textContent.includes('พบโมเดลที่ติดตั้งแล้ว'));
     assert.equal(await desktopPage.locator('#model-test-output').isVisible(), false);
     await desktopPage.locator('#test-generation').click();
     await desktopPage.locator('#model-test-output').waitFor();
@@ -612,6 +620,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await desktopPage.locator('#stop').waitFor();
     await desktopPage.waitForTimeout(600);
     meetingWindows = [];
+    await desktopPage.locator('#notes-tab').click();
     await desktopPage.locator('#summary').waitFor();
     assert.equal(mixingRequest.headers()['x-loopback-id'], 'windows-test-clip');
     assert.equal(windowsOutput, undefined);
@@ -644,6 +653,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
       desktopPage.locator('#summarize').click(),
     ]);
     assert.equal(automaticSummary.language, 'th');
+    await desktopPage.locator('#transcript-tab').click();
     assert.equal(await desktopPage.locator('#meeting-translation-panel').evaluate(panel => panel.open), true);
     await desktopPage.locator('#meeting-language').selectOption('th');
     await desktopPage.locator('#translate-meeting').click();
@@ -658,19 +668,8 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await desktopPage.locator('#player').waitFor({state:'hidden'});
     assert.equal(await desktopPage.locator('#meeting-translation').isVisible(), true);
     assert.equal(await desktopPage.locator('#meeting-translation').inputValue(), 'ตรวจร่างเอกสาร');
-    await desktopPage.locator('#summary').fill('Follow-up meeting notes');
-    await desktopPage.locator('#meeting-follow-up summary').click();
-    await desktopPage.locator('#draft-follow-up').click();
-    await desktopPage.waitForFunction(() => document.querySelector('#follow-up-draft').value === 'Please review the agenda.');
-    await desktopPage.locator('#follow-up-draft').fill('Please review the edited agenda.');
-    await desktopPage.locator('#follow-up-to').fill('person@example.com');
-    await desktopPage.route('**/api/desktop/open-email-draft', route => {
-      assert.equal(route.request().postDataJSON().body, 'Please review the edited agenda.');
-      assert.equal(route.request().postDataJSON().recipient, 'person@example.com');
-      return route.fulfill({json:{}});
-    });
-    await desktopPage.locator('#open-follow-up').click();
-    await desktopPage.waitForFunction(() => document.querySelector('#status').textContent.includes('เปิดฉบับร่างในแอปอีเมล'));
+    assert.equal(await desktopPage.locator('#meeting-follow-up').count(), 0);
+    assert.equal(await desktopPage.locator('#notes-tab').isVisible(), true);
     await desktopPage.route('**/api/desktop/clipboard-**', route => route.fulfill({json:{
       enabled: true, items:[{id:'clip-1', kind:'files', preview:'meeting.wav'}],
     }}));
@@ -680,7 +679,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.equal(await desktopPage.locator('#system-clip-list li').count(), 0);
     await desktopPage.locator('#search-clips').fill('');
     await desktopPage.locator('#system-clip-list li button').first().click();
-    console.log('PASS multiple meeting candidates, Windows output handoff, clipboard controls and editable email handoff');
+    console.log('PASS multiple meeting candidates, Windows output handoff, clipboard controls and meeting notes');
     await desktopPage.locator('[data-panel=meetings]').click();
     console.log('PASS automatic transcription, local summary, editable translation and audio remains available');
     assert.equal(await desktopPage.locator('#native-browser, #close-browser').count(), 0);
@@ -1012,6 +1011,227 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.match(draft.type, /^audio\/mp4/);
     await macContext.close();
     console.log('PASS macOS add-on commands, unsupported engine fallback and MP4 download and recovery naming');
+
+    const chineseContext = await browser.newContext({permissions:['microphone', 'clipboard-read', 'clipboard-write'],
+      viewport:{width:1170,height:850}});
+    const chinesePage = await chineseContext.newPage();
+    chinesePage.on('pageerror', error => errors.push(error.message));
+    await chinesePage.addInitScript(() => {
+      localStorage.setItem('sinwa-provider', 'local');
+      localStorage.setItem('sinwa-model-local', 'qwen:latest');
+    });
+    const recognitionHeaders = [];
+    const original = '张伟确认周五交付，金额为1500元。';
+    const traditional = '張偉確認週五交付，金額為1500元。';
+    let whisperReady = false;
+    await chinesePage.route('**/api/asr/addons', route => route.fulfill({json:{whisper:{ready:whisperReady}}}));
+    await chinesePage.route('**/api/transcribe', route => {
+      const headers = route.request().headers();
+      recognitionHeaders.push(headers);
+      return route.fulfill({json:{language:'zh', text:original, rows:[
+        {start:1.25,end:4,speaker:'SPEAKER_00',text:original},
+      ]}});
+    });
+    await chinesePage.route('**/api/text', route => {
+      const payload = route.request().postDataJSON();
+      if (payload.task === 'summary') {
+        assert.equal(payload.language, 'zh-Hans');
+        assert.equal(payload.rows[0].text, original);
+        return route.fulfill({json:{items:[{kind:'decision',start:1.25,row:1,text:'周五交付',quote:'张伟确认周五交付'}], rejected:0}});
+      }
+      assert.equal(payload.task, 'zh-Hant');
+      assert.ok(payload.text.includes(original));
+      return route.fulfill({json:{text:traditional}});
+    });
+    await chinesePage.goto(baseUrl);
+    await chinesePage.locator('#interface-language').selectOption('zh-Hans');
+    assert.equal(await chinesePage.locator('#dictation h1').textContent(), '听写');
+    await chinesePage.locator('#dictation-mode').selectOption('toggle');
+    await chinesePage.locator('#dictation-input').selectOption('zh');
+    await chinesePage.locator('#mic').click();
+    await chinesePage.waitForFunction(() => /安装 Whisper Small/.test(document.querySelector('#status').textContent));
+    assert.equal(recognitionHeaders.length, 0);
+    whisperReady = true;
+    await chinesePage.locator('#mic').click();
+    await chinesePage.locator('#stop').waitFor();
+    await chinesePage.waitForTimeout(600);
+    await chinesePage.locator('#stop').click();
+    await chinesePage.waitForFunction(text => document.querySelector('#dictated').value === text, original);
+    assert.equal(recognitionHeaders[0]['x-asr-engine'], 'whisper');
+    assert.equal(recognitionHeaders[0]['x-asr-language'], 'zh');
+    await chinesePage.locator('#copy').click();
+    assert.equal(await chinesePage.evaluate(() => navigator.clipboard.readText()), original);
+    await chinesePage.locator('[data-panel=meetings]').click();
+    assert.equal(await chinesePage.locator('#meetings h1').textContent(), '会议');
+    await chinesePage.locator('#meeting-input').selectOption('zh');
+    await chinesePage.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.wav'));
+    await chinesePage.locator('#process-meeting').click();
+    await chinesePage.locator('#review').waitFor();
+    assert.equal(recognitionHeaders[1]['x-meeting'], '1');
+    assert.equal(recognitionHeaders[1]['x-asr-engine'], 'whisper');
+    assert.equal(recognitionHeaders[1]['x-asr-language'], 'zh');
+    await chinesePage.locator('#meeting-language').selectOption('zh-Hant');
+    await chinesePage.locator('#translate-meeting').click();
+    await chinesePage.locator('#meeting-translation').waitFor();
+    await chinesePage.locator('#notes-tab').click();
+    await chinesePage.locator('#summary-language').selectOption('zh-Hans');
+    await chinesePage.locator('#summarize').click();
+    await chinesePage.locator('#summary').waitFor();
+    assert.match(await chinesePage.locator('#summary-sources').textContent(), /张伟确认周五交付/);
+    await chinesePage.locator('#save').click();
+    await chinesePage.locator('#saved-card').waitFor();
+    await chinesePage.reload();
+    await chinesePage.locator('[data-panel=meetings]').click();
+    await chinesePage.locator('#open-saved').click();
+    await chinesePage.locator('#review').waitFor();
+    assert.equal(await chinesePage.locator('#rows textarea').inputValue(), original);
+    assert.equal(await chinesePage.locator('#rows input').inputValue(), 'SPEAKER_00');
+    assert.equal(await chinesePage.locator('#rows button').textContent(), '00:00:01');
+    assert.equal(await chinesePage.locator('#meeting-translation').inputValue(), traditional);
+    assert.equal(await chinesePage.locator('#meeting-translation').getAttribute('lang'), 'zh-Hant');
+    assert.equal(await chinesePage.locator('#summary').getAttribute('lang'), 'zh-Hans');
+    assert.equal(await chinesePage.locator('#summary-language').inputValue(), 'zh-Hans');
+    await chinesePage.locator('#format').selectOption('srt');
+    const [chineseExport] = await Promise.all([
+      chinesePage.waitForEvent('download'), chinesePage.locator('#export').click(),
+    ]);
+    assert.match(await fs.readFile(await chineseExport.path(), 'utf8'), /00:00:01,250 --> 00:00:04,000\nSPEAKER_00: 张伟/);
+    await chinesePage.setViewportSize({width:390,height:850});
+    assert.ok(await chinesePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await chinesePage.locator('#meeting-input').selectOption('auto');
+    await chinesePage.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.wav'));
+    const [autoRequest] = await Promise.all([
+      chinesePage.waitForRequest('**/api/transcribe'), chinesePage.locator('#process-meeting').click(),
+    ]);
+    assert.equal(autoRequest.headers()['x-asr-engine'], 'whisper');
+    assert.equal(autoRequest.headers()['x-asr-language'], undefined);
+    await chineseContext.close();
+    console.log('PASS Mandarin dictation, Chinese meeting translation and summary, saved history, and SRT');
+
+    const appearanceContext = await browser.newContext({viewport:{width:390,height:850}, colorScheme:'dark'});
+    const appearancePage = await appearanceContext.newPage();
+    appearancePage.on('pageerror', error => errors.push(error.message));
+    await appearancePage.goto(baseUrl);
+    await appearancePage.waitForFunction(() => getComputedStyle(document.documentElement).colorScheme === 'dark');
+    await appearancePage.locator('[data-panel=settings]').click();
+    assert.equal(await appearancePage.locator('#theme-mode').inputValue(), 'system');
+    await appearancePage.locator('#theme-mode').selectOption('light');
+    assert.equal(await appearancePage.locator('html').getAttribute('data-theme'), 'light');
+    await appearancePage.locator('#primary-color').fill('#fff1bd');
+    assert.equal(await appearancePage.locator('#primary-value').textContent(), '#FFF1BD');
+    await appearancePage.locator('#theme-mode').selectOption('dark');
+    await appearancePage.emulateMedia({colorScheme:'light'});
+    assert.equal(await appearancePage.locator('html').getAttribute('data-theme'), 'dark');
+    await appearancePage.reload();
+    await appearancePage.locator('[data-panel=settings]').click();
+    assert.equal(await appearancePage.locator('#primary-color').inputValue(), '#fff1bd');
+    assert.equal(await appearancePage.locator('#theme-mode').inputValue(), 'dark');
+    await appearancePage.locator('#theme-mode').selectOption('system');
+    assert.equal(await appearancePage.locator('html').getAttribute('data-theme'), 'light');
+    await appearancePage.emulateMedia({colorScheme:'dark'});
+    await appearancePage.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+    await appearancePage.locator('#reset-color').click();
+    assert.equal(await appearancePage.locator('#primary-color').inputValue(), '#195538');
+    assert.ok(await appearancePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await appearancePage.locator('#interface-language').selectOption('zh-Hans');
+    assert.match(await appearancePage.locator('#active-asr-engine').textContent(), /当前文件转录引擎/);
+    await appearancePage.locator('#interface-language').selectOption('en');
+    assert.match(await appearancePage.locator('#active-asr-engine').textContent(), /Active file engine/);
+    assert.equal(await appearancePage.locator('[data-site-page=licenses]').getAttribute('href'),
+      'https://codecoo.github.io/sinwa-dtype/about.html#licenses');
+    console.log('PASS System/Light/Dark, custom color and reset, narrow Settings and About links');
+
+    const appearanceProvider = appearancePage.locator('#provider');
+    await appearanceProvider.selectOption('openai');
+    await appearancePage.locator('#provider-key').fill('fake-retained-openai');
+    await appearancePage.locator('#save-provider-key').click();
+    await appearancePage.locator('#forget-provider-key').waitFor();
+    assert.equal(await appearancePage.locator('#provider-key').inputValue(), '');
+    await appearanceProvider.selectOption('openrouter');
+    assert.equal(await appearancePage.locator('#forget-provider-key').isVisible(), false);
+    await appearancePage.reload();
+    await appearancePage.locator('[data-panel=settings]').click();
+    await appearanceProvider.selectOption('openai');
+    await appearancePage.locator('#forget-provider-key').waitFor();
+    assert.equal(await appearancePage.evaluate(() =>
+      JSON.stringify([localStorage, sessionStorage]).includes('fake-retained-openai')), false);
+    await appearancePage.locator('#manual-model summary').click();
+    const appearanceModel = appearancePage.locator('#model');
+    await appearanceModel.fill('model-a');
+    let releaseCheck;
+    let markCheck;
+    const checkReleased = new Promise(resolve => { releaseCheck = resolve; });
+    const checkSeen = new Promise(resolve => { markCheck = resolve; });
+    await appearancePage.route('**/api/connection', async route => {
+      assert.equal(route.request().postDataJSON().model, 'model-a');
+      markCheck();
+      await checkReleased;
+      await route.fulfill({json:{verified:'model'}});
+    });
+    await appearancePage.locator('#test-provider').click();
+    await checkSeen;
+    await appearanceModel.fill('model-b');
+    const checkResponse = appearancePage.waitForResponse('**/api/connection');
+    releaseCheck();
+    await checkResponse;
+    await appearancePage.waitForFunction(() => document.querySelector('#connection-status').textContent === '');
+    await appearancePage.locator('#forget-provider-key').click();
+    await appearancePage.locator('#forget-provider-key').waitFor({state:'hidden'});
+    await appearanceContext.close();
+    console.log('PASS per-provider session key, reload, forget and stale connection result');
+
+    const queueContext = await browser.newContext({permissions:['microphone']});
+    const queuePage = await queueContext.newPage();
+    queuePage.on('pageerror', error => errors.push(error.message));
+    await queuePage.goto(baseUrl);
+    await queuePage.locator('[data-panel=meetings]').click();
+    const wav = [...await fs.readFile(path.join(fixtures, 'test.wav'))];
+    await queuePage.locator('#meeting-drop').evaluate((target, bytes) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([new Uint8Array(bytes)], 'valid-one.wav', {type:'audio/wav'}));
+      transfer.items.add(new File(['broken'], 'broken.wav', {type:'audio/wav'}));
+      transfer.items.add(new File([new Uint8Array(bytes)], 'valid-two.wav', {type:'audio/wav'}));
+      transfer.items.add(new File([], 'empty.wav', {type:'audio/wav'}));
+      target.dispatchEvent(new DragEvent('drop', {dataTransfer:transfer, bubbles:true, cancelable:true}));
+    }, wav);
+    assert.equal(await queuePage.locator('#meeting-import-list li').count(), 4);
+    await queuePage.locator('#process-meeting').click();
+    await queuePage.getByText('2 of 4 files transcribed', {exact:true}).waitFor();
+    assert.equal(await queuePage.locator('#saved-meetings option').count(), 2);
+    const failedImport = queuePage.locator('#meeting-import-list li').filter({hasText:'broken.wav'});
+    assert.match(await failedImport.textContent(), /Transcription failed/);
+    assert.match(await queuePage.locator('#meeting-import-list li').last().textContent(), /file is empty/);
+    const retry = failedImport.getByRole('button', {name:'Retry'});
+    await Promise.all([queuePage.waitForResponse(response => response.url().endsWith('/api/transcribe') &&
+      response.status() === 400), retry.click()]);
+    await retry.waitFor();
+    assert.equal(await queuePage.locator('#saved-meetings option').count(), 2);
+    console.log('PASS dropped batch, valid files survive failures, empty input skipped and retry isolated');
+
+    await queuePage.locator('#meeting-settings-link').click();
+    await queuePage.locator('#auto-transcribe').uncheck();
+    await queuePage.locator('[data-panel=meetings]').click();
+    await queuePage.locator('#record-meeting').click();
+    await queuePage.locator('#pause-meeting').waitFor();
+    await queuePage.waitForTimeout(600);
+    await queuePage.locator('#pause-meeting').click();
+    await queuePage.locator('body[data-phase=paused]').waitFor();
+    await queuePage.waitForTimeout(300);
+    const pausedAt = await queuePage.locator('#elapsed').textContent();
+    await queuePage.waitForTimeout(1100);
+    assert.equal(await queuePage.locator('#elapsed').textContent(), pausedAt);
+    await queuePage.locator('#pause-meeting').click();
+    await queuePage.locator('body[data-phase=recording]').waitFor();
+    await queuePage.waitForTimeout(650);
+    await queuePage.locator('#stop').click();
+    const [pausedRecording] = await Promise.all([
+      queuePage.waitForEvent('download'), queuePage.locator('#save-recording').click(),
+    ]);
+    assert.ok((await fs.stat(await pausedRecording.path())).size > 0);
+    await queuePage.locator('#transcribe-recording').click();
+    await queuePage.waitForFunction(() => document.querySelector('#status').textContent.includes('Transcription complete'));
+    await queueContext.close();
+    console.log('PASS microphone pause freezes the clock, resumes, exports and decodes through FFmpeg');
 
     assert.deepEqual(errors, []);
     console.log('PASS session guard and no browser errors');

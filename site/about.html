@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="About Sinwa Dtype, its purpose, open source components, model terms, and distribution review.">
+  <title>Sinwa Dtype — About and licenses</title>
+  <link rel="icon" href="assets/favicon.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
+</head>
+<body class="guide-page" data-english-title="Sinwa Dtype — About and licenses" data-thai-title="Sinwa Dtype — เกี่ยวกับแอปและไลเซนส์">
+  <a class="skip-link" href="#main" data-th="ข้ามไปยังเนื้อหา">Skip to content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="index.html"><img src="assets/logo.png" alt="" width="38" height="38"><strong>Sinwa Dtype</strong></a>
+      <nav aria-label="Main navigation" data-th-aria="เมนูหลัก"><a href="index.html" data-th="หน้าแรก">Home</a><a href="guide.html" data-th="คู่มือ">Guide</a></nav>
+      <button id="language-toggle" class="language-toggle" type="button" hidden lang="th" aria-label="เปลี่ยนเป็นภาษาไทย">ไทย</button>
+    </div>
+  </header>
+  <main class="shell guide" id="main">
+    <header class="guide-heading">
+      <h1 data-th="เกี่ยวกับ Sinwa Dtype">About Sinwa Dtype</h1>
+      <p class="lead" data-th="แอปใช้ฟรีและเปิดซอร์สสำหรับพิมพ์ด้วยเสียงและทบทวนการประชุม ถอดเสียงบนเครื่อง แล้วแก้ไข ตรวจผู้พูด และย้อนฟังตามเวลาได้">A free, open-source app for dictation and meeting review. Transcribe on your device, edit what was said, and jump to the audio at any timestamp.</p>
+      <p data-th="โค้ดและเอกสารที่โครงการเขียนเองใช้ MIT ส่วนโมเดลและซอฟต์แวร์จากภายนอกใช้เงื่อนไขของแต่ละรายการ ผู้ให้บริการ AI ออนไลน์อาจคิดค่าบริการหรือกำหนดโควตา">Sinwa's original code and documentation use the MIT license. Third-party software and models retain their own terms. Optional online AI services may charge or apply usage limits.</p>
+      <div class="hero-actions"><a href="https://github.com/codecoo/sinwa-dtype" data-th="ดูซอร์สโค้ด">View source code</a><a href="assets/LICENSE.txt" data-th="อ่านไลเซนส์ MIT">Read the MIT license</a><a href="index.html#privacy" data-th="ความเป็นส่วนตัว">Privacy</a></div>
+    </header>
+    <nav class="guide-nav" aria-label="On this page" data-th-aria="หัวข้อในหน้านี้"><a href="#licenses" data-th="ส่วนประกอบและไลเซนส์">Components and licenses</a><a href="#optional" data-th="โมเดลและบริการเสริม">Optional models and services</a><a href="#distribution" data-th="ผลตรวจการแจกจ่าย">Distribution review</a></nav>
+    <div class="guide-content">
+      <section id="licenses">
+        <h2 data-th="ส่วนประกอบและไลเซนส์">Components and licenses</h2>
+        <dl>
+          <dt>Paxa PoopeyASR</dt><dd data-th="ถอดเสียงไทยและอังกฤษบนเครื่อง โค้ดใช้ Apache-2.0 น้ำหนัก int8 ใช้ CC BY-SA 4.0 และแจกพร้อมชื่อเจ้าของ แหล่งที่มา และประกาศไลเซนส์">Local Thai and English recognition. The code uses Apache-2.0. The int8 weights use CC BY-SA 4.0 and ship with attribution, source, and notices.</dd>
+          <dt>pyannote.audio / Community-1</dt><dd data-th="แยกช่วงพูดตามผู้พูดในงานประชุม ไลบรารีใช้ MIT น้ำหนักและ pipeline ใช้ CC BY 4.0 พร้อมระบุทีมผู้สร้าง">Meeting speaker diarization. The library uses MIT. The model and pipeline use CC BY 4.0 with attribution to the pyannote.audio team.</dd>
+          <dt>FFmpeg</dt><dd data-th="อ่านไฟล์เสียงและวิดีโอและแปลงเสียงให้โมเดล ชุดติดตั้ง Windows เลือกบิลด์ shared แบบ LGPL และเก็บประกาศจากต้นทาง ส่วน macOS ใช้ FFmpeg ที่ติดตั้งบนเครื่อง">Decodes audio and video and prepares audio for recognition. Windows stages a shared LGPL build with upstream notices. macOS uses the separately installed FFmpeg.</dd>
+          <dt>CPython, Tcl/Tk, pywebview, PySide6 / Qt WebEngine</dt><dd data-th="รันตัวแอปและแสดงหน้าต่าง CPython ใช้ PSF, Tcl/Tk ใช้เงื่อนไขแบบอนุญาตกว้าง และ pywebview ใช้ BSD-3-Clause แอปใช้ WebView2 ของระบบ Windows และใช้ Qt WebEngine ที่มีตัวเลือก LGPL/GPL เป็นตัวแสดงผลสำรอง">Run the app and render its window. CPython uses the PSF license, Tcl/Tk has permissive terms, and pywebview uses BSD-3-Clause. Windows uses the system WebView2 runtime and bundles Qt WebEngine as a fallback under its upstream license options.</dd>
+          <dt>sounddevice, SoundCard, pystray, Pillow, WebRTC VAD</dt><dd data-th="รับเสียงไมค์และเสียงระบบ จัดการไอคอนถาด สร้างภาพ และกรองช่วงไม่มีเสียงพูด ใช้ไลเซนส์ MIT, BSD-3-Clause, LGPLv3 และเงื่อนไขของ Pillow กับ WebRTC ตามแพ็กเกจจริง">Handle microphone and system audio, the tray, images, and speech detection. Terms include MIT, BSD-3-Clause, LGPLv3, and the upstream Pillow and WebRTC notices.</dd>
+          <dt>PyTorch, NumPy, SciPy, SoundFile</dt><dd data-th="ประมวลผลเสียงและรันโมเดล ใช้เงื่อนไขของแต่ละแพ็กเกจรวมถึงไลบรารีเนทีฟที่มากับ wheel เช่น libsndfile">Run models and process audio. Each package retains its terms, as do embedded native libraries such as libsndfile.</dd>
+          <dt>Noto Sans</dt><dd><span data-th="ฟอนต์ภาษาไทยและละตินในแอปและเว็บ ใช้ SIL Open Font License 1.1">Thai and Latin type in the app and website, under the SIL Open Font License 1.1.</span> <a href="assets/OFL.txt" data-th="อ่านประกาศฟอนต์">Font notice</a></dd>
+          <dt>keyring</dt><dd data-th="ใช้ MIT สำหรับตัวเลือกจำ API key ผ่าน Windows Credential Manager หรือ macOS Keychain">MIT. Enables optional API key storage in Windows Credential Manager or macOS Keychain.</dd>
+        </dl>
+      </section>
+      <section id="optional">
+        <h2 data-th="โมเดลและบริการเสริม">Optional models and services</h2>
+        <dl>
+          <dt>Whisper Small / Faster-Whisper / CTranslate2</dt><dd data-th="ถอดเสียงหลายภาษา รวมถึงจีนกลาง ดาวน์โหลดแยก รุ่น Small ที่ระบุใช้ MIT พร้อมเงื่อนไขของไลบรารีที่ติดตั้ง">Optional multilingual recognition, including Mandarin. The converted Small checkpoint uses MIT. The separately installed runtime has its own terms.</dd>
+          <dt>OpenThai 2.0 / OpenThai 2.1 Offline</dt><dd data-th="เพิ่มทางเลือกสำหรับเสียงไทย น้ำหนัก 2.0 ใช้ OpenMDW 1.1 และ 2.1 ใช้ OpenThai Community License 1.1 ให้ตรวจเงื่อนไขเชิงพาณิชย์ ตัวรัน Python ภายนอกของ 2.0 ยังไม่มีการยืนยันสิทธิ์แจกจ่าย">Thai recognition add-ons. The 2.0 weights use OpenMDW 1.1. The 2.1 weights use OpenThai Community License 1.1, including its commercial-use conditions. The external 2.0 runner has no verified redistribution grant.</dd>
+          <dt>Gemma 4 E2B LiteRT</dt><dd data-th="ตัวเลือกเสริมสำหรับงานเสียง รุ่นและ runtime ที่โครงการอ้างอิงใช้ Apache-2.0 ตามประกาศต้นทางของอาร์ติแฟกต์นั้น">Optional audio model. The specific LiteRT artifact and runtime referenced by Sinwa declare Apache-2.0.</dd>
+          <dt>Ollama, OpenAI, OpenRouter, Hugging Face</dt><dd data-th="Ollama รันโมเดลข้อความบนเครื่อง OpenAI และ OpenRouter เป็นบริการออนไลน์สำหรับเกลา แปล และสรุป Hugging Face ใช้เข้าถึงไฟล์โมเดล เงื่อนไขของบริการและโมเดลใช้ตามที่เจ้าของกำหนด">Ollama runs local text models. OpenAI and OpenRouter offer optional cloud text processing. Hugging Face provides model access. Each service and model retains its own terms.</dd>
+        </dl>
+      </section>
+      <section id="distribution">
+        <h2 data-th="ผลตรวจการแจกจ่าย">Distribution review</h2>
+        <p data-th="การเปิดซอร์สของ Sinwa ภายใต้ MIT สอดคล้องกับการแยกประกาศไลเซนส์ของส่วนประกอบที่ตรวจในซอร์ส ชุดติดตั้งระบุให้เก็บประกาศของโมเดล Paxa และ pyannote พร้อมไฟล์น้ำหนัก และแยกโมเดลเสริมให้ผู้ใช้ดาวน์โหลดตามเงื่อนไขของแต่ละรุ่น">The source review found the project MIT license and the separate model and font notices. The packaging recipe carries the Paxa and pyannote notices with their weights. Add-on models are user-installed under their respective terms.</p>
+        <p data-th="สถานะชุดติดตั้ง Windows ยังต้องตรวจไบนารีจริง ตรวจซอร์สและสคริปต์บิลด์ที่ตรงกับ FFmpeg, Qt/Chromium และไลบรารีเนทีฟที่มากับชุด พร้อมประกาศและเงื่อนไขการเปลี่ยนไลบรารีตาม LGPL รายการแพ็กเกจที่สคริปต์สร้างใช้ช่วยตรวจได้ แต่ยังต้องยืนยันกับตัวติดตั้งจริงก่อนเผยแพร่">The exact Windows installer still needs binary-level verification. Check corresponding source and build scripts for the shipped FFmpeg, Qt/Chromium, and native libraries, plus notices and LGPL replacement requirements. The generated package inventory assists this review.</p>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/main/THIRD_PARTY_NOTICES.md" data-th="ดูประกาศฉบับเต็มและแหล่งที่มา">Full third-party notices and upstream sources</a>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer"><div class="shell footer-inner"><a class="wordmark" href="index.html">Sinwa Dtype</a><a href="https://github.com/codecoo/sinwa-dtype/issues" data-th="แจ้งปัญหา">Report an issue</a></div></footer>
+</body>
+</html>

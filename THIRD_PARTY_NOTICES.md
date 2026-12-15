@@ -2,6 +2,13 @@
 
 Sinwa Dtype’s [MIT license](LICENSE) applies to original project code and documentation. The items below retain their own terms. Model access approval, use in the app and permission to redistribute are separate questions.
 
+## Review of the development source
+
+- **Project and site.** Sinwa is free to download and its source is available under MIT. The website's MIT and OFL copies match the source notices. The Sinwa logo and the included application screenshots represent Sinwa itself.
+- **Built-in speech.** Paxa weights enable local recognition and pyannote weights enable meeting speaker diarization. Their staged notices name the authors and source and state that the weights are unmodified. The Windows staging script requires both notices and verifies the Paxa weight and config checksums. The macOS installer stages the project and third-party notices and obtains model assets separately according to its platform recipe.
+- **Optional dependencies and services.** Model downloads, cloud text processing, and their terms are listed separately below. Microsoft's Edge WebView2 is a Windows system runtime used by the app. The packaged Qt WebEngine fallback is a separate component.
+- **Windows installer review pending.** The source recipes show the intended use and notices. Verify the exact wheel and DLL inventory, the corresponding source and build material for FFmpeg and Qt/Chromium and their bundled native dependencies, and applicable LGPL replacement and distribution obligations against the final installer before treating the binary as cleared.
+
 ## Materials in this source tree or staged for the installer
 
 | Component | License and distribution notes |
@@ -14,6 +21,7 @@ Sinwa Dtype’s [MIT license](LICENSE) applies to original project code and docu
 | **FFmpeg shared build** | The staging script selects the LGPL shared Windows x64 archive at FFmpeg revision `b017be31ff`, preserves the original archive notices and writes source/build references alongside the binaries. Review the complete corresponding source and third-party libraries for the exact build before redistribution. [Build](https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/tag/autobuild-2026-12-09-12-43) · [Source](https://github.com/FFmpeg/FFmpeg/tree/b017be31ff) · [FFmpeg legal notes](https://ffmpeg.org/legal.html) |
 | **CPython 3.12 and Tcl/Tk** | Preserve the Python Software Foundation license and bundled notices, including Tcl/Tk permissive terms, when staging the private Windows runtime. [Python license](https://docs.python.org/3.12/license.html) · [Tcl/Tk license terms](https://www.tcl-lang.org/software/tcltk/license.html) |
 | **Desktop and audio wheels** | `sounddevice` MIT, `soundcard` BSD-3-Clause, `pywebview` BSD-3-Clause, `pystray` LGPLv3, Pillow under its upstream permissive license. Keep wheel notices and review any bundled native libraries such as PortAudio. [Pinned requirements](requirements-windows.txt) |
+| **keyring 25.6.0** | MIT. Offers optional API key storage in Windows Credential Manager and macOS Keychain. The pinned wheel contains the MIT notice. The packaged dependency inventory covers its separate wheels. [Upstream package](https://pypi.org/project/keyring/25.6.0/) |
 | **PySide6 WebEngine runtime** | PyPI declares a choice of LGPL-3.0-only, GPL-2.0-only or GPL-3.0-only for `PySide6-WebEngine==6.12.1.140`. Review the exact Qt/PySide/Shiboken artifacts, Chromium and native dependencies, notices, corresponding source and replacement/relinking requirements before distributing under LGPL. [Wheel metadata](https://pypi.org/project/PySide6-WebEngine/6.12.1.140/) · [Qt LGPL obligations](https://www.qt.io/licensing/open-source-lgpl-obligations) |
 | **Transitive wheels** | Includes PyTorch CPU, NumPy, SciPy, SoundFile and their native dependencies, each under upstream terms. Declared wheel metadata can list several licenses. Follow the license and notices packaged with the exact wheel, including libraries such as libsndfile where present. |
 

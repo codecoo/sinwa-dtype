@@ -3,3 +3,4 @@ pywebview==6.2.1
 # PyTorch discontinued official Intel Mac wheels after 2.2.2.
 torch==2.2.2
 numpy>=1.26,<2
+keyring==25.6.0

@@ -8,6 +8,19 @@ const session = fetch('/api/session').then(async response => {
   if (!response.ok) throw new Error(tr("Could not start the Sinwa session."));
   return response.json();
 });
+const theme = $('theme-mode');
+const primaryColor = $('primary-color');
+theme.value = appearance.mode;
+theme.onchange = () => appearance.setMode(theme.value);
+function updatePrimaryColor(value) {
+  appearance.setColor(value);
+  primaryColor.value = appearance.color;
+  setText('primary-value', appearance.color.toUpperCase());
+}
+primaryColor.value = appearance.color;
+setText('primary-value', appearance.color.toUpperCase());
+primaryColor.oninput = () => updatePrimaryColor(primaryColor.value);
+$('reset-color').onclick = () => updatePrimaryColor(appearance.defaultColor);
 let native = false;
 let macos = false;
 let dictationMode = localStorage.getItem('sinwa-dictation-mode') === 'toggle' ? 'toggle' : 'hold';
@@ -58,6 +71,9 @@ let meetingId;
 let meetingName = 'meeting';
 let meetingInfo;
 let summarySources = [];
+const textLanguages = ['th', 'en', 'zh-Hans', 'zh-Hant'];
+const summaryTemplates = ['general', 'brief', 'actions', 'custom'];
+let summaryTemplate = 'general';
 
 function setText(id, value) {
   if ($(id).textContent !== value) $(id).textContent = value;
@@ -74,7 +90,7 @@ function setMicControl(active) {
 }
 
 function renderActivity() {
-  const phase = capture ? (capture.stopping ? 'stopping' : 'recording') : nativeActive ? nativePhase :
+  const phase = capture ? (capture.stopping ? 'stopping' : capture.pausedAt ? 'paused' : 'recording') : nativeActive ? nativePhase :
     requestingMic ? 'preparing' : finishingMeetingAudio ? 'mixing' : job || textJobs ? 'processing' : completed ? 'complete' : 'idle';
   $('dictation-capture').dataset.state = nativeActive || (capture && !capture.meeting) ? phase :
     job?.dictation ? 'processing' : 'idle';
@@ -84,7 +100,7 @@ function renderActivity() {
   $('activity').hidden = phase === 'idle';
   const label = tr({
     idle: '', loading: "Loading the speech model", preparing: "Preparing the microphone",
-    recording: "Recording", stopping: "Finishing recording", formatting: "Editing dictation with local Ollama…",
+    recording: "Recording", paused: "Recording paused", stopping: "Finishing recording", formatting: "Editing dictation with local Ollama…",
     mixing: "Combining meeting audio…",
     processing: "Processing", complete: "Done",
   }[phase]);
@@ -92,6 +108,11 @@ function renderActivity() {
   setText('activity-announcement', label);
   $('stop').hidden = phase === 'loading' || phase === 'formatting';
   $('stop').disabled = $('discard').disabled = phase === 'stopping';
+  $('pause-meeting').hidden = !capture?.canPause;
+  $('pause-meeting').disabled = phase === 'stopping';
+  const pauseLabel = capture?.pausedAt ? 'Resume' : 'Pause';
+  $('pause-meeting').firstElementChild.dataset.i18n = pauseLabel;
+  $('pause-meeting').firstElementChild.textContent = tr(pauseLabel);
   $('mic').disabled = $('record-meeting').disabled = ['stopping', 'formatting', 'mixing'].includes(phase);
 }
 
@@ -106,6 +127,14 @@ function status(message, error = false) {
   $('status').textContent = localizeMessage(message);
   $('status').classList.toggle('error', error);
 }
+
+document.querySelectorAll('[data-site-page]').forEach(link => {
+  link.addEventListener('click', event => {
+    if ((!native && !macos) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    api('/api/site/' + link.dataset.sitePage).catch(error => status(error.message, true));
+  });
+});
 
 function openPanel(id) {
   const changed = $(id).hidden;
@@ -191,7 +220,12 @@ function vocabularyHeader() {
   return encoded;
 }
 
-async function transcribe(file, meeting, onResult, {engine = 'paxa', test = false, loopback} = {}) {
+function configuredAsrLanguage(engine) {
+  return {whisper: $('asr-language').value, openthai21: $('openthai21-language').value}[engine];
+}
+
+async function transcribe(file, meeting, onResult, {engine = 'paxa', test = false, loopback,
+  language = configuredAsrLanguage(engine)} = {}) {
   if (job) return status(tr("A transcription is already running."), true);
   const id = crypto.randomUUID();
   const current = {id, cancelled: false, dictation: !meeting && !test};
@@ -200,7 +234,6 @@ async function transcribe(file, meeting, onResult, {engine = 'paxa', test = fals
   $('cancel-job').hidden = false;
   status(tr("Transcribing audio. The first run may require a model download."));
   const stopProgress = observeProgress(id);
-  const language = {whisper: $('asr-language').value, openthai21: $('openthai21-language').value}[engine];
   try {
     const data = await api('/api/transcribe', file, {
       'X-Job': id, 'X-Boost': vocabularyHeader(), 'X-Meeting': meeting ? '1' : '0',
@@ -248,6 +281,7 @@ function clearDictationTransforms() {
 }
 
 function showDictation(data) {
+  $('dictated').lang = data.language || '';
   if ($('dictated').value === data.text) return;
   $('dictated').value = data.text;
   resetDictionaryUndo('dictation');
@@ -277,6 +311,7 @@ function startLiveCaption(input, source) {
     if (context) void context.close().catch(() => {});
     if (id) void api('/api/live-caption/close/' + id).catch(() => {});
     draft.textContent = '';
+    if (finishing) updateCaptionPin(false);
     setText('live-caption-status', message);
   }
 
@@ -446,6 +481,7 @@ function startLiveCaption(input, source) {
   output.querySelectorAll('p:not(#live-caption-draft)').forEach(line => line.remove());
   draft.textContent = '';
   panel.hidden = false;
+  updateCaptionPin(localStorage.getItem('sinwa-caption-pin') === '1');
   setText('live-caption-source', tr({
     microphone: "Live captions are listening to the selected microphone.",
     mixed: "Live captions are listening to the microphone and shared audio.",
@@ -470,6 +506,26 @@ function startLiveCaption(input, source) {
     }, 1000);
   };
 }
+
+function updateCaptionPin(pinned) {
+  $('live-caption').classList.toggle('floating-captions', pinned);
+  $('pin-captions').setAttribute('aria-pressed', pinned);
+}
+
+$('pin-captions').onclick = () => {
+  const pinned = $('pin-captions').getAttribute('aria-pressed') !== 'true';
+  localStorage.setItem('sinwa-caption-pin', pinned ? '1' : '0');
+  updateCaptionPin(pinned);
+};
+const captionDisplay = $('caption-display');
+const captionDisplays = ['both', 'original', 'translation'];
+const preferredCaptions = localStorage.getItem('sinwa-caption-display');
+captionDisplay.value = captionDisplays.includes(preferredCaptions) ? preferredCaptions : 'both';
+$('live-caption').dataset.display = captionDisplay.value;
+captionDisplay.onchange = () => {
+  localStorage.setItem('sinwa-caption-display', captionDisplay.value);
+  $('live-caption').dataset.display = captionDisplay.value;
+};
 
 function recordSupplement(stream, options, onLimit) {
   const recorder = new MediaRecorder(stream, options);
@@ -508,8 +564,10 @@ async function mixWindowsRecording(microphone, id, started) {
 
 async function toggleMic(meeting = false, automatic = false, replaceRecording = false, hold) {
   if (capture) return finishMic(false);
-  if (job || requestingMic || finishingMeetingAudio || (nativeActive && meeting)) return;
-  if (native && !meeting) return desktopCommand(hold ? 'start-record' : 'record');
+  const mandarin = !meeting && $('dictation-input').value === 'zh';
+  const recognition = meeting ? meetingRecognition() : null;
+  if (job || importing || requestingMic || finishingMeetingAudio || (nativeActive && (meeting || mandarin))) return;
+  if (native && !meeting && !mandarin) return desktopCommand(hold ? 'start-record' : 'record');
   if (meeting && !replaceRecording && hasUnsavedRecording()) {
     $('recording-protection').hidden = false;
     if (!automatic) $('save-recording').focus();
@@ -532,6 +590,10 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
   const candidate = automatic ? meetingCandidates.find(item => item.id === automaticTarget.id) :
     meetingCandidates.length === 1 && $('detect-meetings').checked ? meetingCandidates[0] : undefined;
   try {
+    if (mandarin && !(await api('/api/asr/addons')).whisper?.ready) {
+      throw new Error(tr("Install Whisper Small under Settings → Speech recognition first."));
+    }
+    if (hold?.released) return;
     if (!navigator.mediaDevices || typeof MediaRecorder === 'undefined') {
       throw new Error(tr("This window does not support audio recording."));
     }
@@ -605,6 +667,7 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
       throw new Error(tr("Automatic recording was cancelled."));
     }
     const entry = {recorder, stream, shared, mixer, input, chunks: [], tracks, automatic, meeting, automaticTarget, hold,
+      manualTarget: !automatic && candidate?.confirmed ? candidate.id : undefined,
       started: Date.now(), app: candidate?.app, discard: false, outputSession, outputTimer};
     const name = `meeting-${new Date(entry.started).toISOString().replaceAll(':', '-')}`;
     if (meeting) {
@@ -716,10 +779,12 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
             }
           }
           if ($('auto-transcribe').checked && !entry.interrupted) {
-            if (recordingFile === captured) await processMeeting(captured, $('auto-summary').checked);
+            if (recordingFile === captured) await processMeeting(captured, $('auto-summary').checked, recognition);
           }
         } else {
-          transcribe(new Blob(entry.chunks, {type: recorder.mimeType}), false, showDictation);
+          const type = entry.chunks[0].type || recorder.mimeType;
+          transcribe(new Blob(entry.chunks, {type}), false, showDictation,
+            mandarin ? {engine: 'whisper', language: 'zh'} : undefined);
         }
       }
     };
@@ -733,20 +798,24 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
       }
     }
     capture = entry;
+    $('dictation-input').disabled = !meeting;
     if (meeting) {
       discardLiveCaption?.();
       discardLiveCaption = undefined;
       $('live-caption').hidden = true;
-      if ($('include-live-caption').checked) {
+      if ($('include-live-caption').checked && !$('meeting-input').value && recognition.language !== 'zh') {
         entry.closeCaption = startLiveCaption(input, outputSession ? 'windows' : mixedAudio ? 'mixed' : 'microphone');
       }
     }
+    entry.canPause = meeting && !entry.closeCaption && !shared && !outputSession &&
+      !tracks.length && typeof recorder.pause === 'function' && typeof recorder.resume === 'function';
+    entry.pausedMs = 0;
     renderActivity();
     entry.timer = setInterval(() => {
-      const seconds = (Date.now() - entry.started) / 1000;
+      const seconds = ((entry.pausedAt || Date.now()) - entry.started - entry.pausedMs) / 1000;
       const clock = time(seconds);
       setText('elapsed', seconds >= 3600 ? clock : clock.slice(3));
-      if (seconds >= (meeting ? Number($('meeting-limit').value) || 60 : 30) * 60) finishMic(false);
+      if ((Date.now() - entry.started) >= (meeting ? Number($('meeting-limit').value) || 60 : 30) * 60000) finishMic(false);
     }, 250);
     $('elapsed').textContent = '00:00';
     $('recording-bar').hidden = false;
@@ -778,11 +847,13 @@ function releaseMic(entry) {
   clearInterval(entry.outputTimer);
   if (capture !== entry) return;
   entry.closeCaption?.(entry.discard);
+  if (entry.meeting) updateCaptionPin(false);
   for (const source of new Set([entry.stream, entry.shared, entry.input])) {
     source?.getTracks().forEach(track => track.stop());
   }
   if (entry.mixer) void entry.mixer.close();
   setMeetingControl(false);
+  $('dictation-input').disabled = false;
   capture = null;
   renderActivity();
   $('recording-bar').hidden = true;
@@ -798,6 +869,7 @@ function setMeetingControl(active) {
   const shareUnavailable = nativeRenderer === 'qt' || !navigator.mediaDevices?.getDisplayMedia;
   $('include-system').disabled = $('include-video').disabled = active || shareUnavailable;
   $('include-native-audio').disabled = active;
+  $('meeting-input').disabled = active;
   button.querySelector('use').setAttribute('href', active ? '#i-stop' : '#i-mic');
   const caption = button.querySelector('span');
   caption.dataset.i18n = label;
@@ -861,12 +933,37 @@ function updateMeetingPlayback() {
 
 $('review-playback').onchange = updateMeetingPlayback;
 
+function chooseMeetingView(view, focus = false) {
+  const selected = view === 'notes';
+  for (const [name, active] of [['transcript', !selected], ['notes', selected]]) {
+    const tab = $(name + '-tab');
+    tab.setAttribute('aria-selected', active);
+    tab.tabIndex = active ? 0 : -1;
+    $('meeting-' + name).hidden = !active;
+    if (active && focus) tab.focus();
+  }
+}
+
+for (const view of ['transcript', 'notes']) {
+  const tab = $(view + '-tab');
+  tab.onclick = () => chooseMeetingView(view);
+  tab.onkeydown = event => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 'transcript' : event.key === 'End' ? 'notes' :
+      view === 'transcript' ? 'notes' : 'transcript';
+    chooseMeetingView(next, true);
+  };
+}
+
 function showMeeting(data, {primary, video, draftId, info} = {}, saved) {
   historyOpenRequest++;
   rows = data.rows;
   resetDictionaryUndo('meeting');
   meetingId = saved?.id || info?.id || crypto.randomUUID();
   meetingInfo = saved?.info || info;
+  if (data.language) meetingInfo = {...meetingInfo, language: data.language};
+  $('rows').lang = meetingInfo?.language || '';
   meetingName = saved?.name || primary?.name?.replace(/\.[^.]+$/, '') || 'meeting';
   $('meeting-title').value = meetingName;
   reviewMedia = primary;
@@ -877,10 +974,6 @@ function showMeeting(data, {primary, video, draftId, info} = {}, saved) {
   updateMeetingPlayback();
   $('retain-media-label').hidden = !primary;
   $('retain-media').checked = false;
-  $('follow-up-draft').value = '';
-  $('follow-up-to').value = '';
-  $('follow-up-subject').value = '';
-  $('meeting-follow-up').open = false;
   const feedback = $('speaker-warning');
   const warnings = (data.warnings || []).map(localizeMessage);
   if (data.audioSeconds > 0) warnings.unshift(tr("Recording length: {length}", {length: time(data.audioSeconds)}));
@@ -888,8 +981,13 @@ function showMeeting(data, {primary, video, draftId, info} = {}, saved) {
   setText(feedback.id, warnings.join(' '));
   clearMeetingTranslation();
   const notes = readMeetingNotes(saved?.notes, rows);
-  showSummary(notes.summary, notes.sources);
+  chooseMeetingView('transcript');
+  $('summary-template').value = notes.summaryTemplate || $('summary-template-default').value;
+  showSummary(notes.summary, notes.sources, notes.summaryLanguage, notes.summaryTemplate);
+  if (notes.summaryLanguage) $('summary-language').value = notes.summaryLanguage;
+  if (notes.translationLanguage) $('meeting-language').value = notes.translationLanguage;
   $('meeting-translation').value = notes.translation;
+  $('meeting-translation').lang = notes.translationLanguage;
   $('meeting-translation').hidden = $('meeting-translation-label').hidden = !notes.translation;
   $('meeting-translation').closest('details').open = Boolean(notes.translation) || (!saved && rows.length > 0);
   const container = $('rows');
@@ -990,19 +1088,26 @@ async function textProvider(opener) {
   const config = {provider, model: $('model').value.trim()};
   if (!config.model) throw new Error(tr("Choose a text model in Settings."));
   if (provider === 'local') return config;
+  await credentialsReady;
   const apiKey = $('provider-key').value.trim();
-  if (!apiKey) throw new Error(tr("Enter an API key in Settings."));
+  if (!apiKey && !configuredKeys.has(provider)) throw new Error(tr("Enter an API key in Settings."));
   const name = $('provider').selectedOptions[0].textContent;
   if (!await confirmAction(tr("Send text to {provider}?", {provider: name}),
     tr("Sinwa will send the text for this task to the selected provider."), {accept: "Send text", opener})) return null;
-  return {...config, apiKey, allowRemote: true};
+  return {...config, ...(apiKey ? {apiKey} : {}), allowRemote: true};
 }
 
 let modelCatalog = [];
 let modelRequest = 0;
 let modelTestRevision = 0;
+let connectionRevision = 0;
 let modelListLoaded = false;
 let providerReady = false;
+const configuredKeys = new Set();
+const rememberedKeys = new Set();
+let canRememberKey = false;
+const keyDrafts = new Map();
+let changingKey = false;
 
 function savedModel(provider = $('provider').value) {
   return localStorage.getItem('sinwa-model-' + provider) ??
@@ -1166,6 +1271,8 @@ function renderModels() {
   const select = $('model-choices');
   const query = $('model-filter').value.trim().toLowerCase();
   const current = savedModel();
+  setText('effective-text-model', current ? tr("Selected text model: {model}", {model: current}) :
+    tr("Choose a text model in Settings."));
   const visible = modelCatalog.filter(model => (model.name + ' ' + model.id).toLowerCase().includes(query));
   select.replaceChildren(new Option(tr("Select a model"), ''), ...visible.map(model =>
     new Option(model.name === model.id ? model.id : model.name + ' · ' + model.id, model.id)));
@@ -1190,8 +1297,56 @@ function resetModelList() {
   $('refresh-models').disabled = false;
   $('model-filter').value = '';
   renderModels();
-  $('model-status').textContent = $('provider').value === 'local' ?
-    tr("Load the models installed in Ollama.") : tr("Enter an API key, then select Load models.");
+  const provider = $('provider').value;
+  $('model-status').textContent = provider === 'local' ? tr("Load the models installed in Ollama.") :
+    configuredKeys.has(provider) ? tr("Load models or test the connection.") : tr("Enter an API key, then select Load models.");
+}
+
+function renderCredential() {
+  const provider = $('provider').value;
+  const stored = configuredKeys.has(provider);
+  $('save-provider-key').disabled = changingKey || !$('provider-key').value.trim();
+  $('forget-provider-key').disabled = changingKey;
+  $('forget-provider-key').hidden = !stored;
+  $('remember-provider-choice').hidden = !canRememberKey;
+  $('remember-provider-key').disabled = changingKey;
+  const saveLabel = canRememberKey && $('remember-provider-key').checked ? "Save on this device" : "Save for this app session";
+  $('save-provider-key').dataset.i18n = saveLabel;
+  setText('save-provider-key', tr(saveLabel));
+  const keyStatus = rememberedKeys.has(provider) ? "Key saved in the system credential store." :
+    stored ? "Key saved for this app session." : "No key saved for this provider.";
+  setText('credential-status', tr(keyStatus));
+}
+
+async function storeProviderKey(remove) {
+  const provider = $('provider').value;
+  const key = remove ? null : $('provider-key').value.trim();
+  const remember = !remove && canRememberKey && $('remember-provider-key').checked;
+  if (changingKey || provider === 'local' || key === '') return;
+  changingKey = true;
+  renderCredential();
+  try {
+    await credentialsReady;
+    const result = await api('/api/provider-key/' + provider, JSON.stringify({key, remember}), {'Content-Type': 'application/json'});
+    if (result.configured) configuredKeys.add(provider);
+    else configuredKeys.delete(provider);
+    if (result.remembered) rememberedKeys.add(provider);
+    else rememberedKeys.delete(provider);
+    if (remove || keyDrafts.get(provider)?.trim() === key) {
+      keyDrafts.delete(provider);
+      if ($('provider').value === provider) $('provider-key').value = '';
+    }
+    if ($('provider').value === provider) {
+      $('remember-provider-key').checked = Boolean(result.remembered);
+      clearModelTest();
+      resetModelList();
+    }
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    changingKey = false;
+    renderCredential();
+  }
 }
 
 function showProvider() {
@@ -1202,15 +1357,18 @@ function showProvider() {
   $('free-router-help').hidden = $('provider').value !== 'openrouter';
   $('manual-model').hidden = local;
   $('manual-model').open = false;
-  $('provider-key').value = '';
+  $('provider-key').value = keyDrafts.get($('provider').value) || '';
+  $('remember-provider-key').checked = rememberedKeys.has($('provider').value);
   $('model').value = savedModel();
+  renderCredential();
   resetModelList();
 }
 
 async function refreshModels() {
+  if ($('provider').value !== 'local') await credentialsReady;
   const provider = $('provider').value;
   const key = $('provider-key').value.trim();
-  if (provider !== 'local' && !key) {
+  if (provider !== 'local' && !key && !configuredKeys.has(provider)) {
     $('model-status').textContent = tr("Enter an API key, then select Load models.");
     $('provider-key').focus();
     return;
@@ -1240,21 +1398,47 @@ $('provider').onchange = () => {
   showProvider();
   if ($('provider').value === 'local') void refreshModels();
 };
-$('provider-key').oninput = () => { clearModelTest(); resetModelList(); };
+$('provider-key').oninput = () => {
+  keyDrafts.set($('provider').value, $('provider-key').value);
+  clearModelTest();
+  resetModelList();
+  renderCredential();
+};
+$('save-provider-key').onclick = () => storeProviderKey(false);
+$('forget-provider-key').onclick = () => storeProviderKey(true);
+$('remember-provider-key').onchange = renderCredential;
+const credentialsReady = api('/api/provider-keys').then(({configured, remembered = [], canRemember}) => {
+  canRememberKey = Boolean(canRemember);
+  for (const provider of configured) configuredKeys.add(provider);
+  for (const provider of remembered) rememberedKeys.add(provider);
+  $('remember-provider-key').checked = rememberedKeys.has($('provider').value);
+  renderCredential();
+  if (configuredKeys.has($('provider').value) && !modelListLoaded && !$('refresh-models').disabled) resetModelList();
+}).catch(error => {
+  if ($('provider').value !== 'local') setText('credential-status', error.message);
+});
 $('refresh-models').onclick = refreshModels;
 $('model-filter').oninput = renderModels;
 $('model-choices').onchange = () => {
   clearModelTest();
   $('model').value = $('model-choices').value;
   localStorage.setItem('sinwa-model-' + $('provider').value, $('model').value);
+  renderAutomaticSummaryModel();
   if (native && $('provider').value === 'local') void syncShortcutMode();
 };
 $('model').oninput = () => {
   clearModelTest();
   localStorage.setItem('sinwa-model-' + $('provider').value, $('model').value.trim());
+  renderAutomaticSummaryModel();
   renderModels();
 };
 showProvider();
+function renderAutomaticSummaryModel() {
+  const model = savedModel('local');
+  setText('auto-summary-model', model ? tr("Ollama model: {model}", {model}) :
+    tr("Choose an Ollama model in Text models to use automatic summaries."));
+}
+renderAutomaticSummaryModel();
 
 for (const id of ['detect-meetings', 'auto-meeting', 'auto-transcribe', 'auto-summary', 'auto-save-meeting',
     'include-live-caption', 'include-live-speakers', 'include-native-audio', 'auto-title-hints']) {
@@ -1272,6 +1456,9 @@ for (const id of ['detect-meetings', 'auto-meeting', 'auto-transcribe', 'auto-su
     if (id === 'auto-meeting' && $(id).checked) {
       $('detect-meetings').checked = true;
       localStorage.setItem('sinwa-detect-meetings', '1');
+    }
+    if (native && ['detect-meetings', 'auto-meeting'].includes(id)) {
+      void desktopCommand('settings', {detect_meetings: $('detect-meetings').checked ? 'on' : 'off'});
     }
     if (id === 'auto-summary' && $(id).checked) {
       $('auto-transcribe').checked = true;
@@ -1336,17 +1523,34 @@ $('meeting-limit').onchange = () => localStorage.setItem('sinwa-meeting-limit', 
 $('open-detected').onclick = () => openPanel('meetings');
 
 const summaryDefault = $('summary-language-default');
-summaryDefault.value = localStorage.getItem('sinwa-summary-language') === 'en' ? 'en' : 'th';
+const savedSummaryLanguage = localStorage.getItem('sinwa-summary-language');
+summaryDefault.value = textLanguages.includes(savedSummaryLanguage) ? savedSummaryLanguage : 'th';
 $('summary-language').value = summaryDefault.value;
 summaryDefault.onchange = () => {
   localStorage.setItem('sinwa-summary-language', summaryDefault.value);
   $('summary-language').value = summaryDefault.value;
+};
+const defaultTemplate = $('summary-template-default');
+const customSummary = $('custom-summary');
+customSummary.value = localStorage.getItem('sinwa-custom-summary') || '';
+customSummary.onchange = () => localStorage.setItem('sinwa-custom-summary', customSummary.value.trim());
+const savedTemplate = localStorage.getItem('sinwa-summary-template');
+defaultTemplate.value = summaryTemplates.includes(savedTemplate) ? savedTemplate : 'general';
+defaultTemplate.onchange = () => {
+  localStorage.setItem('sinwa-summary-template', defaultTemplate.value);
+  if (!meetingId) $('summary-template').value = defaultTemplate.value;
 };
 
 function meetingSignal(windows) {
   meetingCandidates = typeof windows === 'string' ? (windows ? [{id: windows, app: windows}] : []) : windows;
   const candidates = $('detect-meetings').checked ? meetingCandidates : [];
   const eligible = candidates.filter(candidate => candidate.confirmed !== false || $('auto-title-hints').checked);
+  if (capture?.manualTarget && !capture.stopping && $('detect-meetings').checked) {
+    if (!eligible.some(candidate => candidate.id === capture.manualTarget)) {
+      capture.manualTarget = undefined;
+      setText('meeting-capture-warning', tr("The meeting may have ended. Recording continues until you stop it."));
+    }
+  }
   const target = capture?.automaticTarget || startingMeeting;
   const confirmation = target?.id && eligible.find(candidate => candidate.confirmed && candidate.replaces === target.id);
   if (confirmation) target.id = confirmation.id;
@@ -1407,6 +1611,7 @@ async function textTask(button, task, text, output, isCurrent = () => true, repo
     }
     const result = $(output);
     result.value = data.text.trim();
+    result.lang = textLanguages.includes(task) ? task : '';
     result.hidden = $(output + '-label').hidden = false;
     if (output === 'document-draft') $('document-download').hidden = false;
     if (!result.closest('.panel')?.hidden && [document.body, button].includes(document.activeElement)) {
@@ -1578,6 +1783,9 @@ dictationMic.onblur = () => {
 $('dictation-mode').onchange = event => chooseDictationMode(event.target.value);
 $('shortcut-activation').onchange = event => chooseDictationMode(event.target.value);
 setDictationMode(dictationMode);
+$('meeting-input').onchange = () => {
+  $('meeting-input-help').hidden = !$('meeting-input').value;
+};
 $('record-meeting').onclick = () => toggleMic(true);
 $('replace-recording').onclick = () => toggleMic(true, false, true);
 
@@ -1858,41 +2066,67 @@ $('save-tracks').onchange = () => {
   $('save-tracks').value = '';
 };
 $('stop').onclick = () => capture ? finishMic(false) : nativeActive && desktopCommand('record');
+$('pause-meeting').onclick = () => {
+  const entry = capture;
+  if (!entry?.canPause || entry.stopping) return;
+  try {
+    if (entry.pausedAt && entry.recorder.state === 'paused') {
+      entry.recorder.resume();
+      entry.pausedMs += Date.now() - entry.pausedAt;
+      entry.pausedAt = undefined;
+    } else if (!entry.pausedAt && entry.recorder.state === 'recording') {
+      entry.recorder.pause();
+      entry.pausedAt = Date.now();
+    }
+    renderActivity();
+  } catch (error) {
+    status(error.message, true);
+  }
+};
 $('discard').onclick = () => capture ? finishMic(true) : nativeActive && desktopCommand('discard');
 $('mic-import').onclick = () => $('mic-file').click();
 $('mic-file').onchange = () => {
   if ($('mic-file').files[0]) transcribe($('mic-file').files[0], false, showDictation, {engine: activeAsrEngine});
   $('mic-file').value = '';
 };
-async function processMeeting(file, automaticSummary = false) {
+function meetingRecognition() {
+  const language = $('meeting-input').value;
+  return language ? {engine: 'whisper', language: language === 'auto' ? '' : language} :
+    {engine: activeAsrEngine, language: configuredAsrLanguage(activeAsrEngine)};
+}
+
+async function processMeeting(file, automaticSummary = false, recognition = meetingRecognition(), importedId) {
   if (!file) return status(tr("Choose a meeting file."), true);
   const recorded = file === recordingFile;
   const existing = recorded && savedMeetings().find(item => item.draftId && item.draftId === recordingDraftId);
   const loopback = recorded && recordingLoopback && !recordingLoopback.mixed ? recordingLoopback : undefined;
   const media = {primary: file, video: recorded ? recordingVideo : undefined,
     draftId: recorded ? recordingDraftId : undefined,
-    info: recorded ? {...recordingInfo, ...existing?.info, id: existing?.id} : undefined};
+    info: recorded ? {...recordingInfo, ...existing?.info, id: existing?.id} :
+      importedId ? {id: importedId} : undefined};
   let lowSpeech = false;
   const done = await transcribe(file, true, data => {
     lowSpeech = data.lowSpeech;
     showMeeting(data, media);
     if (recorded && recordedTranslationLanguage) $('meeting-language').value = recordedTranslationLanguage;
   },
-    {engine: activeAsrEngine, loopback});
+    {...recognition, loopback});
   if (!done || !rows.some(row => row.text.trim())) return;
-  const saveAutomatically = recorded && !existing && $('auto-save-meeting').checked;
+  const saveAutomatically = (recorded && !existing || importedId) && $('auto-save-meeting').checked;
   const id = meetingId;
   if (saveAutomatically) {
     try {
       writeMeetingHistory(currentMeetingRecord());
     } catch {
       status(tr("Could not save meeting history. Export the transcript to keep a copy."), true);
+      if (importedId) return false;
     }
   }
-  if (!automaticSummary || lowSpeech) return;
+  if (!automaticSummary || lowSpeech) return true;
   const model = savedModel('local');
   if (!model) return status(tr("Transcript ready. Set up local Ollama for automatic summaries or choose a provider for this meeting."));
-  const summarized = await summarizeMeeting({localModel: model, language: summaryDefault.value});
+  const summarized = await summarizeMeeting({localModel: model, language: summaryDefault.value,
+    template: $('summary-template-default').value});
   if (summarized && saveAutomatically && id === meetingId && savedMeetings().some(item => item.id === id)) {
     try {
       writeMeetingHistory(currentMeetingRecord());
@@ -1902,12 +2136,107 @@ async function processMeeting(file, automaticSummary = false) {
   }
 }
 
-$('process-meeting').onclick = () => processMeeting($('meeting-file').files[0]);
+let maxMeetingBytes = 256 * 1024 * 1024;
+let meetingImports = [];
+let importing = false;
+let stopImports = false;
+const importStates = {
+  ready: "Ready to transcribe", working: "Transcribing", done: "Transcript ready",
+  failed: "Transcription failed", cancelled: "Transcription cancelled",
+  empty: "The file is empty.", large: "The file exceeds the import limit.",
+};
+
+function renderMeetingImports() {
+  setText('meeting-import-limit', tr("Up to {size} MiB per file", {size: maxMeetingBytes / 1024 ** 2}));
+  const list = $('meeting-import-list');
+  list.replaceChildren(...meetingImports.map(entry => {
+    const item = document.createElement('li');
+    const name = document.createElement('span');
+    const state = document.createElement('span');
+    name.textContent = entry.file.name;
+    state.textContent = tr(importStates[entry.state]);
+    state.className = ['failed', 'empty', 'large'].includes(entry.state) ? 'import-error' : 'muted';
+    item.append(name, state);
+    if (['failed', 'cancelled'].includes(entry.state)) {
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = tr("Retry");
+      retry.disabled = importing;
+      retry.onclick = () => runMeetingImports([entry]);
+      item.append(retry);
+    }
+    return item;
+  }));
+  list.hidden = !meetingImports.length;
+  $('meeting-file').disabled = $('process-meeting').disabled = importing;
+}
+
+function selectMeetingFiles(files) {
+  if (importing) return;
+  meetingImports = [...files].map(file => ({file, id: crypto.randomUUID(),
+    state: !file.size ? 'empty' : file.size > maxMeetingBytes ? 'large' : 'ready'}));
+  $('meeting-import-status').hidden = true;
+  renderMeetingImports();
+}
+
+async function runMeetingImports(entries) {
+  if (importing || job) return status(tr("A transcription is already running."), true);
+  if (capture || requestingMic || finishingMeetingAudio) return status(tr("Finish recording before importing files."), true);
+  if (!meetingImports.length) return status(tr("Choose a meeting file."), true);
+  const available = entries.filter(entry => !['empty', 'large'].includes(entry.state));
+  if (!available.length) return status(tr("Choose a valid audio or video file."), true);
+  importing = true;
+  stopImports = false;
+  const recognition = meetingRecognition();
+  const multi = meetingImports.length > 1;
+  try {
+    for (const entry of available) {
+      entry.state = 'working';
+      renderMeetingImports();
+      const done = await processMeeting(entry.file, false, recognition, multi ? entry.id : undefined);
+      entry.state = stopImports ? 'cancelled' : done ? 'done' : 'failed';
+      if (stopImports) break;
+    }
+  } finally {
+    importing = false;
+    renderMeetingImports();
+    if (multi) {
+      const done = meetingImports.filter(entry => entry.state === 'done').length;
+      setText('meeting-import-status', tr("{done} of {total} files transcribed", {done, total: meetingImports.length}));
+      $('meeting-import-status').hidden = false;
+    }
+  }
+}
+
+$('meeting-file').onchange = event => selectMeetingFiles(event.target.files);
+$('process-meeting').onclick = () => runMeetingImports(meetingImports.length === 1 ? meetingImports :
+  meetingImports.filter(entry => entry.state !== 'done'));
+const meetingDrop = $('meeting-drop');
+const fileDrag = event => event.dataTransfer?.types.includes('Files');
+$('meetings').addEventListener('dragover', event => { if (fileDrag(event)) event.preventDefault(); });
+$('meetings').addEventListener('drop', event => { if (fileDrag(event)) event.preventDefault(); });
+meetingDrop.addEventListener('dragover', event => {
+  if (fileDrag(event) && !importing) meetingDrop.classList.add('dragover');
+});
+meetingDrop.addEventListener('dragleave', event => {
+  if (!meetingDrop.contains(event.relatedTarget)) meetingDrop.classList.remove('dragover');
+});
+meetingDrop.addEventListener('drop', event => {
+  meetingDrop.classList.remove('dragover');
+  if (!fileDrag(event) || importing) return;
+  $('meeting-file').value = '';
+  selectMeetingFiles(event.dataTransfer.files);
+});
+void session.then(info => {
+  if (info.maxAudioBytes > 0) maxMeetingBytes = info.maxAudioBytes;
+  renderMeetingImports();
+}).catch(() => {});
 $('transcribe-recording').onclick = () => processMeeting(recordingFile);
 $('cancel-job').onclick = async () => {
   const current = job;
   if (!current) return;
   current.cancelled = true;
+  if (importing) stopImports = true;
   status(tr("Cancelling…"));
   try {
     await api('/api/cancel/' + current.id);
@@ -1959,43 +2288,15 @@ $('document-download').onclick = () => {
   if (text) downloadFile(new Blob([text + '\n'], {type: 'text/markdown;charset=utf-8'}), 'sinwa-draft.md');
 };
 
-$('draft-follow-up').onclick = () => {
-  const source = $('summary').value.trim();
-  if (!source) return status(tr("Review a meeting summary before drafting a follow-up."), true);
-  const id = meetingId;
-  const instructions = "Write a short follow-up email body using this reviewed meeting summary. " +
-    $('follow-up-instructions').value.trim();
-  return textTask($('draft-follow-up'), 'document', JSON.stringify({instructions, source}),
-    'follow-up-draft', () => id === meetingId && $('summary').value.trim() === source);
-};
-$('copy-follow-up').onclick = async () => {
-  const field = $('follow-up-draft');
-  try {
-    await navigator.clipboard.writeText(field.value);
-    status(tr("Copied to clipboard"));
-  } catch {
-    field.select();
-    status(tr("Text selected. Press Ctrl+C to copy."), true);
-  }
-};
-$('open-follow-up').onclick = async () => {
-  const body = $('follow-up-draft').value.trim();
-  if (!body) return status(tr("Enter text to continue."), true);
-  const recipient = $('follow-up-to').value.trim();
-  const subject = $('follow-up-subject').value.trim();
-  if (await desktopCommand('open-email-draft', {recipient, subject, body})) {
-    status(tr("Draft opened in your email app."));
-  }
-};
-
 function clearMeetingTranslation() {
   meetingTranslationRevision++;
   $('meeting-translation').value = '';
+  $('meeting-translation').lang = '';
   $('meeting-translation').hidden = $('meeting-translation-label').hidden = true;
   $('meeting-translation-status').hidden = true;
 }
 
-$('meeting-language').addEventListener('change', clearMeetingTranslation);
+$('meeting-language').addEventListener('change', () => { meetingTranslationRevision++; });
 $('rows').addEventListener('input', clearMeetingTranslation);
 $('translate-meeting').onclick = () => {
   const report = (message, error = false) => {
@@ -2009,10 +2310,11 @@ $('translate-meeting').onclick = () => {
   return textTask($('translate-meeting'), $('meeting-language').value, meetingText('txt'), 'meeting-translation',
     () => meetingTranslationRevision === revision, report);
 };
-function showSummary(text, sources) {
+function showSummary(text, sources, language = '', template = 'general') {
   const sourceList = $('summary-sources');
   sourceList.replaceChildren();
   summarySources = sources;
+  summaryTemplate = template;
   for (const item of sources) {
     const block = document.createElement('div');
     block.className = 'summary-source';
@@ -2021,6 +2323,8 @@ function showSummary(text, sources) {
     jump.textContent = time(item.start);
     jump.onclick = () => {
       const row = $('rows').children[item.row - 1];
+      if (!row) return;
+      chooseMeetingView('transcript');
       row.scrollIntoView({block: 'center'});
       row.querySelector('textarea').focus({preventScroll: true});
       if (!meetingPlayer().hidden) meetingPlayer().currentTime = item.start;
@@ -2032,10 +2336,14 @@ function showSummary(text, sources) {
   }
   sourceList.hidden = !sources.length;
   $('summary').value = text;
+  $('summary').lang = language;
   $('export-summary').hidden = $('summary').hidden = $('summary-label').hidden = !text;
 }
 
-async function summarizeMeeting({localModel, language = $('summary-language').value} = {}) {
+async function summarizeMeeting({localModel, language = $('summary-language').value,
+  template = $('summary-template').value} = {}) {
+  const emphasis = template === 'custom' ? customSummary.value.trim() : '';
+  if (template === 'custom' && !emphasis) return status(tr("Describe custom notes in Settings before summarizing."), true);
   if (textJobs) return status(tr("A text task is already running."), true);
   const snapshot = rows;
   const transcript = rows.map(({start, speaker, text}) => ({start, speaker, text}));
@@ -2054,17 +2362,19 @@ async function summarizeMeeting({localModel, language = $('summary-language').va
     const config = localModel ? {provider: 'local', model: localModel} : await textProvider(button);
     if (!config) return status(tr("Transcript submission cancelled"));
     const data = await api('/api/text', JSON.stringify({
-      task: 'summary', rows: transcript, language, ...config,
+      task: 'summary', rows: transcript, language, template, ...(emphasis ? {emphasis} : {}), ...config,
     }), {'Content-Type': 'application/json', 'X-Job': id});
     if (rows !== snapshot || rows.some((row, i) => row.text !== transcript[i].text || row.speaker !== transcript[i].speaker)) {
       return status(tr("The transcript changed. Generate the summary again."));
     }
     const labels = {discussion: "Discussion", decision: "Decision", action: "Action item"};
+    const traditionalLabels = {discussion: "討論", decision: "決定", action: "待辦事項"};
     const lines = data.items.map(item => {
-      const label = tr(labels[item.kind] || labels.discussion);
+      const label = language === 'zh-Hant' ? traditionalLabels[item.kind] || traditionalLabels.discussion :
+        tr(labels[item.kind] || labels.discussion, {}, language);
       return `${label} [${time(item.start)}] ${item.text}`;
     });
-    showSummary(lines.join('\n') || tr("No summary items could be verified against the transcript."), data.items);
+    showSummary(lines.join('\n') || tr("No summary items could be verified against the transcript."), data.items, language, template);
     finished();
     status(data.rejected ? tr("Excluded {n} items without verified sources", {n: data.rejected}) :
       tr("Summary and sources are ready for review."));
@@ -2192,9 +2502,11 @@ $('meeting-title').onchange = event => {
 function currentMeetingRecord() {
   const notes = {
     summary: $('summary').value, translation: $('meeting-translation').value, sources: summarySources,
+    summaryLanguage: $('summary').lang, translationLanguage: $('meeting-translation').lang,
+    summaryTemplate,
   };
   return {id: meetingId, name: meetingName, rows: rows.map(row => ({...row})), notes,
-    info: {app: meetingInfo?.app, created: meetingInfo?.created ?? Date.now()},
+    info: {app: meetingInfo?.app, created: meetingInfo?.created ?? Date.now(), language: meetingInfo?.language},
     ...(reviewDraftId ? {draftId: reviewDraftId} : {})};
 }
 
@@ -2219,7 +2531,10 @@ function readMeetingNotes(notes, transcript) {
       }
     }
   }
-  return {summary, translation, sources};
+  return {summary, translation, sources,
+    summaryTemplate: summary && summaryTemplates.includes(notes?.summaryTemplate) ? notes.summaryTemplate : undefined,
+    summaryLanguage: textLanguages.includes(notes?.summaryLanguage) ? notes.summaryLanguage : '',
+    translationLanguage: textLanguages.includes(notes?.translationLanguage) ? notes.translationLanguage : ''};
 }
 
 function readHistoryArchive(value) {
@@ -2239,7 +2554,9 @@ function readHistoryArchive(value) {
     });
     const created = meeting.info?.created;
     const app = typeof meeting.info?.app === 'string' ? meeting.info.app.slice(0, 100) : undefined;
-    const info = {app, created: Number.isFinite(created) && created > 0 && created < 8.64e15 ? created : undefined};
+    const language = typeof meeting.info?.language === 'string' && /^[a-z]{2,3}$/.test(meeting.info.language)
+      ? meeting.info.language : undefined;
+    const info = {app, created: Number.isFinite(created) && created > 0 && created < 8.64e15 ? created : undefined, language};
     return {id: meeting.id, name: meeting.name, rows, info, notes: readMeetingNotes(meeting.notes, rows)};
   });
 }
@@ -2453,6 +2770,11 @@ async function pollDesktop() {
     setText('shortcut', 'Ctrl + Alt + ' + state.hotkey);
     if (!nativeConfigured) {
       nativeConfigured = true;
+      if (localStorage.getItem('sinwa-detect-meetings') === null && state.detect_meetings === 'on') {
+        $('detect-meetings').checked = true;
+      } else if (state.detect_meetings !== undefined) {
+        void desktopCommand('settings', {detect_meetings: $('detect-meetings').checked ? 'on' : 'off'});
+      }
       $('desktop-hotkey').hidden = false;
       $('shortcut-mode-settings').hidden = false;
       $('shortcut-presets-panel').hidden = false;
@@ -2542,7 +2864,6 @@ session.then(({desktop, platform, speakerLabels, asrInstallation}) => {
   }
   if (native) {
     $('system-clips').hidden = false;
-    $('open-follow-up').hidden = false;
     void pollDesktop();
   }
   providerReady = true;
@@ -2583,26 +2904,29 @@ $('health-check').onclick = async () => {
 
 $('test-provider').onclick = async () => {
   const button = $('test-provider');
-  const request = modelRequest;
+  const request = ++connectionRevision;
   button.disabled = true;
-  $('model-status').textContent = tr("Checking the model connection…");
+  setText('connection-status', tr("Checking the model connection…"));
   try {
     const {verified} = await api('/api/connection', JSON.stringify({
       provider: $('provider').value, model: $('model').value,
       apiKey: $('provider-key').value.trim(),
     }), {'Content-Type': 'application/json'});
-    if (request === modelRequest) $('model-status').textContent = {
+    if (request === connectionRevision) setText('connection-status', {
       installed:tr("Model is installed. Use Test translation to check its output."),
       model:tr("Model is accessible"), key:tr("API key validated"), service:tr("Ollama is reachable"),
-    }[verified];
+    }[verified] || '');
   } catch (error) {
-    if (request === modelRequest) $('model-status').textContent = error.message;
+    if (request === connectionRevision) setText('connection-status', error.message);
   } finally {
-    button.disabled = false;
+    if (request === connectionRevision) button.disabled = false;
   }
 };
 
 function clearModelTest() {
+  connectionRevision++;
+  $('test-provider').disabled = false;
+  setText('connection-status', '');
   modelTestRevision++;
   $('model-test-output').hidden = $('model-test-output-label').hidden = $('model-test-status').hidden = true;
   $('model-test-output').value = '';
@@ -2643,6 +2967,12 @@ interfaceLanguage.addEventListener('change', () => {
   if (!$('clips').hidden) void renderClips();
   renderActivity();
   setText('status', localizeMessage($('status').textContent));
+  setText('connection-status', localizeMessage($('connection-status').textContent));
+  if (!$('settings').hidden) void showAsrSettings();
+  else showActiveAsr();
+  renderCredential();
+  renderAutomaticSummaryModel();
+  renderMeetingImports();
   renderModels();
   if (!capture) renderMeetingSource();
   renderHistory();

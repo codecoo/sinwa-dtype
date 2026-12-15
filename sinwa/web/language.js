@@ -1,4 +1,88 @@
+import { simplifiedChinese } from './language-zh.js';
+
 const thai = {
+  "Float captions in app": "ลอยคำบรรยายในแอป",
+  "Caption display": "รูปแบบคำบรรยาย",
+  "Original and translation": "ต้นฉบับและคำแปล",
+  "Original only": "เฉพาะต้นฉบับ",
+  "Prefer translation": "แสดงคำแปลเมื่อพร้อม",
+  "Custom notes": "บันทึกกำหนดเอง",
+  "What should custom notes emphasize?": "ต้องการให้บันทึกกำหนดเองเน้นเรื่องใด",
+  "Describe custom notes in Settings before summarizing.": "ระบุสิ่งที่ต้องการให้เน้นใน Settings ก่อนสร้างสรุป",
+  "Transcribe files": "ถอดเสียงจากไฟล์",
+  "Remember on this device": "จำคีย์บนเครื่องนี้",
+  "Save on this device": "บันทึกคีย์บนเครื่องนี้",
+  "Key saved in the system credential store.": "เก็บคีย์ในที่เก็บข้อมูลรับรองของระบบแล้ว",
+  "The system credential store is unavailable.": "ที่เก็บข้อมูลรับรองของระบบไม่พร้อมใช้งาน",
+  "The system credential store could not be read.": "อ่านที่เก็บข้อมูลรับรองของระบบไม่ได้",
+  "The system credential store could not save the change.": "บันทึกการเปลี่ยนแปลงในที่เก็บข้อมูลรับรองของระบบไม่ได้",
+  "Selected text model: {model}": "โมเดลข้อความที่เลือก: {model}",
+  "The provider rejected the API key. Update it in Text models.": "ผู้ให้บริการปฏิเสธ API key ให้แก้ในเมนูโมเดลข้อความ",
+  "The provider reported insufficient credits. Check your balance or use another model.": "เครดิตผู้ให้บริการไม่พอ ตรวจยอดหรือเลือกโมเดลอื่น",
+  "The provider denied access. Check account and model permissions.": "ผู้ให้บริการปฏิเสธการเข้าถึง ตรวจสิทธิ์บัญชีและโมเดล",
+  "The requested resource is unavailable. Reload the model list.": "เข้าถึงทรัพยากรที่เลือกไม่ได้ โหลดรายการโมเดลใหม่",
+  "The provider rate limit or quota was reached. Wait and retry or change models.": "ถึงขีดจำกัดคำขอหรือโควตาแล้ว ให้รอลองใหม่หรือเปลี่ยนโมเดล",
+  "The online provider could not complete the request.": "ผู้ให้บริการออนไลน์ประมวลผลไม่สำเร็จ",
+  "The meeting may have ended. Recording continues until you stop it.": "การประชุมอาจจบแล้ว แอปจะบันทึกต่อจนกว่าคุณจะกดหยุด",
+  "Drop audio or video here or choose files": "ลากไฟล์เสียงหรือวิดีโอมาที่นี่ หรือเลือกไฟล์",
+  "Up to {size} MiB per file": "สูงสุด {size} MiB ต่อไฟล์",
+  "Ready to transcribe": "พร้อมถอดเสียง",
+  "Transcribing": "กำลังถอดเสียง",
+  "Transcript ready": "บทถอดพร้อมแล้ว",
+  "Transcription failed": "ถอดเสียงไม่สำเร็จ",
+  "The file is empty.": "ไฟล์ว่าง",
+  "The file exceeds the import limit.": "ไฟล์ใหญ่เกินขีดจำกัด",
+  "Retry": "ลองอีกครั้ง",
+  "Choose a valid audio or video file.": "เลือกไฟล์เสียงหรือวิดีโอที่ใช้งานได้",
+  "Finish recording before importing files.": "หยุดบันทึกก่อนนำเข้าไฟล์",
+  "{done} of {total} files transcribed": "ถอดเสียงแล้ว {done} จาก {total} ไฟล์",
+  "Meeting review": "ตรวจงานประชุม",
+  "General notes": "บันทึกทั่วไป",
+  "Meeting brief": "สรุปย่อ",
+  "Action items": "งานที่ต้องทำ",
+  "Summary template": "เทมเพลตสรุป",
+  "Default summary template": "เทมเพลตสรุปเริ่มต้น",
+  "Choose a supported summary template.": "เลือกเทมเพลตสรุปที่รองรับ",
+  "Recording paused": "พักการบันทึกแล้ว",
+  "Pause": "พัก",
+  "Resume": "บันทึกต่อ",
+  "Settings sections": "หัวข้อการตั้งค่า",
+  "Appearance": "หน้าตา",
+  "Theme": "ธีม",
+  "System": "ตามระบบ",
+  "Dark": "มืด",
+  "Light": "สว่าง",
+  "Primary color": "สีหลัก",
+  "Restore Sinwa green": "คืนสีเขียว Sinwa",
+  "Meeting notes": "บันทึกการประชุม",
+  "AI notes": "บันทึกด้วย AI",
+  "About": "เกี่ยวกับแอป",
+  "About Sinwa Dtype": "เกี่ยวกับ Sinwa Dtype",
+  "User guide": "คู่มือการใช้งาน",
+  "Privacy": "ความเป็นส่วนตัว",
+  "Open source and licenses": "โอเพนซอร์สและไลเซนส์",
+  "Downloads": "ดาวน์โหลด",
+  "API key": "API key",
+  "Save for this app session": "บันทึกสำหรับการเปิดแอปรอบนี้",
+  "Forget key": "ลบคีย์",
+  "Key saved for this app session.": "บันทึกคีย์สำหรับการเปิดแอปรอบนี้แล้ว",
+  "No key saved for this provider.": "ยังไม่มีคีย์ที่บันทึกไว้สำหรับผู้ให้บริการนี้",
+  "Load models or test the connection.": "โหลดโมเดลหรือทดสอบการเชื่อมต่อ",
+  "Choose an Ollama model in Text models to use automatic summaries.": "เลือกโมเดล Ollama ในเมนูโมเดลข้อความเพื่อใช้สรุปอัตโนมัติ",
+  "Ollama model: {model}": "โมเดล Ollama: {model}",
+  "Could not open the product website.": "เปิดเว็บไซต์ผลิตภัณฑ์ไม่สำเร็จ",
+  "Invalid API key.": "รูปแบบ API key ไม่ถูกต้อง",
+  "Record speech on your device.": "บันทึกเสียงบนอุปกรณ์ของคุณ",
+  "In-app speech language": "ภาษาพูดสำหรับปุ่มไมค์ในแอป",
+  "Thai / English (Paxa)": "ไทย / อังกฤษ (Paxa)",
+  "Mandarin (Whisper Small)": "จีนกลาง (Whisper Small)",
+  "Mandarin uses the microphone button and transcribes after Stop. Install Whisper Small in Settings.": "ใช้ปุ่มไมค์ในแอปเพื่ออัดภาษาจีนกลาง ระบบถอดหลังหยุดอัด ให้ติดตั้ง Whisper Small ในการตั้งค่าก่อน",
+  "Meeting input language": "ภาษาพูดของการประชุม",
+  "Use speech settings": "ใช้ค่าถอดเสียงจาก Settings",
+  "Detect automatically (Whisper Small)": "ตรวจภาษาอัตโนมัติ (Whisper Small)",
+  "Install Whisper Small in Settings. This selection transcribes after Stop.": "ติดตั้ง Whisper Small ในการตั้งค่า ตัวเลือกนี้ถอดเสียงหลังหยุดอัด",
+  "Install Whisper Small under Settings → Speech recognition first.": "ติดตั้ง Whisper Small ใน Settings → Speech recognition ก่อน",
+  "Choose a supported summary language.": "เลือกภาษาสรุปที่รองรับ",
   "OpenThai 2.1 input language": "ภาษาต้นทางของ OpenThai 2.1",
   "Review the OpenThai Community License 1.1. Download model.safetensors and the model, processor and tokenizer JSON files into the model folder. The weights require about 3.24 GB.": "ตรวจเงื่อนไข OpenThai Community License 1.1 แล้วดาวน์โหลด model.safetensors และไฟล์ JSON ของโมเดล ตัวประมวลผล และตัวแบ่งคำลงในโฟลเดอร์ model ไฟล์น้ำหนักมีขนาดประมาณ 3.24 GB",
   "Finishing speaker labels…": "กำลังระบุผู้พูดช่วงสุดท้าย…",
@@ -90,17 +174,7 @@ const thai = {
   "Meet pairing code": "รหัสจับคู่ Google Meet",
   "Copy the pairing code into the Sinwa Meet extension.": "คัดลอกรหัสจับคู่ไปวางในส่วนขยาย Sinwa Meet",
 
-  "Prepare a follow-up email": "เตรียมอีเมลติดตามงาน",
   "Draft from your reviewed summary, edit the result, then open your mail app.": "ร่างจากสรุปที่ตรวจแล้ว แก้ไขผลลัพธ์ จากนั้นเปิดแอปอีเมล",
-  "Instructions for the draft": "คำสั่งสำหรับฉบับร่าง",
-  "Draft follow-up": "ร่างอีเมลติดตามงาน",
-  "Editable email draft": "ฉบับร่างอีเมลที่แก้ไขได้",
-  "Recipients": "ผู้รับ",
-  "Subject": "หัวข้อ",
-  "Copy draft": "คัดลอกฉบับร่าง",
-  "Open email draft": "เปิดฉบับร่างในแอปอีเมล",
-  "Review a meeting summary before drafting a follow-up.": "ตรวจสรุปประชุมก่อนร่างอีเมลติดตามงาน",
-  "Draft opened in your email app.": "เปิดฉบับร่างในแอปอีเมลแล้ว",
 
   "Whisper input language": "ภาษาต้นทางของ Whisper",
   "Recognition language: {language}": "ภาษาที่ใช้ถอดเสียง: {language}",
@@ -273,7 +347,6 @@ const thai = {
   "A text task is already running.": "มีงานข้อความกำลังทำงานอยู่",
   "A transcript segment is invalid or too long.": "ข้อความในช่วงบทถอดไม่ถูกต้องหรือยาวเกินไป",
   "A transcription is already running.": "มีงานถอดเสียงกำลังทำงานอยู่",
-  "API key for this session": "API key สำหรับเซสชันนี้",
   "API key validated": "ตรวจ API key ผ่าน",
   "Action item": "งานที่ต้องทำ",
   "Audio capture fell behind; please try again": "รับเสียงไม่ทัน กรุณาลองอีกครั้ง",
@@ -517,27 +590,29 @@ const thai = {
   "{n}s": "{n} วินาที"
 };
 
-const english = new Map(Object.entries(thai).map(([key, value]) => [value, key]));
+const english = new Map([...Object.entries(thai), ...Object.entries(simplifiedChinese)].map(([key, value]) => [value, key]));
+const catalogs = {th: thai, 'zh-Hans': simplifiedChinese};
 let language = 'en';
 
-export function tr(key, fields = {}) {
-  const template = language === 'th' && Object.hasOwn(thai, key) ? thai[key] : key;
+export function tr(key, fields = {}, locale = language) {
+  const catalog = catalogs[locale];
+  const template = catalog && Object.hasOwn(catalog, key) ? catalog[key] : key;
   return template.replace(/\{(\w+)\}/g, (token, field) => String(fields[field] ?? token));
 }
 
 export function localizeMessage(value) {
   if (!value) return '';
-  if (language === 'th' && value.startsWith('Ready — ')) {
+  if (value.startsWith('Ready — ')) {
     return tr('Ready — {shortcut}', {shortcut: value.slice(8)});
   }
-  if (language === 'en' && /HTTP \d+/.test(value) && /[\u0e01-\u0e5b]/.test(value)) {
+  if (language !== 'th' && /HTTP \d+/.test(value) && /[\u0e01-\u0e5b]/.test(value)) {
     return tr('The service returned HTTP {code}.', {code: value.match(/HTTP (\d+)/)[1]});
   }
   return tr(english.get(value) ?? value);
 }
 
 export function applyLanguage(preference) {
-  language = preference === 'th' ? 'th' : 'en';
+  language = Object.hasOwn(catalogs, preference) ? preference : 'en';
   document.documentElement.lang = language;
   for (const node of document.querySelectorAll('[data-i18n]')) {
     node.textContent = tr(node.dataset.i18n);

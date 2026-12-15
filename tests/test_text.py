@@ -30,13 +30,153 @@ class FakeOllama(BaseHTTPRequestHandler):
 
 class TextTests(unittest.TestCase):
     def start_server(self, handler):
-        http = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        http_type = server.SinwaServer if issubclass(handler, server.Handler) else ThreadingHTTPServer
+        http = http_type(("127.0.0.1", 0), handler)
         thread = threading.Thread(target=http.serve_forever)
         thread.start()
         self.addCleanup(http.server_close)
         self.addCleanup(thread.join)
         self.addCleanup(http.shutdown)
         return f"http://127.0.0.1:{http.server_port}"
+
+    def test_summary_templates_keep_evidence_and_custom_text_separate(self):
+        app = self.start_server(server.Handler)
+        def post(**options):
+            data = {"task": "summary", "model": "fixture", "rows": [{"start": 2, "text": "Send the report Friday."}], **options}
+            request = urllib.request.Request(app + "/api/text", data=json.dumps(data).encode(),
+                                             headers={"X-Sinwa-Token": server.TOKEN})
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return json.load(response)
+
+        response = {"items": [
+            {"kind": "decision", "row": 1, "text": "Decision", "quote": "Send the report"},
+            {"kind": "action", "row": 1, "text": "Send the report", "quote": "Send the report"},
+        ]}
+        with patch.object(server.Handler, "generate_text", return_value=json.dumps(response)) as model:
+            notes = post(template="actions")
+            self.assertEqual([item["kind"] for item in notes["items"]], ["action"])
+            notes = post(template="custom", emphasis="Emphasize follow-up dates.")
+            prompt = json.loads(model.call_args.args[0]["prompt"])
+            self.assertEqual(prompt["emphasis"], "Emphasize follow-up dates.")
+            self.assertEqual(notes["items"][0]["quote"], "Send the report")
+            with self.assertRaises(urllib.error.HTTPError) as invalid:
+                post(template="custom", emphasis=" ")
+            invalid.exception.close()
+            self.assertEqual(model.call_count, 2)
+
+    def test_session_keys_are_isolated_by_provider_and_never_returned(self):
+        with patch.object(server, "system_store", return_value=None):
+            app = self.start_server(server.Handler)
+
+        def post(path, payload=None, token=server.TOKEN):
+            request = urllib.request.Request(app + path, data=json.dumps(payload).encode(),
+                                             headers={"X-Sinwa-Token": token})
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return json.load(response)
+
+        for path, payload, token, status in [
+            ("/api/provider-keys", None, "wrong-token", 403),
+            ("/api/provider-key/local", {"key": "fixture-123"}, server.TOKEN, 400),
+            ("/api/provider-key/openai", {"key": "bad"}, server.TOKEN, 400),
+        ]:
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                post(path, payload, token)
+            self.assertEqual(error.exception.code, status)
+            error.exception.close()
+
+        self.assertEqual(post("/api/provider-key/openai", {"key": "fixture-openai"}), {"configured": True, "remembered": False})
+        self.assertEqual(post("/api/provider-key/openrouter", {"key": "fixture-openrouter"}), {"configured": True, "remembered": False})
+        self.assertEqual(post("/api/provider-keys"), {"configured": ["openai", "openrouter"], "remembered": [], "canRemember": False})
+        with patch.object(server, "remote_generate", return_value="result") as generate:
+            payload = {"provider": "openai", "model": "test", "task": "polish", "text": "example"}
+            with self.assertRaises(urllib.error.HTTPError) as no_consent:
+                post("/api/text", payload)
+            no_consent.exception.close()
+            generate.assert_not_called()
+            self.assertEqual(post("/api/text", {**payload, "allowRemote": True}), {"text": "result"})
+            self.assertEqual(generate.call_args.args[:2], ("openai", "fixture-openai"))
+        self.assertEqual(post("/api/provider-key/openai", {"key": None}), {"configured": False, "remembered": False})
+        self.assertEqual(post("/api/provider-keys"), {"configured": ["openrouter"], "remembered": [], "canRemember": False})
+
+    def test_desktop_website_opener_uses_fixed_product_pages(self):
+        class DesktopHandler(server.Handler):
+            desktop = True
+
+        url = self.start_server(DesktopHandler)
+        with patch.object(server.webbrowser, "open", return_value=True) as open_page:
+            for path, expected in (("/api/site/licenses", 200), ("/api/site/https%3A%2F%2Fexample.com", 404)):
+                request = urllib.request.Request(url + path, data=b"", headers={"X-Sinwa-Token": server.TOKEN})
+                try:
+                    response = urllib.request.urlopen(request, timeout=5)
+                except urllib.error.HTTPError as error:
+                    response = error
+                with response:
+                    self.assertEqual(response.status, expected)
+            open_page.assert_called_once_with(server.PRODUCT_SITE + "about.html#licenses")
+
+    def test_remembered_key_survives_a_new_server_without_returning_secret(self):
+        class Store:
+            values = {}
+
+            def get_password(self, service, name):
+                return self.values.get((service, name))
+
+            def set_password(self, service, name, value):
+                self.values[(service, name)] = value
+
+            def delete_password(self, service, name):
+                del self.values[(service, name)]
+
+        def post(url, path, data):
+            request = urllib.request.Request(url + path, data=json.dumps(data).encode(),
+                                             headers={"X-Sinwa-Token": server.TOKEN})
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return json.load(response)
+
+        store = Store()
+        with patch.object(server, "system_store", return_value=store):
+            first = self.start_server(server.Handler)
+            self.assertEqual(post(first, "/api/provider-key/openai", {"key": "fixture-key", "remember": True}),
+                             {"configured": True, "remembered": True})
+            second = self.start_server(server.Handler)
+        self.assertEqual(post(second, "/api/provider-keys", None),
+                         {"configured": ["openai"], "remembered": ["openai"], "canRemember": True})
+        with patch.object(server, "remote_generate", return_value="done") as generate:
+            post(second, "/api/text", {"task": "polish", "model": "fixture-model", "text": "Example.",
+                                       "provider": "openai", "allowRemote": True})
+            self.assertEqual(generate.call_args.args[1], "fixture-key")
+        post(second, "/api/provider-key/openai", {"key": None})
+        self.assertEqual(store.values, {})
+
+    def test_chinese_script_translation_and_summary_keep_original_quotes(self):
+        app = self.start_server(server.Handler)
+        original = "张伟确认周五交付，订单金额为1500元。"
+        item = {"kind": "decision", "row": 1, "text": "張偉確認週五交付", "quote": "张伟确认周五交付"}
+
+        def post(route, payload):
+            request = urllib.request.Request(app + route, data=json.dumps(payload).encode(),
+                                             headers={"X-Sinwa-Token": server.TOKEN})
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return json.load(response)
+
+        with patch.object(server.Handler, "generate_text", side_effect=[
+            "张伟确认周五交付", "張偉確認週五交付", "張偉確認週五交付", json.dumps({"items": [item]}),
+        ]) as model:
+            for code, name in (("zh-Hans", "Simplified Chinese"), ("zh-Hant", "Traditional Chinese")):
+                self.assertTrue(post("/api/text", {"model": "local-test", "task": code, "text": original})["text"])
+                self.assertIn(name, model.call_args.args[0]["system"])
+                self.assertEqual(model.call_args.args[0]["prompt"], original)
+            post("/api/live-translation", {"model": "local-test", "language": "zh-Hant", "text": original})
+            self.assertIn("Traditional Chinese", model.call_args.args[0]["system"])
+            summary = post("/api/text", {"model": "local-test", "task": "summary", "language": "zh-Hant",
+                                         "rows": [{"start": 2.5, "text": original}]})
+            self.assertIn("Traditional Chinese", model.call_args.args[0]["system"])
+            self.assertEqual(summary["items"][0]["quote"], item["quote"])
+            self.assertEqual(summary["items"][0]["start"], 2.5)
+            with self.assertRaises(urllib.error.HTTPError) as invalid:
+                post("/api/text", {"model": "local-test", "task": "yue", "text": original})
+            self.assertEqual(invalid.exception.code, 400)
+            invalid.exception.close()
 
     def test_ollama_model_catalog_connection_and_missing_generation_error(self):
         class Ollama(BaseHTTPRequestHandler):

@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from .models import MODEL_FILES, bundled_model
+from .transcript import token_separator
 
 ADDONS = {
     "whisper": ("faster_whisper", ("model/model.bin", "model/config.json", "model/tokenizer.json", "model/vocabulary.txt")),
@@ -179,7 +180,12 @@ def transcribe_file(engine, source, turns, progress, language=None):
             if engine == "openthai21":
                 detected_language = language or "th"
             words = list(segment_transcript(engine, model, source, turns, detected_language))
-    result = {"text": " ".join(word["text"] for word in words), "words": words}
+    tokens = [word["text"] for word in words]
+    if detected_language == "zh" and tokens:
+        text = tokens[0] + "".join(token_separator(left, right) + right for left, right in zip(tokens, tokens[1:]))
+    else:
+        text = " ".join(tokens)
+    result = {"text": text, "words": words}
     if detected_language:
         result["language"] = detected_language
     return result

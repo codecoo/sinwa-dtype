@@ -25,6 +25,21 @@ OLLAMA_INVALID = "Ollama returned an invalid or empty response. Try another text
 EMPTY_TEXT_RESPONSE = "The text model returned no text. Try another model."
 TRUNCATED_TEXT_RESPONSE = "The response was truncated. Split the text or choose another model."
 
+REMOTE_ERRORS = {
+    401: ("key_rejected", "The provider rejected the API key. Update it in Text models."),
+    402: ("quota", "The provider reported insufficient credits. Check your balance or use another model."),
+    403: ("access_denied", "The provider denied access. Check account and model permissions."),
+    404: ("model_unavailable", "The requested resource is unavailable. Reload the model list."),
+    429: ("rate_limit", "The provider rate limit or quota was reached. Wait and retry or change models."),
+}
+
+
+class ProviderError(ValueError):
+    def __init__(self, status):
+        self.code, message = REMOTE_ERRORS.get(status, ("provider_error", "The online provider could not complete the request."))
+        self.status = status if status in REMOTE_ERRORS else 502
+        super().__init__(message)
+
 
 def valid_key(key):
     return isinstance(key, str) and bool(re.fullmatch(r"[!-~]{8,512}", key))
@@ -153,7 +168,7 @@ def available_models(provider, key, ollama_url):
             models[name] = {"id": name, "name": label[:200] if isinstance(label, str) else name}
         return sorted(models.values(), key=lambda model: (model["name"].casefold(), model["id"]))
     except urllib.error.HTTPError as error:
-        raise ValueError(f"โหลดรายการโมเดลไม่สำเร็จ (HTTP {error.code}) ตรวจ API key และสิทธิ์บัญชี") from None
+        raise ProviderError(error.code) from None
     except (OSError, ValueError, TypeError, KeyError):
         raise ValueError("โหลดรายการโมเดลไม่สำเร็จ ตรวจเครือข่ายแล้วลองอีกครั้ง") from None
 
@@ -180,7 +195,7 @@ def remote_generate(provider, key, payload):
         finish = choice.get("finish_reason")
         content = choice["message"].get("content")
     except urllib.error.HTTPError as error:
-        raise ValueError(f"ผู้ให้บริการส่งข้อผิดพลาด HTTP {error.code} โปรดตรวจคีย์และชื่อโมเดล") from None
+        raise ProviderError(error.code) from None
     except (OSError, ValueError, AttributeError, KeyError, TypeError, IndexError):
         raise ValueError("เรียกผู้ให้บริการโมเดลไม่สำเร็จ") from None
     if finish == "length":
@@ -213,7 +228,7 @@ def connection_check(provider, model, key, ollama_url):
         ) or (provider == "openrouter" and not isinstance(response.get("data"), dict)):
             raise ValueError("Invalid connection response")
     except urllib.error.HTTPError as error:
-        raise ValueError(f"ตรวจการเชื่อมต่อไม่ผ่าน (HTTP {error.code}) ตรวจ API key และสิทธิ์โมเดล") from None
+        raise ProviderError(error.code) from None
     except (OSError, ValueError):
         raise ValueError("ติดต่อผู้ให้บริการไม่ได้ โปรดตรวจเครือข่ายและลองอีกครั้ง") from None
     return {"provider": provider, "verified": "model" if provider == "openai" else "key"}

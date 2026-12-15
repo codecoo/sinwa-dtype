@@ -8,13 +8,11 @@ import threading
 from types import SimpleNamespace
 import unittest
 from urllib.error import HTTPError
-from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from unittest.mock import Mock
 import wave
 
 from sinwa.live_speakers import match_speakers
-from sinwa.meeting_actions import draft_email
 from sinwa.meeting_detection import MeetingWindows, meeting_candidates
 from sinwa.server import Handler, SinwaServer, TOKEN
 from sinwa.windows_clipboard import ClipboardHistory, CF_DIB, CF_HDROP, CF_UNICODETEXT, WindowsClipboard
@@ -137,15 +135,3 @@ class FeatureBacklogTests(unittest.TestCase):
         clipboard.user.EnumClipboardFormats.side_effect = [1000]
         self.assertFalse(clipboard.begin_paste("leave rich clipboard alone"))
         clipboard.user.EmptyClipboard.assert_not_called()
-
-    def test_email_handoff_only_accepts_a_draft_and_encodes_query_delimiters(self):
-        draft = {"recipient": "a@example.com,b@example.org", "subject": "Agenda & follow-up",
-                 "body": "Discuss at 10.\r\nNext step: A?B#C"}
-        uri = urlsplit(draft_email(draft))
-        self.assertEqual(uri.scheme, "mailto")
-        self.assertEqual(uri.path, draft["recipient"])
-        self.assertEqual(parse_qs(uri.query), {"subject": [draft["subject"]], "body": [draft["body"]]})
-        with self.assertRaises(ValueError):
-            draft_email({**draft, "recipient": "someone@example.com?bcc=other@example.com"})
-        with self.assertRaises(ValueError):
-            draft_email({**draft, "subject": "Hello\nBcc: someone@example.com"})

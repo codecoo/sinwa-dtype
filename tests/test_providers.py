@@ -6,10 +6,18 @@ from unittest.mock import patch
 from sinwa.meeting_detection import classify_titles
 from sinwa.providers import (EMPTY_TEXT_RESPONSE, OLLAMA_FAILED, OLLAMA_INVALID, OLLAMA_MEMORY, OLLAMA_MISSING_MODEL,
                              OLLAMA_TIMEOUT, OLLAMA_UNREACHABLE, OLLAMA_UNSUPPORTED, available_models,
-                             connection_check, installed_models, local_model, ollama_generate, remote_generate)
+                             ProviderError, connection_check, installed_models, local_model, ollama_generate, remote_generate)
 
 
 class ProviderTests(unittest.TestCase):
+    def test_remote_http_status_distinguishes_key_quota_and_permissions(self):
+        for status, code in ((401, "key_rejected"), (402, "quota"), (403, "access_denied"), (429, "rate_limit")):
+            with self.subTest(status=status), patch("sinwa.providers.read_json",
+                    side_effect=urllib.error.HTTPError("https://openrouter.ai", status, "error", {}, io.BytesIO())):
+                with self.assertRaises(ProviderError) as caught:
+                    available_models("openrouter", "fixture-key", "unused")
+                self.assertEqual((caught.exception.status, caught.exception.code), (status, code))
+
     def test_catalog_uses_provider_get_and_text_models(self):
         entries = {"data": [{"id": "org/wave", "architecture": {"output_modalities": ["audio"]}},
                             {"id": "org/chat", "name": "Chat", "architecture": {"output_modalities": ["text"]}}]}

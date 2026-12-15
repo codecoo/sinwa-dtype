@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sinwa Dtype</title>
   <link rel="icon" href="/brand.png" type="image/png">
+  <script src="/appearance.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -27,7 +28,6 @@
     <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 9a2 2 0 0 1 2-2h2l1.4-2h5.2L16 7h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><circle cx="12" cy="13" r="3"/></symbol>
     <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 9a8.5 8.5 0 1 1 0 6m0-10v4h4m4-3v6l3.2 2"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/></symbol>
-    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m4.3 7.3 7.7 6 7.7-6"/></symbol>
   </svg>
   <a class="skip-link" href="#main-content" data-i18n="Skip to workspace">Skip to workspace</a>
   <div class="app-bar">
@@ -43,7 +43,7 @@
     </nav>
     <div class="app-language">
       <label for="interface-language"><span data-i18n="Interface language">Interface language</span></label>
-      <select id="interface-language"><option value="en">English</option><option value="th" lang="th">ไทย</option></select>
+      <select id="interface-language"><option value="en">English</option><option value="th" lang="th">ไทย</option><option value="zh-Hans" lang="zh-Hans">简体中文</option></select>
     </div>
   </div>
   <main id="main-content" tabindex="-1">
@@ -53,7 +53,7 @@
     </div>
     <p id="status" role="status" aria-live="polite"></p>
     <section id="dictation" class="panel">
-      <header class="page-header dictation-header"><div><h1><span data-i18n="Dictation">Dictation</span></h1><p><span data-i18n="Capture speech in Thai or English.">Capture speech in Thai or English.</span></p></div><kbd id="shortcut">Alt + Shift + D</kbd></header>
+      <header class="page-header dictation-header"><div><h1><span data-i18n="Dictation">Dictation</span></h1><p><span data-i18n="Record speech on your device.">Record speech on your device.</span></p></div><kbd id="shortcut">Alt + Shift + D</kbd></header>
       <div class="capture" id="dictation-capture">
         <button id="mic" type="button" class="mic" aria-label="Hold to talk" data-i18n-aria-label="Hold to talk"><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
         <div class="capture-copy">
@@ -70,6 +70,14 @@
           <option value="hold" data-i18n="Hold to talk">Hold to talk</option>
           <option value="toggle" data-i18n="Start / Stop">Start / Stop</option>
         </select>
+      </div>
+      <div class="capture-mode">
+        <label for="dictation-input" data-i18n="In-app speech language">In-app speech language</label>
+        <select id="dictation-input" aria-describedby="dictation-input-help">
+          <option value="" data-i18n="Thai / English (Paxa)">Thai / English (Paxa)</option>
+          <option value="zh" data-i18n="Mandarin (Whisper Small)">Mandarin (Whisper Small)</option>
+        </select>
+        <p id="dictation-input-help" class="muted" data-i18n="Mandarin uses the microphone button and transcribes after Stop. Install Whisper Small in Settings.">Mandarin uses the microphone button and transcribes after Stop. Install Whisper Small in Settings.</p>
       </div>
       <p id="mic-warning" class="muted" role="status" hidden></p>
       <div id="fallback-card" class="card fallback-card" hidden>
@@ -91,7 +99,7 @@
         <div data-desktop-only class="dictation-tools" role="group" aria-label="Edit with a text model" data-i18n-aria-label="Edit with a text model">
           <button id="polish" type="button"><svg aria-hidden="true"><use href="#i-spark"/></svg> <span data-i18n="Polish">Polish</span></button>
           <div class="dictation-translate-tools">
-            <select id="language" aria-label="Target language" data-i18n-aria-label="Target language"><option value="en" data-i18n="English">English</option><option value="th" data-i18n="Thai">Thai</option></select>
+            <select id="language" aria-label="Target language" data-i18n-aria-label="Target language"><option value="en" data-i18n="English">English</option><option value="th" data-i18n="Thai">Thai</option><option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option></select>
             <button id="translate" type="button" class="primary"><svg aria-hidden="true"><use href="#i-language"/></svg> <span data-i18n="Translate">Translate</span></button>
           </div>
         </div>
@@ -123,6 +131,15 @@
     </section>
     <section id="meetings" class="panel" hidden>
       <header class="page-header"><div><h1><span data-i18n="Meetings">Meetings</span></h1><p><span data-i18n="Capture a call, review who said what, and save meeting notes.">Capture a call, review who said what, and save meeting notes.</span></p></div></header>
+      <div class="actions meeting-input-controls">
+        <label for="meeting-input" data-i18n="Meeting input language">Meeting input language</label>
+        <select id="meeting-input" aria-describedby="meeting-input-help">
+          <option value="" data-i18n="Use speech settings">Use speech settings</option>
+          <option value="zh" data-i18n="Mandarin (Whisper Small)">Mandarin (Whisper Small)</option>
+          <option value="auto" data-i18n="Detect automatically (Whisper Small)">Detect automatically (Whisper Small)</option>
+        </select>
+        <p id="meeting-input-help" class="muted" hidden data-i18n="Install Whisper Small in Settings. This selection transcribes after Stop.">Install Whisper Small in Settings. This selection transcribes after Stop.</p>
+      </div>
       <div class="meeting-workbench">
       <div class="meeting-step">
         <h2><span data-i18n="Record a meeting">Record a meeting</span></h2>
@@ -154,8 +171,13 @@
       <div class="meeting-step">
         <h2><span data-i18n="Transcribe a file">Transcribe a file</span></h2>
         <div class="meeting-controls">
-        <label for="meeting-file"><span data-i18n="Audio or video file">Audio or video file</span></label>
-        <input id="meeting-file" type="file" accept="audio/*,video/*,.m4a,.mp4,.wav">
+        <div class="meeting-drop" id="meeting-drop">
+          <label for="meeting-file" data-i18n="Drop audio or video here or choose files">Drop audio or video here or choose files</label>
+          <input id="meeting-file" type="file" accept="audio/*,video/*,.m4a,.mp4,.wav" multiple>
+          <p id="meeting-import-limit" class="muted"></p>
+        </div>
+        <p id="meeting-import-status" class="muted" role="status" hidden></p>
+        <ul id="meeting-import-list" class="meeting-import-list" hidden></ul>
         <p class="muted" data-i18n="Speakers are identified automatically with pyannote.">Speakers are identified automatically with pyannote.</p>
         <details id="expected-speakers-setting">
           <summary data-i18n="Speaker options">Speaker options</summary>
@@ -166,12 +188,15 @@
             <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
           </select>
         </details>
-        <div class="actions start-actions"><button id="process-meeting" type="button" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> <span data-i18n="Transcribe selected file">Transcribe selected file</span></button></div>
+        <div class="actions start-actions"><button id="process-meeting" type="button" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> <span data-i18n="Transcribe files">Transcribe files</span></button></div>
         </div>
       </div>
       </div>
       <section id="live-caption" class="card live-caption" hidden>
-        <h2 data-i18n="Live captions">Live captions</h2>
+        <div class="sheet-heading">
+          <h2 data-i18n="Live captions">Live captions</h2>
+          <button id="pin-captions" type="button" aria-pressed="false" data-i18n="Float captions in app">Float captions in app</button>
+        </div>
         <p id="live-caption-source" class="muted"></p>
         <p id="live-caption-status" role="status"></p>
         <p id="live-speaker-status" class="muted" role="status"></p>
@@ -208,7 +233,7 @@
       </div>
       </div>
       <div id="review" class="card transcript-sheet meeting-review" hidden>
-        <h2 data-i18n="Transcript">Transcript</h2>
+        <h2 data-i18n="Meeting review">Meeting review</h2>
         <p class="muted" data-i18n="Review speaker names and transcript text, then generate an editable summary.">Review speaker names and transcript text, then generate an editable summary.</p>
         <label for="meeting-title" data-i18n="Meeting title">Meeting title</label>
         <input id="meeting-title" maxlength="160">
@@ -228,50 +253,54 @@
           <button id="export-media" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Download recording">Download recording</span></button>
           <label id="retain-media-label" class="check" hidden><input type="checkbox" id="retain-media"> <span data-i18n="Keep recording with this meeting on this device">Keep recording with this meeting on this device</span></label>
         </div>
+        <div class="review-tabs" role="tablist" aria-label="Meeting review" data-i18n-aria-label="Meeting review">
+          <button id="transcript-tab" type="button" role="tab" aria-selected="true" aria-controls="meeting-transcript" data-i18n="Transcript">Transcript</button>
+          <button id="notes-tab" type="button" role="tab" aria-selected="false" aria-controls="meeting-notes" tabindex="-1" data-i18n="Meeting notes">Meeting notes</button>
+        </div>
+        <div id="meeting-transcript" role="tabpanel" aria-labelledby="transcript-tab">
         <label class="check"><input id="rename-speaker-group" type="checkbox" checked> <span data-i18n="Rename matching speaker labels together">Rename matching speaker labels together</span></label>
         <div id="meeting-dictionary" class="actions" hidden>
           <button id="review-meeting-words" type="button" data-i18n="Review name corrections">Review name corrections</button>
           <button id="undo-meeting-words" type="button" hidden data-i18n="Undo name corrections">Undo name corrections</button>
         </div>
-        <div id="rows"></div>
+        <div class="meeting-review-columns">
+          <div id="rows"></div>
+          <details id="meeting-translation-panel" class="meeting-translate" data-desktop-only>
+            <summary><span data-i18n="Translate transcript">Translate transcript</span></summary>
+            <div class="actions">
+              <select id="meeting-language" aria-label="Target language" data-i18n-aria-label="Target language"><option value="en" data-i18n="English">English</option><option value="th" data-i18n="Thai">Thai</option><option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option></select>
+              <button id="translate-meeting" type="button"><svg aria-hidden="true"><use href="#i-language"/></svg> <span data-i18n="Translate">Translate</span></button>
+            </div>
+            <p id="meeting-translation-status" class="muted" role="status" hidden></p>
+            <label id="meeting-translation-label" for="meeting-translation" hidden data-i18n="Translation">Translation</label>
+            <textarea id="meeting-translation" rows="6" hidden></textarea>
+          </details>
+        </div>
+        </div>
+        <section id="meeting-notes" class="meeting-notes" role="tabpanel" aria-labelledby="notes-tab" hidden>
+          <div class="sheet-heading">
+            <h2 id="meeting-notes-heading" data-i18n="Meeting notes">Meeting notes</h2>
+          </div>
+          <div class="actions">
+              <select data-desktop-only id="summary-language" aria-label="Summary language" data-i18n-aria-label="Summary language"><option value="th" data-i18n="Thai">Thai</option><option value="en" data-i18n="English">English</option><option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option></select>
+              <select id="summary-template" aria-label="Summary template" data-i18n-aria-label="Summary template">
+                <option value="general" data-i18n="General notes">General notes</option>
+                <option value="brief" data-i18n="Meeting brief">Meeting brief</option>
+                <option value="actions" data-i18n="Action items">Action items</option>
+                <option value="custom" data-i18n="Custom notes">Custom notes</option>
+              </select>
+              <button data-desktop-only id="summarize" type="button" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> <span data-i18n="Summarize meeting">Summarize meeting</span></button>
+          </div>
+          <label id="summary-label" for="summary" hidden><span data-i18n="Summarize meeting">Summarize meeting</span></label>
+          <div id="summary-sources" hidden></div>
+          <textarea id="summary" rows="6" hidden></textarea>
+          <button id="export-summary" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Export summary">Export summary</span></button>
+        </section>
         <div class="actions">
           <select id="format" aria-label="Export format" data-i18n-aria-label="Export format"><option value="md">Markdown</option><option value="txt" data-i18n="Plain text">Plain text</option><option value="srt">SRT</option></select>
           <button id="export" type="button"><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Export">Export</span></button>
           <button id="save" type="button"><svg aria-hidden="true"><use href="#i-history"/></svg> <span data-i18n="Save to history">Save to history</span></button>
-          <select data-desktop-only id="summary-language" aria-label="Summary language" data-i18n-aria-label="Summary language"><option value="th" data-i18n="Thai">Thai</option><option value="en" data-i18n="English">English</option></select>
-          <button data-desktop-only id="summarize" type="button" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> <span data-i18n="Summarize meeting">Summarize meeting</span></button>
         </div>
-        <label id="summary-label" for="summary" hidden><span data-i18n="Summarize meeting">Summarize meeting</span></label>
-        <div id="summary-sources" hidden></div>
-        <textarea id="summary" rows="6" hidden></textarea>
-        <button id="export-summary" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Export summary">Export summary</span></button>
-        <details class="meeting-translate" id="meeting-follow-up">
-          <summary data-i18n="Prepare a follow-up email">Prepare a follow-up email</summary>
-          <p class="muted" data-i18n="Draft from your reviewed summary, edit the result, then open your mail app.">Draft from your reviewed summary, edit the result, then open your mail app.</p>
-          <label for="follow-up-instructions" data-i18n="Instructions for the draft">Instructions for the draft</label>
-          <input id="follow-up-instructions" maxlength="500">
-          <button type="button" id="draft-follow-up"><svg aria-hidden="true"><use href="#i-mail"/></svg> <span data-i18n="Draft follow-up">Draft follow-up</span></button>
-          <label id="follow-up-draft-label" for="follow-up-draft" data-i18n="Editable email draft">Editable email draft</label>
-          <textarea id="follow-up-draft" rows="6"></textarea>
-          <label for="follow-up-to" data-i18n="Recipients">Recipients</label>
-          <input id="follow-up-to" type="text" placeholder="name@example.com" maxlength="512">
-          <label for="follow-up-subject" data-i18n="Subject">Subject</label>
-          <input id="follow-up-subject" maxlength="180">
-          <div class="actions">
-            <button type="button" id="copy-follow-up" data-i18n="Copy draft">Copy draft</button>
-            <button type="button" id="open-follow-up" hidden><svg aria-hidden="true"><use href="#i-mail"/></svg> <span data-i18n="Open email draft">Open email draft</span></button>
-          </div>
-        </details>
-        <details id="meeting-translation-panel" class="meeting-translate" data-desktop-only>
-          <summary><span data-i18n="Translate transcript">Translate transcript</span></summary>
-          <div class="actions">
-            <select id="meeting-language" aria-label="Target language" data-i18n-aria-label="Target language"><option value="en" data-i18n="English">English</option><option value="th" data-i18n="Thai">Thai</option></select>
-            <button id="translate-meeting" type="button"><svg aria-hidden="true"><use href="#i-language"/></svg> <span data-i18n="Translate">Translate</span></button>
-          </div>
-          <p id="meeting-translation-status" class="muted" role="status" hidden></p>
-          <label id="meeting-translation-label" for="meeting-translation" hidden data-i18n="Translation">Translation</label>
-          <textarea id="meeting-translation" rows="6" hidden></textarea>
-        </details>
       </div>
     </section>
     <section id="clips" class="panel" hidden>
@@ -306,8 +335,33 @@
     </section>
     <section id="settings" class="panel" hidden>
       <header class="page-header"><div><h1><span data-i18n="Settings">Settings</span></h1><p><span data-i18n="Manage audio, vocabulary and text models.">Manage audio, vocabulary and text models.</span></p></div></header>
+      <nav class="settings-nav" aria-label="Settings sections" data-i18n-aria-label="Settings sections">
+        <a href="#appearance" data-i18n="Appearance">Appearance</a>
+        <a href="#speech-settings" data-i18n="Speech recognition">Speech recognition</a>
+        <a href="#text-settings" data-desktop-only data-i18n="Text models">Text models</a>
+        <a href="#audio-settings" data-i18n="Microphone &amp; dictation">Microphone &amp; dictation</a>
+        <a href="#meeting-settings" data-i18n="Meetings">Meetings</a>
+        <a href="#about-settings" data-i18n="About">About</a>
+      </nav>
       <div class="settings-sheet">
-      <div class="settings-section">
+      <section class="settings-section" id="appearance" aria-labelledby="appearance-heading">
+        <h2 id="appearance-heading" data-i18n="Appearance">Appearance</h2>
+        <div class="settings-fields">
+          <div class="setting-row">
+            <label for="theme-mode" data-i18n="Theme">Theme</label>
+            <select id="theme-mode"><option value="system" data-i18n="System">System</option><option value="dark" data-i18n="Dark">Dark</option><option value="light" data-i18n="Light">Light</option></select>
+          </div>
+          <div class="setting-row">
+            <label for="primary-color" data-i18n="Primary color">Primary color</label>
+            <div class="accent-control">
+              <input id="primary-color" type="color" value="#195538">
+              <output id="primary-value" for="primary-color">#195538</output>
+              <button type="button" id="reset-color" data-i18n="Restore Sinwa green">Restore Sinwa green</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="settings-section" id="speech-settings">
         <h2 data-i18n="Speech recognition">Speech recognition</h2>
         <div class="settings-fields">
           <label for="asr-engine" data-i18n="File transcription engine">File transcription engine</label>
@@ -357,7 +411,7 @@
           <button id="clear-asr-cache" type="button" data-i18n="Clear transcript cache">Clear transcript cache</button>
         </div>
       </div>
-      <div class="settings-section" data-desktop-only>
+      <div class="settings-section" id="text-settings" data-desktop-only>
         <h2><span data-i18n="Text models">Text models</span></h2>
         <div class="settings-fields">
         <label for="provider"><span data-i18n="Provider">Provider</span></label>
@@ -365,8 +419,14 @@
         <p id="ollama-help" class="muted" hidden data-i18n="Open Ollama. To install a model, run ollama pull MODEL in PowerShell, then select Load models.">Open Ollama. To install a model, run ollama pull MODEL in PowerShell, then select Load models.</p>
         <div id="remote-settings" hidden>
           <p id="free-router-help" class="muted" hidden><span data-i18n="OpenRouter Free is recommended without Ollama. It requires an API key and is subject to availability and quotas.">OpenRouter Free is recommended without Ollama. It requires an API key and is subject to availability and quotas.</span> <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer" data-i18n="Get an API key">Get an API key</a></p>
-          <label for="provider-key"><span data-i18n="API key for this session">API key for this session</span></label>
-          <input id="provider-key" type="password" autocomplete="off" spellcheck="false">
+          <label for="provider-key" data-i18n="API key">API key</label>
+          <input id="provider-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="credential-status">
+          <label id="remember-provider-choice" class="check" hidden><input id="remember-provider-key" type="checkbox"> <span data-i18n="Remember on this device">Remember on this device</span></label>
+          <div class="actions">
+            <button id="save-provider-key" type="button" data-i18n="Save for this app session" disabled>Save for this app session</button>
+            <button id="forget-provider-key" type="button" data-i18n="Forget key" hidden>Forget key</button>
+          </div>
+          <p id="credential-status" class="muted" role="status"></p>
           <p class="muted"><span data-i18n="Sinwa asks before sending text to an external provider.">Sinwa asks before sending text to an external provider.</span></p>
         </div>
         <label for="model-choices"><span data-i18n="Model">Model</span></label>
@@ -379,6 +439,7 @@
           <input id="model-filter" type="search" autocomplete="off" placeholder="Search by model name or ID" data-i18n-placeholder="Search by model name or ID">
         </div>
         <p id="model-status" class="muted" role="status"></p>
+        <p id="effective-text-model" class="muted"></p>
         <details id="manual-model" hidden>
           <summary><span data-i18n="Enter a model ID manually">Enter a model ID manually</span></summary>
           <label for="model"><span data-i18n="Model ID">Model ID</span></label>
@@ -389,6 +450,7 @@
           <button id="test-generation" type="button"><svg aria-hidden="true"><use href="#i-spark"/></svg> <span data-i18n="Test translation">Test translation</span></button>
         </div>
         <p class="muted" id="model-test-status" role="status" hidden></p>
+        <p class="muted" id="connection-status" role="status"></p>
         <label for="model-test-output" id="model-test-output-label" data-i18n="Sample translation" hidden>Sample translation</label>
         <textarea id="model-test-output" rows="2" readonly hidden></textarea>
         </div>
@@ -402,7 +464,7 @@
         <ul id="health-result" hidden aria-live="polite"></ul>
         </div>
       </div>
-      <div class="settings-section">
+      <div class="settings-section" id="audio-settings">
         <h2><span data-i18n="Microphone &amp; dictation">Microphone &amp; dictation</span></h2>
         <div class="settings-fields">
         <label for="device"><span id="device-label" data-i18n="Microphone">Microphone</span></label>
@@ -473,10 +535,7 @@
           <label for="meeting-limit"><span data-i18n="Recording limit">Recording limit</span></label>
           <select id="meeting-limit"><option value="15" data-i18n="15 minutes">15 minutes</option><option value="30" data-i18n="30 minutes">30 minutes</option><option value="60" data-i18n="60 minutes">60 minutes</option><option value="90" data-i18n="90 minutes">90 minutes</option></select>
           <label class="check"><input type="checkbox" id="auto-transcribe"> <span data-i18n="Transcribe automatically after recording">Transcribe automatically after recording</span></label>
-          <label class="check"><input type="checkbox" id="auto-summary"> <span data-i18n="Summarize automatically with local Ollama">Summarize automatically with local Ollama</span></label>
           <label class="check"><input type="checkbox" id="auto-save-meeting"> <span data-i18n="Save processed recordings to meeting history">Save processed recordings to meeting history</span></label>
-          <label for="summary-language-default" data-i18n="Default summary language">Default summary language</label>
-          <select id="summary-language-default"><option value="th" data-i18n="Thai">Thai</option><option value="en" data-i18n="English">English</option></select>
           <div id="meeting-automation" hidden>
             <label class="check"><input type="checkbox" id="detect-meetings"> <span data-i18n="Detect Zoom, Teams and Google Meet windows">Detect Zoom, Teams and Google Meet windows</span></label>
             <label class="check"><input type="checkbox" id="auto-meeting"> <span data-i18n="Start and stop recording automatically">Start and stop recording automatically</span></label>
@@ -488,6 +547,28 @@
           </div>
         </div>
       </div>
+      <section class="settings-section" aria-labelledby="ai-notes-heading">
+        <h2 id="ai-notes-heading" data-i18n="AI notes">AI notes</h2>
+        <div class="settings-fields">
+          <div class="setting-row">
+            <label for="summary-language-default" data-i18n="Default summary language">Default summary language</label>
+            <select id="summary-language-default"><option value="th" data-i18n="Thai">Thai</option><option value="en" data-i18n="English">English</option><option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option></select>
+          </div>
+          <div class="setting-row">
+            <label for="summary-template-default" data-i18n="Default summary template">Default summary template</label>
+            <select id="summary-template-default">
+              <option value="general" data-i18n="General notes">General notes</option>
+              <option value="brief" data-i18n="Meeting brief">Meeting brief</option>
+              <option value="actions" data-i18n="Action items">Action items</option>
+              <option value="custom" data-i18n="Custom notes">Custom notes</option>
+            </select>
+          </div>
+          <label for="custom-summary" data-i18n="What should custom notes emphasize?">What should custom notes emphasize?</label>
+          <textarea id="custom-summary" rows="3" maxlength="600"></textarea>
+          <label class="check"><input type="checkbox" id="auto-summary"> <span data-i18n="Summarize automatically with local Ollama">Summarize automatically with local Ollama</span></label>
+          <p id="auto-summary-model" class="muted"></p>
+        </div>
+      </section>
       <div class="settings-section">
         <h2 data-i18n="Live meeting features">Live meeting features</h2>
         <div class="settings-fields">
@@ -501,11 +582,27 @@
           <option value="" data-i18n="Off">Off</option>
           <option value="en" data-i18n="English">English</option>
           <option value="th" data-i18n="Thai">Thai</option>
-        </select>
+        <option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option></select>
         <p id="live-translation-help" class="muted" data-i18n="Translates completed caption segments with local Ollama.">Translates completed caption segments with local Ollama.</p>
+        <label for="caption-display" data-i18n="Caption display">Caption display</label>
+        <select id="caption-display">
+          <option value="both" data-i18n="Original and translation">Original and translation</option>
+          <option value="original" data-i18n="Original only">Original only</option>
+          <option value="translation" data-i18n="Prefer translation">Prefer translation</option>
+        </select>
         </fieldset>
         </div>
       </div>
+      <section class="settings-section" id="about-settings" aria-labelledby="about-heading">
+        <h2 id="about-heading" data-i18n="About">About</h2>
+        <div class="settings-fields about-links">
+          <a href="https://codecoo.github.io/sinwa-dtype/about.html" data-site-page="about" target="_blank" rel="noopener noreferrer"><span data-i18n="About Sinwa Dtype">About Sinwa Dtype</span><span aria-hidden="true">↗</span></a>
+          <a href="https://codecoo.github.io/sinwa-dtype/guide.html" data-site-page="guide" target="_blank" rel="noopener noreferrer"><span data-i18n="User guide">User guide</span><span aria-hidden="true">↗</span></a>
+          <a href="https://codecoo.github.io/sinwa-dtype/#privacy" data-site-page="privacy" target="_blank" rel="noopener noreferrer"><span data-i18n="Privacy">Privacy</span><span aria-hidden="true">↗</span></a>
+          <a href="https://codecoo.github.io/sinwa-dtype/about.html#licenses" data-site-page="licenses" target="_blank" rel="noopener noreferrer"><span data-i18n="Open source and licenses">Open source and licenses</span><span aria-hidden="true">↗</span></a>
+          <a href="https://codecoo.github.io/sinwa-dtype/#download" data-site-page="download" target="_blank" rel="noopener noreferrer"><span data-i18n="Downloads">Downloads</span><span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
       </div>
     </section>
   </main>
@@ -527,6 +624,7 @@
     </div>
     <div id="recording-bar" class="recording-bar" hidden>
       <time id="elapsed" aria-hidden="true">00:00</time>
+      <button id="pause-meeting" type="button" hidden><span data-i18n="Pause">Pause</span></button>
       <button id="stop" class="stop-button" type="button"><svg aria-hidden="true"><use href="#i-stop"/></svg> <span data-i18n="Stop">Stop</span></button>
       <button id="discard" type="button"><svg aria-hidden="true"><use href="#i-close"/></svg> <span data-i18n="Discard">Discard</span></button>
     </div>

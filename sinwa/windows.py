@@ -18,7 +18,6 @@ from pathlib import Path
 
 from .desktop_view import WEBVIEW_INIT_FAILED
 from .dictation_audio import SilenceGate, speech_window
-from .meeting_actions import draft_email
 from .meeting_detection import MeetingWindows, meeting_candidates, windows_meetings
 from .providers import NoRedirect, local_model, ollama_generate
 from .recording_overlay import RecordingOverlay
@@ -489,6 +488,7 @@ def main():
     except ValueError:
         saved_presets = empty_presets
     snapshot = {"message": "", "text": "", "fallback": "", "revision": 0, "active": False,
+                "detect_meetings": preferences.get("detect_meetings", "off"),
                 "meetingApp": "", "meetingWindows": [], "loopbackAvailable": find_spec("soundcard") is not None, "hotkey": preferences.get("hotkey", "D"), "devices": devices,
                 "device": preferences.get("device", "System default"),
                 "vocabulary": preferences.get("vocabulary", "").replace(",", "\n"),
@@ -518,15 +518,6 @@ def main():
                 with snapshot_lock:
                     data = dict(snapshot)
                 return self.respond(200, data)
-            if action == "open-email-draft":
-                buffer = BytesIO()
-                self.read_body(buffer, 10_000)
-                uri = draft_email(json.loads(buffer.getvalue()))
-                try:
-                    os.startfile(uri)
-                except OSError:
-                    return self.respond(409, {"error": "Open or configure a default email app, or copy your draft."})
-                return self.respond(200, {})
             if action.startswith("loopback-"):
                 if not snapshot["loopbackAvailable"]:
                     return self.respond(409, {"error": "Windows system audio is unavailable in this installation."})
@@ -568,7 +559,7 @@ def main():
                     raise ValueError("Invalid settings")
                 permitted = {"device", "vocabulary", "hotkey", "shortcut_mode", "shortcut_model", "shortcut_presets",
                              "interface_language", "shortcut_activation", "shortcut_paste", "dictation_silence",
-                             "dictation_recognition", "dictation_voice_filter"}
+                             "dictation_recognition", "dictation_voice_filter", "detect_meetings"}
                 if not values or not values.keys() <= permitted or any(
                     not isinstance(value, str) or len(value) > 6000 for value in values.values()
                 ):
@@ -584,11 +575,12 @@ def main():
                         or values.get("shortcut_paste", "auto") not in ("auto", "direct", "clipboard")
                         or values.get("dictation_silence", "off") not in ("on", "off")
                         or values.get("dictation_voice_filter", "on") not in ("on", "off")
+                        or values.get("detect_meetings", "off") not in ("on", "off")
                         or values.get("dictation_recognition", "quality") not in ("quality", "live")):
                     raise ValueError("Invalid dictation settings.")
                 if "shortcut_presets" in values:
                     shortcut_presets(values["shortcut_presets"])
-                if values.get("interface_language", "en") not in ("en", "th"):
+                if values.get("interface_language", "en") not in ("en", "th", "zh-Hans"):
                     raise ValueError("Invalid interface language")
                 if values.get("shortcut_model") and not local_model(values["shortcut_model"]):
                     raise ValueError("Choose a model installed in Ollama.")
@@ -1026,7 +1018,11 @@ def main():
     meeting_windows = MeetingWindows()
 
     def detect_meeting():
-        windows = meeting_candidates(meeting_windows.update(windows_meetings()), MEET_LINK.meetings())
+        if snapshot["detect_meetings"] == "on":
+            windows = meeting_candidates(meeting_windows.update(windows_meetings()), MEET_LINK.meetings())
+        else:
+            meeting_windows.update({})
+            windows = []
         update(meetingWindows=windows, meetingApp=windows[0]["app"] if windows else "")
         if not shutdown.is_set():
             root.after(1500, detect_meeting)

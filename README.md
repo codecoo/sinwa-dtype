@@ -2,7 +2,7 @@
 
 # Sinwa Dtype
 
-**Thai and English dictation and meeting transcription for Windows and Mac.** Record your thoughts, edit the transcript, and copy the result into your work. Keep meeting audio with timestamps and check source quotes before sharing a summary.
+**Free, open-source Thai and English dictation and meeting transcription for Windows and Mac.** Record your thoughts, edit the transcript, and copy the result into your work. Keep meeting audio with timestamps and check source quotes before sharing a summary.
 
 [Product website](https://codecoo.github.io/sinwa-dtype/) · [Windows downloads](https://github.com/codecoo/sinwa-dtype/releases) · [macOS install](macos/README.md) · [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html) · [Report an issue](https://github.com/codecoo/sinwa-dtype/issues)
 
@@ -26,9 +26,15 @@
 - **Polish, translate, and summarize.** Pick Ollama or connect OpenAI or OpenRouter under **Settings → Text models**. **Test translation** checks sample output before you use your own text.
 - **Tune recognition.** Start with Paxa int8. Windows Dictation can trim non-speech at the edges and reduce background audio during long pauses while preserving the timing. For file transcription, test installed alternatives in **Settings → Speech recognition**.
 
+### Mandarin in the development version
+
+Install **Whisper Small** under **Settings → Speech recognition**. In **Meetings**, choose **Mandarin (Whisper Small)** or **Detect automatically (Whisper Small)**. In **Dictation**, choose **Mandarin (Whisper Small)** in the in-app speech selector and use the mic button. The transcript appears after recording stops. For other imported audio, select Whisper Small and Chinese under **Settings → Speech recognition**.
+
+Meeting translation and summaries support **简体中文 (Simplified)** and **繁體中文 (Traditional)**, as well as Thai and English. The original transcript, timestamps, and speaker labels stay available for review. The app interface also offers **简体中文**. [Mandarin setup and validation](docs/CHINESE_SUPPORT.md)
+
 ## Supported models
 
-Sinwa uses separate models for speech recognition, speaker identification, and text tasks. The bundled speech models run on your device after installation. Each downloadable model has its own terms. [Third-party notices](THIRD_PARTY_NOTICES.md)
+Sinwa uses separate models for speech recognition, speaker identification, and text tasks. The bundled speech models run on your device after installation. Each downloadable model has its own terms. [Third-party notices](THIRD_PARTY_NOTICES.md) · [About and licenses](https://codecoo.github.io/sinwa-dtype/about.html#licenses)
 
 ### On-device speech and speaker models
 

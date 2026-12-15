@@ -6,3 +6,4 @@ Pillow>=10,<13
 pywebview==6.2.1
 PySide6-WebEngine==6.12.1.140
 webrtcvad-wheels==2.0.14
+keyring==25.6.0

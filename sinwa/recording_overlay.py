@@ -45,6 +45,45 @@ THAI = {
     "Ctrl+Alt+Esc to cancel": "กด Ctrl+Alt+Esc เพื่อยกเลิก",
 }
 
+SIMPLIFIED_CHINESE = {
+    "Stop": "停止",
+    "Cancel": "取消",
+    "Copy text": "复制文本",
+    "Dismiss": "关闭",
+    "Recording": "录音中",
+    "Preparing microphone": "正在准备麦克风",
+    "Loading the speech model…": "正在加载语音模型…",
+    "Finishing dictation": "正在结束听写",
+    "Preparing your text…": "正在准备文本…",
+    "Cancelling dictation": "正在取消听写",
+    "This recording will not be inserted.": "此次录音的文本不会插入。",
+    "Copied to clipboard": "已复制到剪贴板",
+    "Paste the text wherever you need it.": "可将文本粘贴到需要的位置。",
+    "Dictation cancelled": "听写已取消",
+    "No text was inserted.": "没有插入文本。",
+    "Copy formatted text": "复制编辑后的文本",
+    "The original field could not receive the text.": "原输入位置无法接收文本。",
+    "The local model was unavailable. Copy the original transcript.": "本地模型不可用。请复制原始转录文本。",
+    "The local model was unavailable. Inserted the original transcript.": "本地模型不可用。已插入原始转录文本。",
+    "Text inserted": "已插入文本",
+    "Paste requested": "已发出粘贴命令",
+    "Copy the transcript if the original field did not receive it.": "如果未插入到原位置，请复制转录文本。",
+    "Release shortcut to stop": "松开快捷键以停止",
+    "Dictation is complete.": "听写完成。",
+    "No speech detected": "未检测到语音",
+    "Try again when your microphone is ready.": "请检查麦克风后重试。",
+    "No audio arrived from the microphone. Check the selected input.": "未收到麦克风音频，请检查所选输入设备。",
+    "Editing dictation": "正在编辑听写文本",
+    "Using your local Ollama model…": "正在使用本地 Ollama 模型…",
+    "Dictation interrupted": "听写中断",
+    "The microphone disconnected. Review the text recovered from the recorded audio.": "麦克风已断开。请检查从录音中恢复的文本。",
+    "The selected dictation microphone is unavailable. Choose an available input in Settings.": "所选听写麦克风不可用。请在设置中选择可用的设备。",
+    "The microphone missed some audio. Review the recovered text.": "麦克风丢失了部分音频。请检查恢复的文本。",
+    "The microphone missed some audio and no text could be recovered. Check the input and try again.": "麦克风丢失了部分音频，无法恢复文本。请检查输入设备后重试。",
+    "Ctrl+Alt+{key} to stop": "按 Ctrl+Alt+{key} 停止",
+    "Ctrl+Alt+Esc to cancel": "按 Ctrl+Alt+Esc 取消",
+}
+
 
 class MonitorInfo(ctypes.Structure):
     _fields_ = [
@@ -136,7 +175,7 @@ class RecordingOverlay:
             self.gdi.DeleteObject(region)
 
     def translate(self, text):
-        return THAI.get(text, text) if self.language == "th" else text
+        return {"th": THAI, "zh-Hans": SIMPLIFIED_CHINESE}.get(self.language, {}).get(text, text)
 
     def show(self, title, hint, *, actions=(), target=None, started=None, timeout=None):
         self._stop_timer()

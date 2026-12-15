@@ -23,7 +23,7 @@
     </header>
     <nav class="guide-nav" aria-label="On this page" data-th-aria="หัวข้อในหน้านี้">
       <a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#dictation" data-th="พิมพ์ด้วยเสียง">Dictation</a>
-      <a href="#meetings" data-th="ประชุม">Meetings</a><a href="#speech-models" data-th="โมเดลถอดเสียง">Speech models</a><a href="#text-models" data-th="โมเดลข้อความ">Text models</a>
+      <a href="#meetings" data-th="ประชุม">Meetings</a><a href="#speech-models" data-th="โมเดลถอดเสียง">Speech models</a><a href="#mandarin" data-th="ภาษาจีนกลาง">Mandarin</a><a href="#text-models" data-th="โมเดลข้อความ">Text models</a>
       <a href="#checks" data-th="แก้ปัญหา">Troubleshooting</a>
     </nav>
     <div class="guide-content">
@@ -67,6 +67,13 @@ bash macos/install.sh</code></pre>
           <li data-th="เมื่อตั้งโมเดล Ollama บนเครื่องแล้ว แอปสรุปประเด็น มติ และงานอัตโนมัติ ค้นหาบทถอดและสรุปใน Meeting history หากต้องการเปิดเสียงจากประวัติ ให้เลือกเก็บไฟล์อัดไว้กับการประชุมแล้วบันทึก">With a local Ollama model configured, Sinwa automatically summarizes discussion, decisions, and action items. Find transcripts and notes in Meeting history. To play the recording later, choose to keep the recording with the meeting and save it.</li>
           <li data-th="ฟีเจอร์สดปิดเป็นค่าเริ่มต้น เปิดได้จาก Settings → Live meeting features ตัวเลือกตรวจจับประชุมและอัดอัตโนมัติอยู่ใน Settings → Meeting recording">Live features are off by default. Enable them under Settings → Live meeting features. Meeting detection and automatic recording are under Settings → Meeting recording.</li>
         </ol>
+        <h3 data-th="ขั้นตอนใหม่ในซอร์สเวอร์ชันพัฒนา">Development version workflows</h3>
+        <ul>
+          <li data-th="ลากไฟล์เสียงหรือวิดีโอลงช่องนำเข้า เลือกหลายไฟล์แล้วกดถอดเสียง แอปจะแสดงสถานะแยกแต่ละไฟล์ และกด Retry เฉพาะไฟล์ที่ล้มเหลวได้">Drop or select audio and video files, then transcribe them. Status is shown per file and failed items can be retried individually.</li>
+          <li data-th="สลับแท็บบทถอดและบันทึกประชุมได้ในหน้าตรวจทาน เลือกเทมเพลตทั่วไป สรุปย่อ งานที่ต้องทำ หรือกำหนดเองจาก Settings">In meeting review, switch between Transcript and Meeting notes. Use general notes, a brief, action items, or a custom emphasis configured in Settings.</li>
+          <li data-th="พักและบันทึกต่อได้เมื่อใช้เฉพาะไมค์และปิดคำบรรยายสด เมื่อนำเสียงระบบ วิดีโอ หรือคำบรรยายสดมาใช้ ให้หยุดและเริ่มรายการใหม่หากต้องการเว้นช่วง">Pause and resume are available for microphone-only recording with live captions off. For system audio, video, or live captions, stop and start a new recording to skip a section.</li>
+          <li data-th="เมื่อเปิดคำบรรยายสด สามารถลอยแผงคำบรรยายในหน้าต่างแอปได้ เลือกแสดงต้นฉบับ คำแปลเมื่อพร้อม หรือทั้งคู่ใน Settings">When live captions are on, the captions panel can float inside the app window. Choose original, preferred translation, or both in Settings.</li>
+        </ul>
       </section>
       <section id="speech-models">
         <h2 data-th="ใช้ OpenThai 2.1 ถอดไฟล์และเสียงประชุม">Transcribe files and meetings with OpenThai 2.1</h2>
@@ -78,12 +85,25 @@ bash macos/install.sh</code></pre>
         </ol>
         <a href="https://github.com/codecoo/sinwa-dtype/blob/main/docs/OPENTHAI_21.md" data-th="ดูไฟล์ที่ต้องใช้และสิทธิ์ของโมเดล">See the required files and model license</a>
       </section>
+      <section id="mandarin">
+        <h2 data-th="ถอดเสียงภาษาจีนกลาง">Transcribe Mandarin</h2>
+        <p data-th="ขั้นตอนนี้ใช้กับซอร์สเวอร์ชันพัฒนา เปิด Settings → Speech recognition เพื่อติดตั้ง Whisper Small แล้วลองถอดคลิปสั้นด้วย Test transcription">These steps apply to the development version. Install Whisper Small in Settings → Speech recognition, then run Test transcription with a short clip.</p>
+        <ol>
+          <li data-th="ใน Meetings เลือก Mandarin (Whisper Small) แล้วอัดหรือนำเข้าไฟล์ หากไฟล์มีหลายภาษา ให้ลอง Detect automatically (Whisper Small) แล้วตรวจทั้งสองภาษาจากเสียงต้นฉบับ">In Meetings, select Mandarin (Whisper Small) and record or import a file. For mixed-language recordings, try Detect automatically (Whisper Small) and verify both languages against the audio.</li>
+          <li data-th="เลือกจีนตัวย่อ จีนตัวเต็ม ไทย หรืออังกฤษสำหรับคำแปลและสรุป ตรวจบทถอดและคำอ้างอิงก่อนบันทึกหรือส่งออก">Choose Simplified Chinese, Traditional Chinese, Thai, or English for translation and summary. Review the transcript and source quotes before saving or exporting.</li>
+          <li data-th="ใน Dictation เลือก Mandarin (Whisper Small) แล้วใช้ปุ่มไมค์ในแอป ผลถอดแสดงหลังหยุดอัด เมนู Interface language ใช้เปลี่ยนหน้าจอเป็นจีนตัวย่อได้">In Dictation, select Mandarin (Whisper Small) and use the in-app mic button. The transcript appears after recording stops. Use Interface language to switch the app to Simplified Chinese.</li>
+        </ol>
+      </section>
+      <section id="appearance">
+        <h2 data-th="ธีมและสีหลัก">Theme and primary color</h2>
+        <p data-th="ในซอร์สเวอร์ชันพัฒนา เปิด Settings → Appearance เลือกตามระบบ มืด หรือสว่าง และเลือกสีหลักได้ เลือก Restore Sinwa green เพื่อกลับไปใช้สีเขียวเดิม">In the development version, open Settings → Appearance to choose System, Dark, or Light and set a primary color. Choose Restore Sinwa green to return to the original accent.</p>
+      </section>
       <section id="text-models">
         <h2 data-th="ตั้งค่าเกลา แปล และสรุป">Set up text models</h2>
         <ol>
           <li data-th="สำหรับ Ollama ให้เปิด Ollama บนเครื่อง ดาวน์โหลดโมเดลสำหรับสร้างข้อความ แล้วไปที่ Settings → Text models เลือก Local Ollama กด Load models และเลือกโมเดล">For Ollama, start the local app and download a text generation model. Under Settings → Text models, choose Local Ollama, select Load models, then choose a model.</li>
           <li data-th="Test connection ใช้ตรวจว่าติดต่อผู้ให้บริการและพบโมเดล กด Test translation เพื่อทดสอบคำแปลตัวอย่างจริงก่อนใช้ข้อความของคุณ">Test connection checks service or model access. Test translation runs a sample request so you can verify that the model returns text.</li>
-          <li data-th="สำหรับ OpenAI หรือ OpenRouter ให้กรอก API key ของผู้ให้บริการ แล้วเลือกโมเดล แอปจะแสดงชื่อผู้รับและขอให้ยืนยันก่อนส่งข้อความแต่ละครั้ง">For OpenAI or OpenRouter, enter your API key and select a model. The app names the provider and asks you to confirm before sending text.</li>
+          <li data-th="สำหรับ OpenAI หรือ OpenRouter ให้กรอก API key ของผู้ให้บริการ แล้วเลือกโมเดล กด Save for this app session เพื่อใช้คีย์ต่อเมื่อสลับผู้ให้บริการหรือเปิดหน้าต่างใหม่ในแอปรอบเดิม ถ้าระบบรองรับ ให้เลือกจำคีย์บนเครื่องเพื่อเก็บในที่เก็บข้อมูลรับรองของระบบ แอปจะขอให้ยืนยันก่อนส่งข้อความ">For OpenAI or OpenRouter, enter your API key and select a model. In the development version, use Save for this app session to keep the key while switching providers or reopening the window. Turn on Remember on this device to save the key in the system credential store when available. The app asks you to confirm before sending text.</li>
         </ol>
       </section>
       <section id="checks">

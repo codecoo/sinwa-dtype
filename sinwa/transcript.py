@@ -15,6 +15,22 @@ def little_recognized_speech(text, seconds):
     return seconds is not None and seconds >= 30 and sum(char.isalnum() for char in text) <= 4
 
 
+def token_separator(left, right):
+    previous, following = left[-1:], right[:1]
+    if not previous or not following:
+        return ""
+    same_thai = all("\u0e00" <= char <= "\u0e7f" for char in (previous, following))
+    closing = "，。！？；：、）》】」』…％"
+    if following in closing or previous in "（《【「『":
+        return ""
+    left_han, right_han = (
+        "\u3400" <= char <= "\u4dbf" or "\u4e00" <= char <= "\u9fff"
+        or "\U00020000" <= char <= "\U000323af"
+        for char in (previous, following)
+    )
+    return "" if same_thai or right_han and (left_han or previous in closing) else " "
+
+
 def make_rows(words, turns):
     rows = []
     index = 0
@@ -37,9 +53,6 @@ def make_rows(words, turns):
             rows.append({"start": start, "end": end, "speaker": speaker, "text": word["text"]})
         else:
             row = rows[-1]
-            previous = row["text"][-1:]
-            following = word["text"][:1]
-            adjacent_thai = all("\u0e00" <= char <= "\u0e7f" for char in (previous, following))
-            row["text"] += ("" if adjacent_thai else " ") + word["text"]
+            row["text"] += token_separator(row["text"], word["text"]) + word["text"]
             row["end"] = end
     return rows

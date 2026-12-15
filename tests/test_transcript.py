@@ -4,6 +4,14 @@ from sinwa.transcript import make_rows
 
 
 class TranscriptTests(unittest.TestCase):
+    def test_mandarin_rows_join_han_and_punctuation_and_keep_english_spaces(self):
+        words = [
+            {"start": index / 2, "end": (index + 1) / 2, "text": token}
+            for index, token in enumerate(("今天", "开会", "，", "请", "Alex", "Lee", "确认", "。"))
+        ]
+        rows = make_rows(words, [(0, 4, "SPEAKER_00")])
+        self.assertEqual(rows, [{"start": 0, "end": 4, "speaker": "SPEAKER_00", "text": "今天开会，请 Alex Lee 确认。"}])
+
     def test_compares_overlap_and_joins_thai(self):
         words = [
             {"start": 0.0, "end": 0.5, "text": "สวัสดี"},
