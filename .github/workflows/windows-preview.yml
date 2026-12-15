@@ -66,6 +66,8 @@ jobs:
       - name: Stage private Python runtime
         shell: pwsh
         run: ./windows/Stage-Runtime.ps1
+      - name: Check staged Python dependencies against PyPI advisories
+        run: python windows/audit-dependencies.py windows/runtime-x64/THIRD-PARTY-INVENTORY.json windows/runtime-x64/PYPI-ADVISORY-REPORT.json
       - name: Build Windows setup executable
         shell: pwsh
         run: |
@@ -124,6 +126,7 @@ jobs:
             dist/SHA256SUMS.txt
             windows/runtime-x64/NATIVE-INVENTORY.json
             windows/runtime-x64/THIRD-PARTY-INVENTORY.json
+            windows/runtime-x64/PYPI-ADVISORY-REPORT.json
             windows/ffmpeg-x64/SINWA-SOURCE.txt
             windows/qt-wheels.txt
             windows/licenses/*.txt

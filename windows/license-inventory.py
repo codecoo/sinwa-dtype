@@ -2,14 +2,20 @@
 
 import argparse
 import json
+import re
 from importlib.metadata import distributions
 from pathlib import Path
 
 
 def license_inventory(site_packages):
     packages = []
+    seen = set()
     for package in distributions(path=[str(site_packages)]):
         metadata = package.metadata
+        normalized = re.sub(r"[-_.]+", "-", metadata["Name"]).lower()
+        if normalized in seen:
+            raise ValueError(f"Multiple staged distributions for {normalized}.")
+        seen.add(normalized)
         license_files = []
         declared_files = metadata.get_all("License-File") or []
         for file in package.files or ():

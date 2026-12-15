@@ -31,8 +31,7 @@ let nativeRenderer = '';
 let nativePhase = 'idle';
 let nativeConfigured = false;
 let lastNativeMessage = '';
-let textJobs = 0;
-let textJobId;
+let textJob;
 let discardLiveCaption;
 let completed = false;
 let feedbackTimer;
@@ -91,9 +90,10 @@ function setMicControl(active) {
 
 function renderActivity() {
   const phase = capture ? (capture.stopping ? 'stopping' : capture.pausedAt ? 'paused' : 'recording') : nativeActive ? nativePhase :
-    requestingMic ? 'preparing' : finishingMeetingAudio ? 'mixing' : job || textJobs ? 'processing' : completed ? 'complete' : 'idle';
+    requestingMic ? 'preparing' : finishingMeetingAudio ? 'mixing' : job || textJob ? 'processing' : completed ? 'complete' : 'idle';
   $('dictation-capture').dataset.state = nativeActive || (capture && !capture.meeting) ? phase :
     job?.dictation ? 'processing' : 'idle';
+  renderJobProgress();
   if (document.body.dataset.phase === phase && $('activity-label').dataset.locale === document.documentElement.lang) return;
   $('activity-label').dataset.locale = document.documentElement.lang;
   document.body.dataset.phase = phase;
@@ -148,7 +148,10 @@ function openPanel(id) {
     if (native) void systemClips();
   }
   if (id === 'meetings') void renderDrafts();
-  if (id === 'settings' && changed) void showAsrSettings();
+  if (id === 'settings' && changed) {
+    void showAsrSettings();
+    void updateCacheStats();
+  }
   if (id === 'settings' && providerReady && $('provider').value === 'local' && !modelListLoaded &&
       !$('refresh-models').disabled) void refreshModels();
   for (const item of document.querySelectorAll('[data-panel]')) {
@@ -157,18 +160,23 @@ function openPanel(id) {
   }
 }
 
-async function api(path, body, headers = {}) {
+async function api(path, body, headers = {}, signal) {
   let response;
   try {
     response = await fetch(path, {
-      method: 'POST', body,
+      method: 'POST', body, signal,
       headers: {'X-Sinwa-Token': (await session).token || '', ...headers},
     });
   } catch {
+    if (signal?.aborted) throw signal.reason;
     throw new Error(tr("Could not connect to Sinwa. Check that the app is running and try again."));
   }
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(localizeMessage(data.error) || tr("The service returned HTTP {code}.", {code: response.status}));
+  if (!response.ok) {
+    const error = new Error(localizeMessage(data.error) || tr("The service returned HTTP {code}.", {code: response.status}));
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 
@@ -177,23 +185,29 @@ const stages = {
   loading_asr: "Loading the speech model", transcribing: "Transcribing audio",
   loading_speakers: "Loading the speaker model", diarizing: "Identifying speakers",
   formatting: "Formatting the transcript", connecting: "Connecting to the text model",
-  generating: "Generating text", summarizing: "Summarizing the transcript",
+  generating: "Generating text", summarizing: "Summarizing the transcript", cancelling: "Cancelling…",
 };
 
-function observeProgress(id) {
+function renderJobProgress() {
+  const current = job || textJob;
+  const info = current?.progress;
+  const stage = current?.cancelled ? 'cancelling' : info?.stage;
+  const batch = info?.total > 1 && !current.cancelled ? ` (${info.batch}/${info.total})` : '';
+  const upload = !current?.cancelled && info?.totalBytes > 0 ?
+    ` · ${Math.floor(100 * info.receivedBytes / info.totalBytes)}%` : '';
+  setText('job-detail', stages[stage] ? tr(stages[stage]) + batch + upload : '');
+  setText('job-time', stage && Number.isFinite(info?.seconds) ? tr("{n}s", {n: info.seconds}) : '');
+}
+
+function observeProgress(current) {
   let stopped = false;
   let timer;
   const poll = async () => {
     try {
-      const info = await api('/api/progress/' + id);
+      const info = await api('/api/progress/' + current.id, undefined, {}, AbortSignal.timeout(4000));
       if (stopped) return;
-      if (stages[info.stage] && (!job || job.id === id)) {
-        const batch = info.total > 1 ? ` (${info.batch}/${info.total})` : '';
-        const detail = $('job-detail');
-        detail.dataset.job = id;
-        setText('job-detail', tr(stages[info.stage]) + batch);
-        setText('job-time', tr("{n}s", {n: info.seconds}));
-      }
+      current.progress = info;
+      renderJobProgress();
     } catch {
       // The original task reports transport or worker failures.
     }
@@ -203,12 +217,6 @@ function observeProgress(id) {
   return () => {
     stopped = true;
     clearTimeout(timer);
-    const detail = $('job-detail');
-    if (detail.dataset.job === id) {
-      detail.textContent = '';
-      $('job-time').textContent = '';
-      delete detail.dataset.job;
-    }
   };
 }
 
@@ -228,12 +236,13 @@ async function transcribe(file, meeting, onResult, {engine = 'paxa', test = fals
   language = configuredAsrLanguage(engine)} = {}) {
   if (job) return status(tr("A transcription is already running."), true);
   const id = crypto.randomUUID();
-  const current = {id, cancelled: false, dictation: !meeting && !test};
+  const current = {id, cancelled: false, dictation: !meeting && !test, controller: new AbortController()};
   job = current;
   renderActivity();
   $('cancel-job').hidden = false;
+  $('cancel-job').disabled = false;
   status(tr("Transcribing audio. The first run may require a model download."));
-  const stopProgress = observeProgress(id);
+  const stopProgress = observeProgress(current);
   try {
     const data = await api('/api/transcribe', file, {
       'X-Job': id, 'X-Boost': vocabularyHeader(), 'X-Meeting': meeting ? '1' : '0',
@@ -241,7 +250,7 @@ async function transcribe(file, meeting, onResult, {engine = 'paxa', test = fals
       ...(loopback ? {'X-Loopback-Id': loopback.id, 'X-Recording-Start': String(loopback.started)} : {}),
       'X-ASR-Engine': engine, 'X-ASR-Cache': !test && $('use-asr-cache').checked ? '1' : '0',
       ...(meeting && $('expected-speakers').value ? {'X-Expected-Speakers': $('expected-speakers').value} : {}),
-    });
+    }, current.controller.signal);
     if (!current.cancelled) {
       onResult(data);
       finished();
@@ -262,6 +271,7 @@ async function transcribe(file, meeting, onResult, {engine = 'paxa', test = fals
     job = null;
     renderActivity();
     $('cancel-job').hidden = true;
+    if (!$('settings').hidden) void updateCacheStats();
   }
 }
 
@@ -269,7 +279,7 @@ function clearDictationTranslation() {
   translationRevision++;
   $('translation').hidden = $('translation-label').hidden = true;
   $('translation').value = '';
-  if (!textJobs) $('dictation-text-status').hidden = true;
+  if (!textJob) $('dictation-text-status').hidden = true;
 }
 
 function clearDictationTransforms() {
@@ -277,7 +287,7 @@ function clearDictationTransforms() {
   clearDictationTranslation();
   $('polished').hidden = $('polished-label').hidden = true;
   $('polished').value = '';
-  if (!textJobs) $('dictation-text-status').hidden = true;
+  if (!textJob) $('dictation-text-status').hidden = true;
 }
 
 function showDictation(data) {
@@ -1083,7 +1093,7 @@ function confirmAction(title, detail = '', {accept = "Continue", danger = false,
   });
 }
 
-async function textProvider(opener) {
+async function textProvider(opener, cancelled = () => false) {
   const provider = $('provider').value;
   const config = {provider, model: $('model').value.trim()};
   if (!config.model) throw new Error(tr("Choose a text model in Settings."));
@@ -1091,6 +1101,7 @@ async function textProvider(opener) {
   const apiKey = $('provider-key').value.trim();
   const name = $('provider').selectedOptions[0].textContent;
   if (!apiKey) await checkSavedKey(provider);
+  if (cancelled()) return null;
   if (!await confirmAction(tr("Send text to {provider}?", {provider: name}),
     tr("Sinwa will send the text for this task to the selected provider."), {accept: "Send text", opener})) return null;
   return {...config, ...(apiKey ? {apiKey} : {}), allowRemote: true};
@@ -1133,19 +1144,27 @@ function showActiveAsr() {
   setText('active-asr-engine', tr("Active file engine: {model}", {model: active.textContent.trim()}));
 }
 showActiveAsr();
+let cacheRequest = 0;
+async function updateCacheStats(clear = false) {
+  const request = ++cacheRequest;
+  try {
+    const stats = await api(clear ? '/api/asr/cache/clear' : '/api/asr/cache/stats');
+    if (request !== cacheRequest) return;
+    const size = new Intl.NumberFormat(document.documentElement.lang, {maximumFractionDigits: 1}).format(stats.bytes / 1024);
+    setText('asr-cache-stats', tr("Cached transcripts: {count} · {size} KiB in memory", {count: stats.entries, size}));
+    if (clear) status(tr("Transcript cache cleared."));
+  } catch (error) {
+    if (request !== cacheRequest) return;
+    setText('asr-cache-stats', '');
+    if (clear) status(error.message, true);
+  }
+}
 $('use-asr-cache').checked = localStorage.getItem('sinwa-asr-cache') !== '0';
 $('use-asr-cache').onchange = () => {
   localStorage.setItem('sinwa-asr-cache', $('use-asr-cache').checked ? '1' : '0');
-  if (!$('use-asr-cache').checked) void api('/api/asr/cache/clear').catch(error => status(error.message, true));
+  void updateCacheStats(!$('use-asr-cache').checked);
 };
-$('clear-asr-cache').onclick = async () => {
-  try {
-    await api('/api/asr/cache/clear');
-    status(tr("Transcript cache cleared."));
-  } catch (error) {
-    status(error.message, true);
-  }
-};
+$('clear-asr-cache').onclick = () => updateCacheStats(true);
 const asrInstall = {
   whisper: {
     packages: 'faster-whisper',
@@ -1613,25 +1632,42 @@ function meetingSignal(windows) {
   }
 }
 
-async function textTask(button, task, text, output, isCurrent = () => true, report = status) {
-  if (!text.trim()) return report(tr("Enter text to continue."), true);
-  if (textJobs) return report(tr("A text task is already running."), true);
+async function runTextJob(button, report, execute) {
+  if (textJob) return report(tr("A text task is already running."), true);
   button.disabled = true;
-  textJobs++;
-  const id = crypto.randomUUID();
-  textJobId = id;
+  const current = {id: crypto.randomUUID(), cancelled: false, sent: false};
+  textJob = current;
   $('cancel-text').hidden = false;
   $('cancel-text').disabled = false;
-  const stopProgress = observeProgress(id);
+  const stopProgress = observeProgress(current);
   renderActivity();
-  report(tr("Processing text…"));
   try {
-    const config = await textProvider(button);
+    return await execute(current);
+  } catch (error) {
+    if (!current.cancelled) report(error.message, true);
+  } finally {
+    stopProgress();
+    textJob = undefined;
+    $('cancel-text').hidden = true;
+    renderActivity();
+    button.disabled = false;
+    if (current.cancelled) report(tr("Text submission cancelled"));
+  }
+}
+
+async function textTask(button, task, text, output, isCurrent = () => true, report = status) {
+  if (!text.trim()) return report(tr("Enter text to continue."), true);
+  return runTextJob(button, report, async current => {
+    report(tr("Processing text…"));
+    const config = await textProvider(button, () => current.cancelled);
+    if (current.cancelled) return;
     if (!config) return report(tr("Text submission cancelled"));
     if (!isCurrent()) return report(tr("The source text changed. Run the text action again."), true);
+    current.sent = true;
     const data = await api('/api/text', JSON.stringify({task, text, ...config}), {
-      'Content-Type': 'application/json', 'X-Job': id,
+      'Content-Type': 'application/json', 'X-Job': current.id,
     });
+    if (current.cancelled) return;
     if (!isCurrent()) return report(tr("The source text changed. Run the text action again."), true);
     if (typeof data?.text !== 'string' || !data.text.trim()) {
       throw new Error(tr("The text model returned no text. Try another model."));
@@ -1646,16 +1682,7 @@ async function textTask(button, task, text, output, isCurrent = () => true, repo
     }
     if (report === status) finished();
     report(tr("Text processing complete"));
-  } catch (error) {
-    report(error.message, true);
-  } finally {
-    stopProgress();
-    textJobs--;
-    textJobId = undefined;
-    $('cancel-text').hidden = true;
-    renderActivity();
-    button.disabled = false;
-  }
+  });
 }
 
 for (const button of document.querySelectorAll('[data-panel]')) {
@@ -2261,16 +2288,20 @@ void session.then(info => {
 $('transcribe-recording').onclick = () => processMeeting(recordingFile);
 $('cancel-job').onclick = async () => {
   const current = job;
-  if (!current) return;
+  if (!current || current.cancelled) return;
   current.cancelled = true;
+  $('cancel-job').disabled = true;
   if (importing) stopImports = true;
   status(tr("Cancelling…"));
+  renderJobProgress();
+  let failure;
   try {
-    await api('/api/cancel/' + current.id);
-    status(tr("Transcription cancelled"));
+    await api('/api/cancel/' + current.id, undefined, {}, AbortSignal.timeout(4000));
   } catch (error) {
-    current.cancelled = false;
-    status(error.message, true);
+    if (error.status !== 409) failure = error;
+  } finally {
+    current.controller.abort();
+    if (!job || job === current) status(failure?.message || tr("Transcription cancelled"), Boolean(failure));
   }
 };
 async function copyDictationField(field) {
@@ -2371,27 +2402,24 @@ async function summarizeMeeting({localModel, language = $('summary-language').va
   template = $('summary-template').value} = {}) {
   const emphasis = template === 'custom' ? customSummary.value.trim() : '';
   if (template === 'custom' && !emphasis) return status(tr("Describe custom notes in Settings before summarizing."), true);
-  if (textJobs) return status(tr("A text task is already running."), true);
   const snapshot = rows;
   const transcript = rows.map(({start, speaker, text}) => ({start, speaker, text}));
   if (!transcript.some(row => row.text.trim())) return status(tr("Enter text to continue."), true);
   const button = $('summarize');
-  button.disabled = true;
-  textJobs++;
-  const id = crypto.randomUUID();
-  textJobId = id;
-  $('cancel-text').hidden = false;
-  $('cancel-text').disabled = false;
-  const stopProgress = observeProgress(id);
-  renderActivity();
-  status(tr("Summarizing and checking sources…"));
-  try {
-    const config = localModel ? {provider: 'local', model: localModel} : await textProvider(button);
+  const matchesTranscript = () => rows === snapshot && rows.length === transcript.length &&
+    rows.every((row, i) => row.text === transcript[i].text && row.speaker === transcript[i].speaker && row.start === transcript[i].start);
+  return runTextJob(button, status, async current => {
+    status(tr("Summarizing and checking sources…"));
+    const config = localModel ? {provider: 'local', model: localModel} : await textProvider(button, () => current.cancelled);
+    if (current.cancelled) return;
     if (!config) return status(tr("Transcript submission cancelled"));
+    if (!matchesTranscript()) return status(tr("The transcript changed. Generate the summary again."));
+    current.sent = true;
     const data = await api('/api/text', JSON.stringify({
       task: 'summary', rows: transcript, language, template, ...(emphasis ? {emphasis} : {}), ...config,
-    }), {'Content-Type': 'application/json', 'X-Job': id});
-    if (rows !== snapshot || rows.some((row, i) => row.text !== transcript[i].text || row.speaker !== transcript[i].speaker)) {
+    }), {'Content-Type': 'application/json', 'X-Job': current.id});
+    if (current.cancelled) return;
+    if (!matchesTranscript()) {
       return status(tr("The transcript changed. Generate the summary again."));
     }
     const labels = {discussion: "Discussion", decision: "Decision", action: "Action item"};
@@ -2406,16 +2434,7 @@ async function summarizeMeeting({localModel, language = $('summary-language').va
     status(data.rejected ? tr("Excluded {n} items without verified sources", {n: data.rejected}) :
       tr("Summary and sources are ready for review."));
     return true;
-  } catch (error) {
-    status(error.message, true);
-  } finally {
-    stopProgress();
-    textJobs--;
-    textJobId = undefined;
-    $('cancel-text').hidden = true;
-    renderActivity();
-    button.disabled = false;
-  }
+  });
 }
 $('summarize').onclick = () => summarizeMeeting();
 $('export-summary').onclick = () => {
@@ -2974,17 +2993,17 @@ $('test-generation').onclick = () => {
 };
 
 $('cancel-text').onclick = async () => {
-  const id = textJobId;
-  if (!id) return;
+  const current = textJob;
+  if (!current || current.cancelled) return;
+  current.cancelled = true;
   $('cancel-text').disabled = true;
+  renderJobProgress();
+  if (!current.sent) return;
+  status(tr("Cancelling. A request already sent may finish first."));
   try {
-    await api('/api/cancel/' + id);
-    if (id === textJobId) status(tr("Cancelling. A request already sent may finish first."));
+    await api('/api/cancel/' + current.id, undefined, {}, AbortSignal.timeout(4000));
   } catch (error) {
-    if (id === textJobId) {
-      $('cancel-text').disabled = false;
-      status(error.message, true);
-    }
+    if (current === textJob && error.status !== 409) status(error.message, true);
   }
 };
 
@@ -2995,7 +3014,10 @@ interfaceLanguage.addEventListener('change', () => {
   renderActivity();
   setText('status', localizeMessage($('status').textContent));
   setText('connection-status', localizeMessage($('connection-status').textContent));
-  if (!$('settings').hidden) void showAsrSettings();
+  if (!$('settings').hidden) {
+    void showAsrSettings();
+    void updateCacheStats();
+  }
   else showActiveAsr();
   renderCredential();
   renderAutomaticSummaryModel();

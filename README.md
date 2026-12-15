@@ -21,6 +21,8 @@
 
 **0.1.18 Preview** adds optional Mandarin transcription with Whisper Small, a meeting import queue and editable notes with links to transcript excerpts, and settings for appearance and provider credentials. Speaker labels use the combined overlap of each speaker's turns. [Preview validation](docs/UI_RELEASE_VALIDATION.md)
 
+**0.1.19 Preview** updates upload cancellation, processing status, and transcript-cache controls. The media reader accepts local audio and video containers and limits decoded audio before starting speech recognition. [Release verification](docs/RELEASE_VERIFICATION.md)
+
 ## Everyday workflows
 
 - **Dictate.** Hold the mic button to talk, then release it to finish. Select **Start / Stop** if you prefer a toggle. The current Windows source also supports **Ctrl+Alt+D** across apps and **Ctrl+Alt+Esc** to cancel.

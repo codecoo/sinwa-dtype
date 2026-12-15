@@ -6,6 +6,7 @@ import io
 import os
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,10 @@ from .transcript import little_recognized_speech, recording_seconds
 
 WEB = Path(__file__).with_name("web")
 MAX_AUDIO = 256 * 1024 * 1024
+MEDIA_FORMATS = (
+    "aac,ac3,aiff,amr,ape,asf,au,avi,caf,dsf,dts,eac3,flac,flv,iff,matroska,webm,"
+    "mov,mp4,m4a,3gp,3g2,mj2,mp3,mpeg,mpegts,ogg,rm,tta,wav,w64,wv"
+)
 MAX_TEXT_REQUEST = 200_000
 MAX_SUMMARY_REQUEST = 2 * 1024 * 1024
 JOBS = {}
@@ -52,6 +57,10 @@ SITE_PAGES = {"about": "about.html", "guide": "guide.html", "privacy": "#privacy
 PRODUCT_SITE = "https://codecoo.github.io/sinwa-dtype/"
 
 
+def media_input(path):
+    return ["-protocol_whitelist", "file", "-format_whitelist", MEDIA_FORMATS, "-i", str(path)]
+
+
 class SinwaServer(ThreadingHTTPServer):
     def __init__(self, address, handler):
         super().__init__(address, handler)
@@ -69,6 +78,7 @@ class SinwaServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 20
     desktop = False
     platform = None
     speaker_labels = True
@@ -100,10 +110,11 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Vary", "Origin")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", self.content_policy)
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         try:
             self.wfile.write(data)
-        except (BrokenPipeError, ConnectionResetError):
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
             pass
 
     def do_GET(self):
@@ -143,26 +154,39 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, data, content_type, etag=etag)
         self.respond(404, {"error": "Not found"})
 
-    def read_body(self, destination, maximum, *, digest=None):
-        size = int(self.headers.get("Content-Length", "0"))
+    def read_body(self, destination, maximum, *, digest=None, state=None):
+        lengths = self.headers.get_all("Content-Length", [])
+        if (len(lengths) != 1 or self.headers.get("Transfer-Encoding") is not None
+                or not lengths[0].isascii() or not lengths[0].isdecimal() or len(lengths[0]) > 10):
+            raise ValueError("ขนาดไฟล์ไม่ถูกต้องหรือเกินขีดจำกัด")
+        size = int(lengths[0])
         if not 0 < size <= maximum:
             raise ValueError("ขนาดไฟล์ไม่ถูกต้องหรือเกินขีดจำกัด")
-        timeout = self.connection.gettimeout()
-        self.connection.settimeout(20)
+        if state is not None:
+            with LOCK:
+                if state["cancelled"]:
+                    raise ValueError("ยกเลิกงานแล้ว")
+                state.update(upload=self.connection, received=0, upload_size=size)
         try:
             while size:
-                chunk = self.rfile.read(min(size, 1024 * 1024))
+                chunk = self.rfile.read1(min(size, 1024 * 1024))
+                if state is not None and state["cancelled"]:
+                    raise ValueError("ยกเลิกงานแล้ว")
                 if not chunk:
                     raise ValueError("รับข้อมูลไม่ครบ")
                 destination.write(chunk)
                 if digest is not None:
                     digest.update(chunk)
                 size -= len(chunk)
+                if state is not None:
+                    state["received"] += len(chunk)
         except TimeoutError:
             self.close_connection = True
             raise ValueError("รับไฟล์ช้าเกินไป กรุณาเลือกไฟล์และลองอีกครั้ง") from None
         finally:
-            self.connection.settimeout(timeout)
+            if state is not None:
+                with LOCK:
+                    state.pop("upload", None)
 
     def do_OPTIONS(self):
         origin = self.headers.get("Origin")
@@ -287,24 +311,32 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/asr/addons":
                 return self.respond(200, {engine: addon_status(engine) for engine in ENGINES if engine != "paxa"})
             if path == "/api/asr/cache/clear":
-                ASR_CACHE.clear()
-                return self.respond(200, {})
+                return self.respond(200, ASR_CACHE.clear())
+            if path == "/api/asr/cache/stats":
+                return self.respond(200, ASR_CACHE.stats())
             if path == "/api/transcribe":
                 return self.transcribe()
             if path.startswith("/api/cancel/"):
                 with LOCK:
                     identifier = path.rsplit("/", 1)[-1]
                     job = JOBS.get(identifier) or TEXT_JOBS.get(identifier)
-                    if job is None:
-                        return self.respond(409, {"error": "งานยังไม่เริ่มหรือเสร็จแล้ว"})
-                    job["cancelled"] = True
-                    process = job.get("process")
-                    if process and process.poll() is None:
-                        try:
-                            process.kill()
-                        except OSError:
-                            if process.poll() is None:
-                                raise
+                    if job is not None:
+                        job["cancelled"] = True
+                        upload = job.get("upload")
+                        if upload is not None:
+                            try:
+                                upload.shutdown(socket.SHUT_RD)
+                            except OSError:
+                                pass
+                        process = job.get("process")
+                        if process and process.poll() is None:
+                            try:
+                                process.kill()
+                            except OSError:
+                                if process.poll() is None:
+                                    raise
+                if job is None:
+                    return self.respond(409, {"error": "งานยังไม่เริ่มหรือเสร็จแล้ว"})
                 return self.respond(200, {})
             if path == "/api/ollama-models":
                 return self.respond(200, {"models": installed_models(OLLAMA)})
@@ -324,11 +356,16 @@ class Handler(BaseHTTPRequestHandler):
     def progress(self, identifier):
         with LOCK:
             state = JOBS.get(identifier) or TEXT_JOBS.get(identifier)
-            if not state:
-                return self.respond(200, {"stage": None})
-            report = {key: state.get(key) for key in ("stage", "batch", "total")}
-            elapsed = time.monotonic() - state["started"]
-            marker = state.get("marker")
+            if state:
+                report = {key: state.get(key) for key in ("stage", "batch", "total")}
+                report["seconds"] = int(time.monotonic() - state["started"])
+                if state.get("upload") is not None:
+                    report.update(receivedBytes=state["received"], totalBytes=state["upload_size"])
+                if state["cancelled"]:
+                    report["stage"] = "cancelling"
+                marker = state.get("marker") if not state["cancelled"] else None
+        if not state:
+            return self.respond(200, {"stage": None})
         if marker:
             try:
                 stage = marker.read_text(encoding="ascii")
@@ -336,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
                     report["stage"] = stage
             except (OSError, UnicodeError):
                 pass
-        return self.respond(200, {**report, "seconds": int(elapsed)})
+        return self.respond(200, report)
 
     def run_text_task(self):
         identifier = self.headers.get("X-Job", "")
@@ -351,7 +388,10 @@ class Handler(BaseHTTPRequestHandler):
             result = self.text_task(state)
         finally:
             with LOCK:
+                cancelled = state["cancelled"]
                 TEXT_JOBS.pop(identifier, None)
+        if cancelled:
+            raise ValueError("ยกเลิกงานข้อความแล้ว")
         return self.respond(200, result)
 
     def vocabulary(self):
@@ -445,10 +485,13 @@ class Handler(BaseHTTPRequestHandler):
             with microphone.open("wb") as stream:
                 self.read_body(stream, MAX_AUDIO)
             self.run_job({"cancelled": False}, [
-                "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(microphone),
-                "-i", str(output.path), "-filter_complex", mix_filter(offset),
-                "-vn", "-ac", "1", "-ar", "48000", "-c:a", "libopus", "-b:a", "64k", str(mixed),
+                "ffmpeg", "-nostdin", "-v", "error", "-y", *media_input(microphone),
+                *media_input(output.path), "-filter_complex", mix_filter(offset),
+                "-vn", "-ac", "1", "-ar", "48000", "-c:a", "libopus", "-b:a", "64k",
+                "-fs", str(MAX_AUDIO), str(mixed),
             ], root / "mix.log", 180)
+            if mixed.stat().st_size >= MAX_AUDIO:
+                raise ValueError("The recording exceeds 256 MiB. Split the recording and try again.")
             self.send_audio_file(mixed, "audio/webm")
 
     def transcribe(self):
@@ -495,7 +538,7 @@ class Handler(BaseHTTPRequestHandler):
                 generation = ASR_CACHE.generation
                 digest = hashlib.sha256() if self.headers.get("X-ASR-Cache", "1") == "1" else None
                 with source.open("wb") as stream:
-                    self.read_body(stream, MAX_AUDIO, digest=digest)
+                    self.read_body(stream, MAX_AUDIO, digest=digest, state=state)
                 options = {"boost": boost, "separate": separate, "engine": engine}
                 if language:
                     options["language"] = language
@@ -513,14 +556,17 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     state["stage"] = "decoding"
                     try:
-                        command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(source)]
+                        command = ["ffmpeg", "-nostdin", "-v", "error", "-y", *media_input(source)]
                         if output_track:
-                            command.extend(["-i", str(output_track.path), "-filter_complex", mix_filter(offset)])
-                        self.run_job(state, [*command, "-vn", "-ac", "1", "-ar", "16000", str(wav)], stderr, 600)
+                            command.extend([*media_input(output_track.path), "-filter_complex", mix_filter(offset)])
+                        self.run_job(state, [*command, "-vn", "-ac", "1", "-ar", "16000",
+                                             "-fs", str(MAX_AUDIO), str(wav)], stderr, 600)
                     except ValueError as error:
                         if state["cancelled"]:
                             raise
                         raise ValueError("เปิดไฟล์เสียงไม่ได้ โปรดตรวจสอบว่าไฟล์มีแทร็กเสียง") from error
+                    if wav.stat().st_size >= MAX_AUDIO:
+                        raise ValueError("The decoded audio exceeds 256 MiB. Split the recording and try again.")
                     state.update(stage="loading_asr", marker=Path(directory) / "stage")
                     # Paxa opens its UTF-8 config without an explicit encoding.
                     if engine == "paxa":
@@ -528,6 +574,7 @@ class Handler(BaseHTTPRequestHandler):
                             self.server.file_worker.run(state, wav, result, options, fingerprint("paxa", True))
                         except WorkerLost:
                             result.unlink(missing_ok=True)
+                            state["marker"].unlink(missing_ok=True)
                             self.run_transcription(state, wav, result, options, stderr)
                     else:
                         self.run_transcription(state, wav, result, options, stderr)
@@ -543,11 +590,14 @@ class Handler(BaseHTTPRequestHandler):
                                 "Very little speech was recognized. Play the recording and check the microphone or meeting audio source."
                             )
                         data = json.dumps(response, ensure_ascii=False).encode("utf-8")
-                    if cache_key is not None and response["text"] and not response.get("warnings") and not state["cancelled"]:
-                        ASR_CACHE.put(cache_key, data, generation)
         finally:
             with LOCK:
+                cancelled = state["cancelled"]
                 JOBS.pop(job, None)
+        if cancelled:
+            raise ValueError("ยกเลิกงานแล้ว")
+        if cached is None and cache_key is not None and response["text"] and not response.get("warnings"):
+            ASR_CACHE.put(cache_key, data, generation)
         self.respond(200, response)
 
     def run_transcription(self, state, wav, result, options, stderr):
@@ -611,7 +661,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def text_task(self, state):
         buffer = io.BytesIO()
-        self.read_body(buffer, MAX_SUMMARY_REQUEST)
+        self.read_body(buffer, MAX_SUMMARY_REQUEST, state=state)
         request = json.loads(buffer.getvalue())
         if not isinstance(request, dict):
             raise ValueError("รูปแบบคำขอไม่ถูกต้อง")

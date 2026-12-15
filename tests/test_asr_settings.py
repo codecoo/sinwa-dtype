@@ -22,13 +22,15 @@ class ASRSettingsTests(unittest.TestCase):
             cache.put("c", b"new", 0)
             self.assertIsNone(cache.get("b"))
             now.return_value = 9
+            self.assertEqual(cache.stats(), {"entries": 0, "bytes": 0})
             self.assertIsNone(cache.get("a"))
             self.assertIsNone(cache.get("c"))
-            cache.clear()
+            self.assertEqual(cache.clear(), {"entries": 0, "bytes": 0})
             cache.put("old", b"old", 0)
             self.assertIsNone(cache.get("old"))
             cache.put("new", b"new", cache.generation)
             self.assertEqual(cache.get("new"), b"new")
+            self.assertEqual(cache.stats(), {"entries": 1, "bytes": 3})
 
     def test_optional_whisper_round_trip_with_pinned_local_files(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", {"SINWA_ASR_DIR": folder}):

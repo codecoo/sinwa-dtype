@@ -43,3 +43,12 @@ class TranscriptCache:
             self.items.clear()
             self.size = 0
             self.generation += 1
+            return {"entries": 0, "bytes": 0}
+
+    def stats(self):
+        with self.lock:
+            now = time.monotonic()
+            expired = [key for key, (timestamp, _) in self.items.items() if now - timestamp >= self.ttl]
+            for key in expired:
+                self.size -= len(self.items.pop(key)[1])
+            return {"entries": len(self.items), "bytes": self.size}

@@ -34,9 +34,18 @@ jobs:
           sha=$(jq -er 'select(.conclusion=="success" and .workflowName=="Windows preview" and .headBranch=="main") | .headSha' <<<"$result")
           target=$(gh api "repos/$GH_REPO/releases" --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .target_commitish")
           test "$target" = "$sha"
-          mkdir dist
+          version=${TAG#v}
+          version=${version%-preview.*}
+          installer="SinwaDtype-$version-windows-x64-offline-setup.exe"
+          mkdir dist evidence
           gh run download "$BUILD" --name SinwaDtype-windows-x64 --dir dist
           test "$(find dist -maxdepth 1 -type f -name '*-x64-offline-setup.exe' | wc -l)" -eq 1
-          (cd dist && sha256sum ./*.exe > SHA256SUMS.txt)
-          gh release upload "$TAG" dist/*.exe dist/SHA256SUMS.txt --clobber
+          gh run download "$BUILD" --name SinwaDtype-windows-build-evidence --dir evidence
+          test -f "dist/$installer"
+          tr -d '\r' < evidence/dist/SHA256SUMS.txt > dist/SHA256SUMS.txt
+          test "$(wc -l < dist/SHA256SUMS.txt)" -eq 1
+          read -r hash filename < dist/SHA256SUMS.txt
+          [[ "$hash" =~ ^[a-f0-9]{64}$ && "$filename" == "$installer" ]]
+          (cd dist && sha256sum --strict --check SHA256SUMS.txt)
+          gh release upload "$TAG" "dist/$installer" dist/SHA256SUMS.txt --clobber
           gh release edit "$TAG" --draft=false --prerelease
