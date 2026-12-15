@@ -23,14 +23,21 @@ def make_rows(words, turns):
         start, end = word["start"], word["end"]
         while index < len(turns) and turns[index][1] <= start:
             index += 1
-        best_overlap, speaker = 0, "ไม่ระบุ"
-        candidate = index
-        while candidate < len(turns) and turns[candidate][0] < end:
-            left, right, name = turns[candidate]
-            overlap = min(end, right) - max(start, left)
-            if overlap > best_overlap:
-                best_overlap, speaker = overlap, name
-            candidate += 1
+        speaker = "ไม่ระบุ"
+        if end == start:
+            if index < len(turns) and turns[index][0] <= start < turns[index][1]:
+                speaker = turns[index][2]
+        else:
+            overlaps = {}
+            candidate = index
+            while candidate < len(turns) and turns[candidate][0] < end:
+                left, right, name = turns[candidate]
+                overlap = min(end, right) - max(start, left)
+                if overlap > 0:
+                    overlaps[name] = overlaps.get(name, 0) + overlap
+                candidate += 1
+            if overlaps:
+                speaker = max(overlaps, key=overlaps.get)
         if (not rows or rows[-1]["speaker"] != speaker
                 or start - rows[-1]["end"] > 1
                 or end - rows[-1]["start"] > 8):
@@ -41,5 +48,5 @@ def make_rows(words, turns):
             following = word["text"][:1]
             adjacent_thai = all("\u0e00" <= char <= "\u0e7f" for char in (previous, following))
             row["text"] += ("" if adjacent_thai else " ") + word["text"]
-            row["end"] = end
+            row["end"] = max(row["end"], end)
     return rows
