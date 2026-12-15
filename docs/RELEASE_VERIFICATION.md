@@ -17,7 +17,9 @@ The review follows the Windows and macOS startup paths, the loopback request bou
 | Native distribution evidence | Complete corresponding source and notices for the exact FFmpeg and Qt/Chromium dependencies remain open. The artifact inventories binaries and package versions separately. |
 | Intel macOS dependency review | The Intel source install uses PyTorch 2.2.2 for x86_64. The checked PyPI metadata lists advisories for that version, and the newer audited PyTorch version has no official CPython 3.12 Intel macOS wheel. Keep this separate from the Windows dependency results. [PyTorch 2.2.2](https://pypi.org/project/torch/2.2.2/) · [PyTorch 2.15.0 files](https://pypi.org/project/torch/2.15.0/#files) |
 
-[Windows CI](https://github.com/codecoo/sinwa-dtype/actions/runs/49525766524) · [macOS CI](https://github.com/codecoo/sinwa-dtype/actions/runs/49525766504) · [Ollama CI](https://github.com/codecoo/sinwa-dtype/actions/runs/49525766557)
+[Windows CI](https://github.com/codecoo/sinwa-dtype/actions/runs/49527252738) · [macOS CI](https://github.com/codecoo/sinwa-dtype/actions/runs/49527252783) · [Ollama CI](https://github.com/codecoo/sinwa-dtype/actions/runs/49525766557)
+
+The 0.1.19 Windows x64 installer built from `5da9e0b` passed clean installation and runtime verification. PyPI returned advisory data for all 121 staged Python distributions and listed no active advisories for those versions. Verification matched all 446 inventoried FFmpeg and Qt native binaries after installation. The Python advisory check does not cover the native binaries. [Installer ZIP](https://github.com/codecoo/sinwa-dtype/actions/runs/49527252738/artifacts/16874070216) · [Build evidence and installer SHA‑256](https://github.com/codecoo/sinwa-dtype/actions/runs/49527252738/artifacts/16873306411)
 
 ## Speaker diarization
 
