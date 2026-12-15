@@ -25,10 +25,10 @@ All three thresholds produced the same scores on this excerpt. Community‑1 kee
 
 Windows and macOS CI exercise the native credential backend with a uniquely named synthetic key. The check saves it through the installed app, starts a fresh process to read and use it against a fixture, clears it, and starts another fresh process to check removal. macOS uses a temporary Keychain on the CI runner. The browser regression covers a temporary Keychain or Credential Manager read failure without prompting for an already saved key when the store recovers.
 
-The Ollama job uses an official runner and `qwen2.5:3b` on CPU. The test queries the catalogue and runs polish, English translation, and grounded meeting notes with synthetic inputs. Run the same test against a user-configured cloud model by setting the appropriate API key in the environment of a trusted machine. The script sends only its built-in sample text.
+The Ollama job uses an official runner and `qwen3:4b-instruct-2507-q4_K_M` on CPU. The test queries the catalogue and runs polish, English translation, and grounded meeting notes with synthetic inputs. In a comparison run, `qwen2.5:3b` returned valid source quotes and classified an explicit action as discussion. Run the same test against a user-configured cloud model by setting the appropriate API key in the environment of a trusted machine. The script sends only its built-in sample text.
 
 ```sh
-python -m tests.text_model_smoke --provider local --model qwen2.5:3b
+python -m tests.text_model_smoke --provider local --model qwen3:4b-instruct-2507-q4_K_M
 python -m tests.text_model_smoke --provider openrouter --model openrouter/free
 ```
 

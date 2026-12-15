@@ -41,5 +41,6 @@ jobs:
             sleep 1
           done
           curl -fsS --max-time 2 "http://$OLLAMA_HOST/api/version"
-          "$runtime/bin/ollama" pull qwen2.5:3b
-          PYTHONPATH="$PWD" python tests/text_model_smoke.py --provider local --model qwen2.5:3b --ollama-port 11491
+          model=qwen3:4b-instruct-2507-q4_K_M
+          "$runtime/bin/ollama" pull "$model"
+          PYTHONPATH="$PWD" python tests/text_model_smoke.py --provider local --model "$model" --ollama-port 11491
