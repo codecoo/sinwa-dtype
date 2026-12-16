@@ -21,7 +21,7 @@ def mac_window_hints(entries):
 class MacMeetingObserver:
     def __init__(self, window):
         self.window = window
-        self.windows = MeetingWindows()
+        self.windows = MeetingWindows(session_ids=True)
         self.lock = threading.Lock()
         self.current = []
         self.requested = ""
@@ -35,7 +35,7 @@ class MacMeetingObserver:
         with self.lock:
             self.current = meeting_candidates(self.windows.update(mac_window_hints(entries or [])), joined) if enabled else []
             if not enabled:
-                self.windows = MeetingWindows()
+                self.windows = MeetingWindows(session_ids=True)
             start, self.start = self.start, ""
             return {"meetingWindows": self.current, "startMeeting": start}
 

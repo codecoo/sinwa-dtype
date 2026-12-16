@@ -55,7 +55,7 @@ def in_call(handle, app):
 
 class WindowsCallProbe:
     def __init__(self):
-        self.tracker = MeetingWindows()
+        self.tracker = MeetingWindows(session_ids=True, leave_after=2)
         self.pending = None
         self.current = []
         self.updated = 0

@@ -50,9 +50,11 @@ def meeting_candidates(windows, joined):
 
 
 class MeetingWindows:
-    """Two observations to enter; four missed observations to leave."""
+    """Debounce raw window observations and optionally issue opaque IDs per call."""
 
-    def __init__(self):
+    def __init__(self, *, session_ids=False, leave_after=4):
+        self.session_ids = session_ids
+        self.leave_after = leave_after
         self.observed = {}
         self.active = {}
         self.sessions = {}
@@ -64,19 +66,17 @@ class MeetingWindows:
             self.observed[key] = (name, count, 0)
             if count >= 2:
                 if self.active.get(key) != name:
-                    self.sessions[key] = secrets.token_hex(8)
+                    self.sessions[key] = secrets.token_hex(8) if self.session_ids else key
                 self.active[key] = name
         for key in self.observed.keys() - windows.keys():
             name, _, misses = self.observed[key]
-            # A confirmed leave control disappeared. Re-arm sooner for a new
-            # call on the same Teams handle, retaining Zoom's title debounce.
-            if misses >= (1 if ":" in key else 3):
+            if misses + 1 >= self.leave_after:
                 self.sessions.pop(key, None)
                 self.active.pop(key, None)
                 del self.observed[key]
             else:
                 self.observed[key] = (name, 0, misses + 1)
-        return [{"id": self.sessions[key] if ":" in key else key, "app": name}
+        return [{"id": self.sessions[key], "app": name}
                 for key, name in sorted(self.active.items())]
 
 

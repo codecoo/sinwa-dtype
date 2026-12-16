@@ -19,7 +19,7 @@ async function main() {
     const deadline = Date.now() + 7000;
     for (;;) {
       const {meetings} = await post('/api/meet/status');
-      if (meetings.length === count) return;
+      if (meetings.length === count) return meetings;
       if (Date.now() >= deadline) throw new Error('Expected ' + count + ' Meet tabs, found ' + meetings.length);
       await new Promise(resolve => setTimeout(resolve, 150));
     }
@@ -54,9 +54,19 @@ async function main() {
       button.setAttribute('aria-label', 'Leave call');
       document.body.append(button);
     });
-    await waitForTabs(1);
-    await meet.evaluate(() => document.querySelector('#leave').remove());
-    await waitForTabs(0);
+    const ids = new Set();
+    for (const label of ['Leave call', 'ออกจากการโทร', '离开通话']) {
+      await meet.evaluate(text => {
+        const button = document.querySelector('#leave');
+        button.setAttribute('aria-label', text);
+        button.hidden = false;
+      }, label);
+      const [call] = await waitForTabs(1);
+      ids.add(call.id);
+      await meet.evaluate(() => { document.querySelector('#leave').hidden = true; });
+      await waitForTabs(0);
+    }
+    assert.equal(ids.size, 3);
     console.log('PASS Chromium extension pairs, ignores the lobby, signals joining and leaving from a background Meet tab');
   } finally {
     await context.close();
