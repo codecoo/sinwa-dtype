@@ -11,6 +11,8 @@
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.1"/></symbol>
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-3 0h6"/></symbol>
     <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-people" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="4"/><path d="m7.5 17-2 3v-3m3-6h.01m3.49 0h.01m3.49 0h.01" stroke-width="2.5"/></symbol>
@@ -47,10 +49,10 @@
     </div>
   </div>
   <main id="main-content" tabindex="-1">
-    <div id="meeting-detected" class="meeting-detected" hidden>
-      <span id="meeting-detected-label"></span>
-      <button id="open-detected" type="button"><svg aria-hidden="true"><use href="#i-people"/></svg> <span data-i18n="Open Meetings">Open Meetings</span></button>
-    </div>
+    <aside id="meeting-detected" class="meeting-toast" aria-live="polite" hidden>
+      <svg aria-hidden="true"><use href="#i-people"/></svg><div><strong><span data-i18n="Meeting detected">Meeting detected</span></strong><small id="meeting-detected-label"></small></div>
+      <button id="open-detected" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg> <span data-i18n="Start recording">Start recording</span></button><button id="dismiss-detected" type="button" aria-label="Dismiss" data-i18n-aria-label="Dismiss"><svg aria-hidden="true"><use href="#i-close"/></svg></button>
+    </aside>
     <p id="status" role="status" aria-live="polite"></p>
     <section id="dictation" class="panel">
       <header class="dictation-welcome">
@@ -147,7 +149,23 @@
       </div>
     </section>
     <section id="meetings" class="panel" hidden>
-      <header class="page-header"><div><h1><span data-i18n="Meetings">Meetings</span></h1><p><span data-i18n="Capture a call, review who said what, and save meeting notes.">Capture a call, review who said what, and save meeting notes.</span></p></div></header>
+      <div id="meeting-home">
+        <header class="page-header"><div><h1><span data-i18n="Meeting notes">Meeting notes</span></h1><p><span data-i18n="Record a conversation or turn an existing file into notes.">Record a conversation or turn an existing file into notes.</span></p></div></header>
+        <div class="meeting-entries">
+          <button id="new-meeting" type="button"><b aria-hidden="true">＋</b><span><strong><span data-i18n="New note">New note</span></strong><small><span data-i18n="Record a meeting">Record a meeting</span></small></span><i aria-hidden="true">›</i></button>
+          <button id="import-meeting" type="button"><b><svg aria-hidden="true"><use href="#i-upload"/></svg></b><span><strong><span data-i18n="Import file">Import file</span></strong><small><span data-i18n="Audio or video files">Audio or video files</span></small></span><i aria-hidden="true">›</i></button>
+        </div>
+        <button id="resume-note" type="button" hidden data-i18n="Return to open note">Return to open note</button>
+      </div>
+      <div id="meeting-nav" class="meeting-nav" hidden>
+        <button id="meeting-back" type="button"><svg aria-hidden="true"><use href="#i-back"/></svg> <span data-i18n="Meeting history">Meeting history</span></button>
+        <div class="review-tabs" role="tablist" aria-label="Meeting review" data-i18n-aria-label="Meeting review">
+          <button id="notes-tab" type="button" role="tab" aria-selected="false" aria-controls="meeting-notes" tabindex="-1" data-i18n="Meeting notes">Meeting notes</button>
+          <button id="transcript-tab" type="button" role="tab" aria-selected="true" aria-controls="meeting-transcript" data-i18n="Transcript">Transcript</button>
+        </div>
+
+      </div>
+      <div id="meeting-work" hidden>
       <div class="actions meeting-input-controls">
         <label for="meeting-input" data-i18n="Meeting input language">Meeting input language</label>
         <select id="meeting-input" aria-describedby="meeting-input-help">
@@ -158,12 +176,15 @@
         <p id="meeting-input-help" class="muted" hidden data-i18n="Install Whisper Small in Settings. This selection transcribes after Stop.">Install Whisper Small in Settings. This selection transcribes after Stop.</p>
       </div>
       <div class="meeting-workbench">
-      <div class="meeting-step">
-        <h2><span data-i18n="Record a meeting">Record a meeting</span></h2>
+      <section id="meeting-recorder" class="meeting-step">
+        <div class="meeting-sheet-title"><h1><span data-i18n="New note">New note</span></h1><label for="capture-title"><span data-i18n="Meeting title">Meeting title</span></label><input id="capture-title" maxlength="160" data-i18n-placeholder="Meeting title" placeholder="Meeting title">
+        <label for="capture-notes"><span data-i18n="Your notes">Your notes</span></label><textarea id="capture-notes" rows="3" maxlength="20000" data-i18n-placeholder="Write down an idea while you record." placeholder="Write down an idea while you record."></textarea></div>
         <div class="meeting-controls">
+        <fieldset class="capture-options"><legend data-i18n="Recording sources">Recording sources</legend>
         <label class="check"><input id="include-system" type="checkbox"> <span data-i18n="Include audio from a shared tab or screen">Include audio from a shared tab or screen</span></label>
         <label class="check" id="native-audio-setting" hidden><input id="include-native-audio" type="checkbox"> <span data-i18n="Include Windows output audio from all apps">Include Windows output audio from all apps</span></label>
         <label class="check"><input id="include-video" type="checkbox"> <span data-i18n="Record the shared screen">Record the shared screen</span></label>
+        </fieldset>
         <p id="mac-screen-note" class="muted" data-i18n="This Mac window supports microphone recording. Screen sharing requires a compatible browser." hidden>This Mac window supports microphone recording. Screen sharing requires a compatible browser.</p>
         <p id="mac-speaker-note" class="muted" data-i18n="Automatic speaker identification requires Apple Silicon. You can label speakers manually." hidden>Automatic speaker identification requires Apple Silicon. You can label speakers manually.</p>
         <p id="meeting-audio-source" class="muted" role="status"></p>
@@ -184,11 +205,12 @@
           <button id="replace-recording" type="button"><span data-i18n="Record without saving">Record without saving</span></button>
         </div>
         </div>
-      </div>
-      <div class="meeting-step">
-        <h2><span data-i18n="Transcribe a file">Transcribe a file</span></h2>
+      </section>
+      <section id="meeting-importer" class="meeting-step" hidden>
+        <h1 data-i18n="Import file">Import file</h1>
         <div class="meeting-controls">
         <div class="meeting-drop" id="meeting-drop">
+          <svg aria-hidden="true"><use href="#i-upload"/></svg>
           <label for="meeting-file" data-i18n="Drop audio or video here or choose files">Drop audio or video here or choose files</label>
           <input id="meeting-file" type="file" accept="audio/*,video/*,.m4a,.mp4,.wav" multiple>
           <p id="meeting-import-limit" class="muted"></p>
@@ -207,6 +229,7 @@
         </details>
         <div class="actions start-actions"><button id="process-meeting" type="button" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> <span data-i18n="Transcribe files">Transcribe files</span></button></div>
         </div>
+      </section>
       </div>
       </div>
       <section id="live-caption" class="card live-caption" hidden>
@@ -230,31 +253,30 @@
           <button id="delete-recording-draft" type="button"><svg aria-hidden="true"><use href="#i-trash"/></svg> <span data-i18n="Delete recovery copy">Delete recovery copy</span></button>
         </div>
       </div>
-      <div class="history-section">
+      <section class="history-section" id="meeting-library">
       <div class="history-heading">
       <h2 data-i18n="Meeting history">Meeting history</h2>
-      <div class="actions">
+      <details id="library-options"><summary data-i18n="Library options">Library options</summary><div class="actions">
         <button id="export-history" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Export history">Export history</span></button>
         <button id="import-history" type="button"><svg aria-hidden="true"><use href="#i-upload"/></svg> <span data-i18n="Import history">Import history</span></button>
         <input id="history-file" type="file" accept=".json,application/json" hidden>
-      </div>
+      </div></details>
       </div>
       <p id="history-empty" class="muted" data-i18n="Your saved meetings will appear here.">Your saved meetings will appear here.</p>
       <div id="saved-card" class="history-list" hidden>
-        <label for="meeting-search" data-i18n="Search meetings">Search meetings</label>
-        <input type="search" id="meeting-search" />
-        <label for="saved-meetings" class="visually-hidden" data-i18n="Saved meetings">Saved meetings</label>
-        <select id="saved-meetings"></select>
-        <button id="open-saved" type="button"><svg aria-hidden="true"><use href="#i-folder"/></svg> <span data-i18n="Open">Open</span></button>
-        <button id="delete-saved" type="button"><svg aria-hidden="true"><use href="#i-trash"/></svg> <span data-i18n="Delete">Delete</span></button>
+        <label class="visually-hidden" for="meeting-search" data-i18n="Search meetings">Search meetings</label>
+        <input type="search" id="meeting-search" data-i18n-placeholder="Search meetings" placeholder="Search meetings" />
+        <ul id="history-rows"></ul>
+        <p id="no-matching" data-i18n="No matching meetings" hidden>No matching meetings</p>
       </div>
-      </div>
+      </section>
       <div id="review" class="card transcript-sheet meeting-review" hidden>
-        <h2 data-i18n="Meeting review">Meeting review</h2>
-        <p class="muted" data-i18n="Review speaker names and transcript text, then generate an editable summary.">Review speaker names and transcript text, then generate an editable summary.</p>
+        <p class="muted" id="note-date"></p>
         <label for="meeting-title" data-i18n="Meeting title">Meeting title</label>
         <input id="meeting-title" maxlength="160">
+        <button id="retry-note" type="button" data-i18n="Transcribe recording" hidden>Transcribe recording</button>
         <p id="speaker-warning" role="status" class="muted" hidden></p>
+        <details id="note-media"><summary data-i18n="Recording">Recording</summary>
         <label id="review-playback-choice" for="review-playback" hidden>
           <span data-i18n="Playback source">Playback source</span>
           <select id="review-playback">
@@ -270,10 +292,7 @@
           <button id="export-media" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Download recording">Download recording</span></button>
           <label id="retain-media-label" class="check" hidden><input type="checkbox" id="retain-media"> <span data-i18n="Keep recording with this meeting on this device">Keep recording with this meeting on this device</span></label>
         </div>
-        <div class="review-tabs" role="tablist" aria-label="Meeting review" data-i18n-aria-label="Meeting review">
-          <button id="transcript-tab" type="button" role="tab" aria-selected="true" aria-controls="meeting-transcript" data-i18n="Transcript">Transcript</button>
-          <button id="notes-tab" type="button" role="tab" aria-selected="false" aria-controls="meeting-notes" tabindex="-1" data-i18n="Meeting notes">Meeting notes</button>
-        </div>
+        </details>
         <div id="meeting-transcript" role="tabpanel" aria-labelledby="transcript-tab">
         <label class="check"><input id="rename-speaker-group" type="checkbox" checked> <span data-i18n="Rename matching speaker labels together">Rename matching speaker labels together</span></label>
         <div id="meeting-dictionary" class="actions" hidden>
@@ -296,7 +315,7 @@
         </div>
         <section id="meeting-notes" class="meeting-notes" role="tabpanel" aria-labelledby="notes-tab" hidden>
           <div class="sheet-heading">
-            <h2 id="meeting-notes-heading" data-i18n="Meeting notes">Meeting notes</h2>
+            <h2 id="meeting-notes-heading" data-i18n="Summary">Summary</h2>
           </div>
           <div class="actions">
               <select data-desktop-only id="summary-language" aria-label="Summary language" data-i18n-aria-label="Summary language"><option value="th" data-i18n="Thai">Thai</option><option value="en" data-i18n="English">English</option><option value="zh-Hans" lang="zh-Hans">简体中文</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option></select>
@@ -308,9 +327,10 @@
               </select>
               <button data-desktop-only id="summarize" type="button" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> <span data-i18n="Summarize meeting">Summarize meeting</span></button>
           </div>
-          <label id="summary-label" for="summary" hidden><span data-i18n="Summarize meeting">Summarize meeting</span></label>
-          <div id="summary-sources" hidden></div>
+          <label for="personal-notes"><span data-i18n="Your notes">Your notes</span></label><textarea id="personal-notes" rows="3" maxlength="20000"></textarea>
+          <label id="summary-label" for="summary" class="visually-hidden" hidden><span data-i18n="Summary">Summary</span></label>
           <textarea id="summary" rows="6" hidden></textarea>
+          <details id="source-quotes" hidden><summary data-i18n="View transcript sources">View transcript sources</summary><div id="summary-sources"></div></details>
           <button id="export-summary" type="button" hidden><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Export summary">Export summary</span></button>
         </section>
         <div class="actions">

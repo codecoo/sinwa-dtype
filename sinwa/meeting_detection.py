@@ -1,6 +1,7 @@
 """Recognize and debounce meeting windows without retaining their titles."""
 
 import re
+from pathlib import PureWindowsPath
 
 
 def meeting_app(title):
@@ -10,6 +11,26 @@ def meeting_app(title):
         return "Microsoft Teams"
     if re.fullmatch(r"Zoom Meeting(?:s)?", title.strip(), re.I):
         return "Zoom"
+    return ""
+
+
+def app_window(owner, title):
+    """Use an application identity before treating a visible window as a call hint."""
+    process = owner.casefold()
+    if process in {"ms-teams.exe", "teams.exe", "msteams.exe", "microsoft teams", "microsoft teams (work or school)"}:
+        return "Microsoft Teams"
+    if process in {"zoom.exe", "zoom.us"}:
+        return meeting_app(title) if title.strip().casefold() in {"zoom meeting", "zoom meetings"} else ""
+    if process in {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe",
+                   "google chrome", "microsoft edge", "firefox", "brave browser", "safari", "opera", "vivaldi",
+                   "google meet"}:
+        tab = re.sub(r"\s+[-–—]\s+(?:Google Chrome|Microsoft Edge|Mozilla Firefox|Brave|Safari|Opera|Vivaldi).*$",
+                     "", title, flags=re.I).strip()
+        if process == "google meet" or re.fullmatch(r"Google Meet|Meet\s*[-–—]\s*[a-z]{3}-[a-z]{4}-[a-z]{3}", tab, re.I):
+            return "Google Meet"
+        if re.search(r"(?:^|\s[-–—|]\s)(?:Google Meet|Microsoft Teams|MS Teams)$", tab, re.I):
+            return meeting_app(tab)
+        return ""
     return ""
 
 
@@ -60,13 +81,38 @@ def windows_meetings():
     user.IsWindowVisible.argtypes = [wintypes.HWND]
     user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
     user.EnumWindows.argtypes = [callback, wintypes.LPARAM]
+    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    kernel = ctypes.windll.kernel32
+    kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    kernel.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+                                                  ctypes.POINTER(wintypes.DWORD)]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    owners = {}
+
+    def owner(window):
+        pid = wintypes.DWORD()
+        user.GetWindowThreadProcessId(window, ctypes.byref(pid))
+        if pid.value not in owners:
+            owners[pid.value] = ""
+            handle = kernel.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+            if handle:
+                try:
+                    image = ctypes.create_unicode_buffer(1024)
+                    size = wintypes.DWORD(len(image))
+                    if kernel.QueryFullProcessImageNameW(handle, 0, image, ctypes.byref(size)):
+                        owners[pid.value] = PureWindowsPath(image.value).name
+                finally:
+                    kernel.CloseHandle(handle)
+        return owners[pid.value]
+
     windows = {}
     buffer = ctypes.create_unicode_buffer(512)
 
     @callback
     def visit(window, _):
         if user.IsWindowVisible(window) and user.GetWindowTextW(window, buffer, len(buffer)):
-            name = meeting_app(buffer.value)
+            name = app_window(owner(window), buffer.value)
             if name:
                 windows[str(window)] = name
         return True

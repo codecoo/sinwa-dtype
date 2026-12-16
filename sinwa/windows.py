@@ -488,8 +488,8 @@ def main():
     except ValueError:
         saved_presets = empty_presets
     snapshot = {"message": "", "text": "", "fallback": "", "revision": 0, "active": False,
-                "detect_meetings": preferences.get("detect_meetings", "off"),
-                "meetingApp": "", "meetingWindows": [], "loopbackAvailable": find_spec("soundcard") is not None, "hotkey": preferences.get("hotkey", "D"), "devices": devices,
+                "detect_meetings": preferences.get("detect_meetings", "on"),
+                "meetingApp": "", "meetingWindows": [], "meetingPopup": True, "loopbackAvailable": find_spec("soundcard") is not None, "hotkey": preferences.get("hotkey", "D"), "devices": devices,
                 "device": preferences.get("device", "System default"),
                 "vocabulary": preferences.get("vocabulary", "").replace(",", "\n"),
                 "shortcut_mode": preferences.get("shortcut_mode", "raw"),
@@ -517,7 +517,17 @@ def main():
                 desktop_connected.set()
                 with snapshot_lock:
                     data = dict(snapshot)
+                    snapshot.pop("startMeeting", None)
                 return self.respond(200, data)
+            if action == "meeting-prompt":
+                buffer = BytesIO()
+                self.read_body(buffer, 512)
+                payload = json.loads(buffer.getvalue())
+                key = payload.get("id") if isinstance(payload, dict) else None
+                if not isinstance(key, str) or len(key) > 160:
+                    raise ValueError("Invalid meeting window.")
+                events.put(("meeting-prompt", key))
+                return self.respond(200, {})
             if action.startswith("loopback-"):
                 if not snapshot["loopbackAvailable"]:
                     return self.respond(409, {"error": "Windows system audio is unavailable in this installation."})
@@ -684,6 +694,18 @@ def main():
                                lambda: events.put(("discard", None)),
                                lambda: events.put(("copy-fallback", None)))
     overlay.language = snapshot["interface_language"]
+
+    prompt_id = ""
+    notified_windows = set()
+
+    def accept_meeting():
+        candidate = next((item for item in snapshot["meetingWindows"] if item["id"] == prompt_id), None)
+        prompt.hide()
+        if candidate and not active and snapshot["detect_meetings"] == "on":
+            update(startMeeting=prompt_id)
+            show()
+
+    prompt = RecordingOverlay(root, tk, None, None, None, meeting=accept_meeting)
 
     shutdown = threading.Event()
     stop = DictationStop()
@@ -879,7 +901,7 @@ def main():
                     "ถอดเสียงเสร็จแล้ว" if value else "ไม่พบคำพูด")
 
     def dispatch():
-        nonlocal active, preferred_view, cancel_hotkey, shortcut_used_raw, capture_warning
+        nonlocal active, preferred_view, cancel_hotkey, shortcut_used_raw, capture_warning, prompt_id
         while not events.empty():
             action, payload = events.get_nowait()
             if action == "dictation":
@@ -903,6 +925,16 @@ def main():
                 set_result(payload)
             elif action == "show":
                 show()
+            elif action == "meeting-prompt":
+                prompt_id = payload
+                windows = snapshot["meetingWindows"]
+                if (not active and snapshot["detect_meetings"] == "on" and len(windows) == 1
+                        and windows[0]["id"] == prompt_id):
+                    notified_windows.add(prompt_id)
+                    prompt.language = snapshot["interface_language"]
+                    prompt.show("Meeting detected", windows[0]["app"], actions=("start", "dismiss"))
+                else:
+                    prompt.hide()
             elif action == "retry-desktop":
                 preferred_view = "desktop"
                 remember("startup_view", "desktop")
@@ -1018,12 +1050,29 @@ def main():
     meeting_windows = MeetingWindows()
 
     def detect_meeting():
+        nonlocal prompt_id, meeting_windows
         if snapshot["detect_meetings"] == "on":
             windows = meeting_candidates(meeting_windows.update(windows_meetings()), MEET_LINK.meetings())
         else:
-            meeting_windows.update({})
+            meeting_windows = MeetingWindows()
             windows = []
         update(meetingWindows=windows, meetingApp=windows[0]["app"] if windows else "")
+        observed = {item["id"] for item in windows}
+        for item in windows:
+            if item.get("replaces") in notified_windows:
+                notified_windows.add(item["id"])
+        notified_windows.intersection_update(observed)
+        if prompt_id and prompt_id not in observed:
+            prompt.hide()
+            prompt_id = ""
+        # The tray process outlives the renderer. A click relaunches the notebook
+        # and its first state poll consumes the pending candidate.
+        if (window is not None and window.poll() is not None and not active and len(windows) == 1
+                and windows[0]["id"] not in notified_windows):
+            prompt_id = windows[0]["id"]
+            notified_windows.add(prompt_id)
+            prompt.language = snapshot["interface_language"]
+            prompt.show("Meeting detected", windows[0]["app"], actions=("start", "dismiss"))
         if not shutdown.is_set():
             root.after(1500, detect_meeting)
 

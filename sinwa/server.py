@@ -130,6 +130,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(404, {"error": "Browser Mode is disabled"})
         if route == "/api/session":
             session = {"token": TOKEN, "desktop": self.desktop, "maxAudioBytes": MAX_AUDIO}
+            if getattr(self.server, "meeting_observer", None):
+                session["meetingObserver"] = True
             if self.platform:
                 session.update(platform=self.platform, speakerLabels=self.speaker_labels)
             if self.asr_installation:
@@ -311,6 +313,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self.live_caption(path.removeprefix("/api/live-caption/"))
             if path == "/api/live-translation":
                 return self.live_translation()
+            observer = getattr(self.server, "meeting_observer", None)
+            if observer and path in ("/api/meet/observe", "/api/meet/prompt"):
+                body = io.BytesIO()
+                self.read_body(body, 512)
+                data = json.loads(body.getvalue())
+                if not isinstance(data, dict):
+                    raise ValueError("Invalid meeting request.")
+                if path.endswith("/observe"):
+                    return self.respond(200, observer.state(data.get("enabled") is True, MEET_LINK.meetings()))
+                key = data.get("id")
+                if not isinstance(key, str) or len(key) > 160:
+                    raise ValueError("Invalid meeting window.")
+                language = data.get("language", "en")
+                if language not in ("en", "th", "zh-Hans"):
+                    raise ValueError("Invalid interface language.")
+                observer.prompt(key, language)
+                return self.respond(200, {})
             if path == "/api/meet/status":
                 return self.respond(200, {"meetings": MEET_LINK.meetings()})
             if path == "/api/meet/pair":

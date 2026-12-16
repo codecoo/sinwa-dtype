@@ -40,6 +40,12 @@ Meeting translation and summaries support **简体中文 (Simplified)** and **�
 
 Sinwa uses separate models for speech recognition, speaker identification, and text tasks. The bundled speech models run on your device after installation. Each downloadable model has its own terms. [Third-party notices](THIRD_PARTY_NOTICES.md) · [About and licenses](https://codecoo.github.io/sinwa-dtype/about.html#licenses)
 
+### Meeting notes in the development checkout
+
+Open **Meetings → New note** to record and write, or **Import file** to transcribe audio or video. With automatic history enabled, stopping a recording creates its note before transcription starts. A failed recording job can be retried from history when its recovery audio is available. Open a note to edit the transcript, rename speakers or revise the summary. Search and flag notes from the library.
+
+The Windows and macOS desktop launchers can offer **Start recording** when they detect a Teams or Meet window. A window title is a hint that the app is open. Unattended recording and live captions each have their own setting. On macOS, browser titles can require Screen Recording permission. The paired Meet companion can confirm a joined call. Native call detection and audio capture on physical devices are part of pre-release validation.
+
 ### On-device speech and speaker models
 
 | Model | Availability and use | Weights and terms |

@@ -43,7 +43,8 @@ def main():
                         if probe.connect_ex(("127.0.0.1", port)) == 0:
                             break
                     time.sleep(0.1)
-                subprocess.run([shutil.which("node") or "node", "tests/browser.cjs"], cwd=root, env=env, check=True)
+                for suite in ("tests/browser.cjs", "tests/meeting_journey.cjs"):
+                    subprocess.run([shutil.which("node") or "node", suite], cwd=root, env=env, check=True)
             finally:
                 server.terminate()
 

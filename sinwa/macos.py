@@ -11,6 +11,7 @@ from platform import machine
 from threading import Thread
 
 from .health import startup_health
+from .mac_meetings import MacMeetingObserver
 from .models import bundled_model
 from .server import Handler, SinwaServer
 
@@ -75,7 +76,8 @@ def main():
         thread.start()
         try:
             webview.settings["ALLOW_DOWNLOADS"] = True
-            webview.create_window("Sinwa Dtype", url, width=1080, height=760, min_size=(520, 480))
+            window = webview.create_window("Sinwa Dtype", url, width=1080, height=760, min_size=(520, 480))
+            server.meeting_observer = MacMeetingObserver(window)
             webview.start(private_mode=False)
         finally:
             server.shutdown()

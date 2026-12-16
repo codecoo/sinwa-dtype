@@ -498,3 +498,76 @@ body:not([data-phase="processing"]) .activity-task-label { display: inline; font
   content-visibility: auto;
   contain-intrinsic-block-size: auto 132px;
 }
+
+/* Meeting library and notebook */
+.meeting-entries { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.meeting-entries button, .note-link { display: flex; align-items: center; text-align: start; gap: 16px; min-width: 0; }
+.meeting-entries button { background: var(--paper); padding: 22px; border-radius: 18px; border-color: var(--line); }
+.meeting-entries button:hover, .note-link:hover { background: var(--accent-tint); }
+.meeting-entries b, .note-icon { display: grid; flex: none; place-items: center; width: 45px; height: 45px; border-radius: 12px; background: var(--accent-tint); color: var(--primary); font-size: 26px; }
+#new-meeting b { color: var(--on-primary); background: var(--primary); }
+.meeting-entries strong, .note-link strong { display:block; font-size: 1.08rem; font-weight: 650; }
+.meeting-entries small, .note-link small { display:block; margin-top: 3px; color: var(--muted); font-weight: 400; }
+.meeting-entries i { margin-inline-start: auto; font-size: 24px; color: var(--muted); font-style: normal; }
+#meeting-library { margin-top: 34px; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: clamp(16px, 3vw, 30px); }
+#saved-card { display: block; border: 0; }
+#history-rows { list-style:none; padding:0; margin: 16px 0 0; }
+#history-rows li { position:relative; display:flex; align-items:center; gap:6px; border-top:1px solid var(--line); padding:6px 0; }
+.note-link { flex:1; background:transparent; border:0; padding:10px 4px; }
+.note-link > span:last-child { min-width:0; overflow-wrap:anywhere; }
+#history-rows li[data-state=failed] .note-icon { background:var(--red-tint);color:var(--red); }
+#history-rows details > summary, #history-rows button[aria-pressed] { border:0; background:transparent; color:var(--muted); padding:8px; min-width:40px; text-align:center; cursor:pointer; list-style:none; }
+#history-rows button[aria-pressed=true] { color:var(--primary); background:var(--accent-tint); }
+#history-rows details > button { position:absolute; z-index:2; right:0; top:75%; color:var(--red); box-shadow:0 3px 14px #15271e22; }
+#meeting-nav { display:flex; align-items:center; flex-wrap:wrap; gap:16px; padding-block:4px 16px; border-bottom:1px solid var(--line); margin-bottom:24px; }
+#meeting-nav .review-tabs { margin:0; gap:2px; padding:3px; background:var(--paper); border:1px solid var(--line); border-radius:14px; }
+#meeting-nav [role=tab] { border:0; min-height:36px; }
+#meeting-nav [aria-selected=true] { background:var(--primary); color:var(--on-primary); }
+.meeting-step { display:block; }
+.meeting-step h1 { margin:0 0 16px; }
+.meeting-sheet-title { padding-bottom:16px; }
+.meeting-sheet-title input, .meeting-sheet-title textarea { display:block; width:100%; }
+.meeting-sheet-title input, #meeting-title { font-size:clamp(1.3rem,3vw,2rem); font-weight:650; }
+#meeting-drop { text-align:center; padding:clamp(24px,5vw,64px) 12px; position:relative; }
+#meeting-drop > svg { width:32px; height:32px; color:var(--primary); }
+#meeting-drop input { cursor:pointer; position:absolute; inset:0; opacity:0; width:100%; height:100%; }
+#meeting-drop:focus-within { outline:2px solid var(--focus); }
+#meeting-drop label { display:block; }
+.meeting-review .row { border:1px solid var(--line); border-radius:14px; padding:12px 16px; margin-block:10px; background:var(--editor); }
+.meeting-review .row :is(input,textarea) { background:transparent; border-color:transparent; width:100%; }
+.meeting-review .row textarea { grid-column:1/-1; }
+.meeting-review .row :is(input,textarea):is(:focus,:hover) { border-color:var(--control-line); }
+#meeting-work + .live-caption:not([hidden]) { margin-top:12px; }
+#meetings:not([data-screen=home]) #recovery-recordings, #meetings:not([data-screen=record]) #live-caption:not(.pinned) { display:none; }
+.meeting-toast { position:fixed; z-index:8; top:16px; right:16px; display:flex; align-items:center; gap:12px; padding:12px 14px; color:#f7faf7; background:var(--studio); border-radius:16px; box-shadow:0 8px 28px #10251c40; max-width:calc(100vw - 32px); }
+.meeting-toast > svg { color:var(--signal); }
+.meeting-toast small { display:block; color:var(--studio-muted); }
+.meeting-toast button { color:#16291d; background:var(--signal); border:0; }
+.meeting-toast #dismiss-detected { color:var(--studio-muted); background:none; padding:5px; }
+@media(max-width:620px) {
+  .meeting-entries { grid-template-columns:1fr; gap:8px; }
+  .meeting-entries button { padding:14px; }
+  #history-rows li { flex-wrap:wrap; }
+  #history-rows .note-link { flex-basis:55%; }
+  .meeting-toast { flex-wrap:wrap; }
+}
+#resume-note { margin-top:12px; }
+.capture-options { display:grid; gap:0; margin:12px 0; padding:8px 16px; border-radius:12px; border:1px solid var(--line); }
+.capture-options legend { color:var(--muted); padding:0 6px; font-size:.9rem; }
+.capture-options label.check { padding-block:7px; margin:0; }
+.capture-options label + label { border-top:1px solid var(--line); }
+#meeting-import-list li { padding:14px 12px; }
+@media(max-width:810px) {
+  .meeting-toast { position:relative; inset:auto; margin:0 0 16px auto; width:fit-content; max-width:100%; }
+}
+#history-rows .note-link, .meeting-entries button { justify-content:flex-start; }
+#library-options, #note-media, #source-quotes { color:var(--muted); }
+#library-options summary, #note-media summary, #source-quotes summary { cursor:pointer; padding-block:8px; }
+#library-options { text-align:end; }
+#note-media { margin-block:16px; }
+#summary { line-height:1.7; }
+#meeting-recorder[data-recording=true] .capture-options, #meeting-recorder[data-recording=true] #meeting-settings-link, #meeting-recorder[data-recording=true] .start-actions { display:none; }
+#meeting-recorder[data-recording=true] #capture-notes { min-height:200px; }
+#history-rows .note-link:hover, #history-rows .note-link:focus-visible { background:var(--accent-tint); }
+#recording-drafts { min-width:0; max-width:100%; text-overflow:ellipsis; }
+.unread-note { color:var(--primary); background:var(--accent-tint); border-radius:12px; padding:2px 8px; }

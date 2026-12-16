@@ -6,6 +6,8 @@ import time
 
 
 THAI = {
+    "Meeting detected": "ตรวจพบการประชุม",
+    "Start recording": "เริ่มบันทึก",
     "Stop": "หยุด",
     "Cancel": "ยกเลิก",
     "Copy text": "คัดลอกข้อความ",
@@ -46,6 +48,8 @@ THAI = {
 }
 
 SIMPLIFIED_CHINESE = {
+    "Meeting detected": "检测到会议",
+    "Start recording": "开始录音",
     "Stop": "停止",
     "Cancel": "取消",
     "Copy text": "复制文本",
@@ -93,13 +97,12 @@ class MonitorInfo(ctypes.Structure):
 
 
 class RecordingOverlay:
-    def __init__(self, root, tk, stop, cancel, copy):
+    def __init__(self, root, tk, stop, cancel, copy, *, meeting=None):
         self.window = tk.Toplevel(root)
         self.window.withdraw()
         self.window.overrideredirect(True)
         self.window.configure(bg="#15271e", padx=18, pady=14)
         self.window.wm_attributes("-topmost", True)
-        self.window.wm_attributes("-toolwindow", True)
         self.timer = None
         self.monitor_target = None
         self.started = None
@@ -122,6 +125,21 @@ class RecordingOverlay:
         self.dismiss = self._button(tk, "Dismiss", self.hide)
         self.buttons = {"stop": "Stop", "cancel": "Cancel", "copy": "Copy text", "dismiss": "Dismiss"}
 
+        self.meeting = meeting is not None
+        if self.meeting:
+            self.signal.configure(width=22, height=22)
+            self.signal.itemconfigure(self.indicator, state="hidden")
+            for x, height in ((3, 8), (7, 14), (11, 20), (15, 12), (19, 7)):
+                self.signal.create_line(x, 11 - height / 2, x, 11 + height / 2, width=2, fill="#c2ed9e")
+            self.start = self._button(tk, "Start recording", meeting, primary=True)
+            self.buttons = {"start": "Start recording", "dismiss": "Dismiss"}
+            self.hint.grid_configure(columnspan=1, padx=(20, 0), pady=0)
+            header.grid_configure(columnspan=1)
+
+        self._setup_windows()
+
+    def _setup_windows(self):
+        self.window.wm_attributes("-toolwindow", True)
         self.window.update_idletasks()
         self.user = ctypes.windll.user32
         self.user.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
@@ -194,7 +212,17 @@ class RecordingOverlay:
             button.configure(text=self.translate(label))
             button.grid_remove()
         for column, name in enumerate(actions):
-            getattr(self, name).grid(row=2, column=column, sticky="w", padx=(0, 8))
+            if self.meeting:
+                getattr(self, name).grid(row=0, rowspan=2, column=1 + column, padx=(12, 0))
+            else:
+                getattr(self, name).grid(row=2, column=column, sticky="w", padx=(0, 8))
+        self._place_window(actions)
+        if started is not None:
+            self._tick()
+        elif timeout:
+            self.timer = self.window.after(timeout, self.hide)
+
+    def _place_window(self, actions):
         self.window.update_idletasks()
         client = self.window.winfo_id()
         self.handle = self.user.GetAncestor(client, 2) or client
@@ -215,10 +243,6 @@ class RecordingOverlay:
             x, y = max(0, self.window.winfo_screenwidth() - width - 20), 20
         # Keep the original text field focused even when showing or clicking buttons.
         self.user.SetWindowPos(self.handle, -1, x, y, width, height, 0x0010 | 0x0040)
-        if started is not None:
-            self._tick()
-        elif timeout:
-            self.timer = self.window.after(timeout, self.hide)
 
     def _tick(self):
         seconds = max(0, int(time.time() - self.started / 1000))

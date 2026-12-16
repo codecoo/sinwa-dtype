@@ -50,6 +50,7 @@ let finishingMeetingAudio = false;
 let loopbackDownloadRequested = false;
 const activeDrafts = new Set();
 let recordingDownloadRequested = false;
+let securedDraftId;
 let recordingVideo;
 let videoDownloadRequested = false;
 let recordingTracks = [];
@@ -67,6 +68,18 @@ let reviewDraftId;
 const finishingDrafts = new Map();
 let historyOpenRequest = 0;
 let meetingId;
+let meetingPage = 'home';
+let busyMeetingId;
+let deletingMeetingId;
+let editTimer;
+let dirtyMeetingId;
+let popupCandidate;
+let popupSeen = new Set();
+try { popupSeen = new Set(JSON.parse(sessionStorage.getItem('sinwa-meeting-prompts') || '[]')); } catch { /* optional session memory */ }
+function rememberPrompt() {
+  try { sessionStorage.setItem('sinwa-meeting-prompts', JSON.stringify([...popupSeen])); } catch { /* session storage unavailable */ }
+}
+let nativePopup = false;
 let meetingName = 'meeting';
 let meetingInfo;
 let summarySources = [];
@@ -135,6 +148,29 @@ document.querySelectorAll('[data-site-page]').forEach(link => {
     api('/api/site/' + link.dataset.sitePage).catch(error => status(error.message, true));
   });
 });
+
+function meetingScreen(page) {
+  if (page !== 'review') {
+    flushNoteEdits();
+    historyOpenRequest++;
+  }
+  meetingPage = page;
+  $('meetings').dataset.screen = page;
+  $('meeting-home').hidden = $('meeting-library').hidden = page !== 'home';
+  $('meeting-nav').hidden = page === 'home';
+  $('meeting-nav').querySelector('.review-tabs').hidden = page !== 'review';
+  $('meeting-work').hidden = !['record', 'import'].includes(page);
+  $('meeting-recorder').hidden = page !== 'record';
+  $('meeting-importer').hidden = page !== 'import';
+  $('review').hidden = page !== 'review';
+  $('resume-note').hidden = !meetingId;
+  window.scrollTo(0, 0);
+}
+
+$('resume-note').onclick = () => meetingScreen('review');
+$('meeting-back').onclick = () => meetingScreen('home');
+$('new-meeting').onclick = () => meetingScreen('record');
+$('import-meeting').onclick = () => meetingScreen('import');
 
 function openPanel(id) {
   const changed = $(id).hidden;
@@ -590,13 +626,17 @@ async function mixWindowsRecording(microphone, id, started) {
 }
 
 async function toggleMic(meeting = false, automatic = false, replaceRecording = false, hold) {
-  if (capture) return finishMic(false);
+  if (capture) {
+    if (capture.meeting === meeting) return finishMic(false);
+    return status(tr('Finish the current recording first.'), true);
+  }
   const mandarin = !meeting && $('dictation-input').value === 'zh';
   const recognition = meeting ? meetingRecognition() : null;
   if (job || importing || requestingMic || finishingMeetingAudio || (nativeActive && (meeting || mandarin))) return;
   if (native && !meeting && !mandarin) return desktopCommand(hold ? 'start-record' : 'record');
   if (meeting && !replaceRecording && hasUnsavedRecording()) {
     $('recording-protection').hidden = false;
+    meetingScreen('record');
     if (!automatic) $('save-recording').focus();
     return;
   }
@@ -700,6 +740,7 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
     if (meeting) {
       entry.draftId = crypto.randomUUID();
       entry.draft = draftRecording(entry.draftId, recorder.mimeType, name, () => {
+        entry.storageFailed = true;
         status(tr("Recovery storage is unavailable. Keep the app open and save the recording when finished."), true);
       });
     }
@@ -724,7 +765,11 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
         JSON.stringify({id: entry.outputSession, discard: entry.discard})).catch(error => ({error: error.message})) :
         Promise.resolve({});
       if (entry.draft) {
-        const done = entry.draft.finish(entry.discard).catch(error => status(error.message, true)).finally(() => {
+        const done = entry.draft.finish(entry.discard).then(() => {
+          if (!entry.discard && !entry.storageFailed && savedMeetings().some(item => item.draftId === entry.draftId)) {
+            securedDraftId = entry.draftId;
+          }
+        }).catch(error => status(error.message, true)).finally(() => {
           activeDrafts.delete(entry.draftId);
           finishingDrafts.delete(entry.draftId);
           if (!$('meetings').hidden) void renderDrafts();
@@ -737,7 +782,17 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
           recordingFile = new File(entry.chunks, meetingAudioName(name, type), {type});
           recordingDraftId = entry.draftId;
           let captured = recordingFile;
-          recordingInfo = {app: entry.app, created: entry.started};
+          recordingInfo = {app: entry.app, created: entry.started, id: entry.draftId,
+            duration: Math.max(0, ((entry.ended || Date.now()) - entry.started - entry.pausedMs) / 1000),
+            autoTitle: !$('capture-title').value.trim(), name: $('capture-title').value.trim() || tr("New note"), personal: $('capture-notes').value};
+          if ($('auto-save-meeting').checked) {
+            try {
+              writeMeetingHistory({id: entry.draftId, name: recordingInfo.name, rows: [],
+                notes: {personal: recordingInfo.personal}, info: {created: recordingInfo.created, app: entry.app, duration: recordingInfo.duration, autoTitle: recordingInfo.autoTitle}, draftId: entry.draftId, state: 'recorded'});
+            } catch {
+              status(tr("Could not save meeting history. Export the transcript to keep a copy."), true);
+            }
+          }
           recordedTranslationLanguage = entry.closeCaption ? $('live-translation-language').value : '';
           recordingDownloadRequested = false;
           recordingTracks = [];
@@ -802,6 +857,7 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
           finished();
           status(tr(entry.interrupted ? "Recording interrupted. Save or transcribe the audio captured so far." :
             entry.outputSession ? "Combining meeting audio…" : "Recording complete. Transcribe it or save the audio."), Boolean(entry.interrupted));
+          $('capture-title').value = $('capture-notes').value = '';
           if (finishingMedia || $('auto-transcribe').checked) await supplements;
           if (recordingFile === captured) {
             $('save-recording').disabled = $('transcribe-recording').disabled = false;
@@ -852,7 +908,7 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
     $('recording-bar').hidden = false;
     $('mic-state').textContent = tr("Recording audio");
     setMicControl(true);
-    if (meeting) setMeetingControl(true);
+    if (meeting) { meetingScreen('record'); setMeetingControl(true); }
     if (meeting) {
       setText('meeting-capture-warning', outputWarning);
       renderMeetingSource(outputSession ? 'windows' : mixedAudio ? 'shared' : 'mic');
@@ -901,6 +957,7 @@ function setMeetingControl(active) {
   $('include-system').disabled = $('include-video').disabled = active || shareUnavailable;
   $('include-native-audio').disabled = active;
   $('meeting-input').disabled = active;
+  $('meeting-recorder').dataset.recording = String(active);
   button.querySelector('use').setAttribute('href', active ? '#i-stop' : '#i-mic');
   const caption = button.querySelector('span');
   caption.dataset.i18n = label;
@@ -912,6 +969,7 @@ function finishMic(discard) {
   if (!capture) return;
   const entry = capture;
   if (entry.stopping) return;
+  entry.ended = entry.pausedAt || Date.now();
   entry.stopping = true;
   renderActivity();
   clearInterval(entry.timer);
@@ -957,6 +1015,7 @@ function updateMeetingPlayback() {
       player.load();
     }
   }
+  $('note-media').hidden = !playerUrl;
   $('capture-frame').hidden = !playerUrl || !hasVideo;
   $('share-media').hidden = !file || !navigator.canShare?.({files: [file]});
   $('export-media').hidden = !playerUrl;
@@ -966,6 +1025,7 @@ $('review-playback').onchange = updateMeetingPlayback;
 
 function chooseMeetingView(view, focus = false) {
   const selected = view === 'notes';
+  $('note-media').open = !selected;
   for (const [name, active] of [['transcript', !selected], ['notes', selected]]) {
     const tab = $(name + '-tab');
     tab.setAttribute('aria-selected', active);
@@ -981,13 +1041,14 @@ for (const view of ['transcript', 'notes']) {
   tab.onkeydown = event => {
     if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const next = event.key === 'Home' ? 'transcript' : event.key === 'End' ? 'notes' :
+    const next = event.key === 'Home' ? 'notes' : event.key === 'End' ? 'transcript' :
       view === 'transcript' ? 'notes' : 'transcript';
     chooseMeetingView(next, true);
   };
 }
 
-function showMeeting(data, {primary, video, draftId, info} = {}, saved) {
+function showMeeting(data, {primary, video, draftId, info} = {}, saved, navigate = true) {
+  flushNoteEdits();
   historyOpenRequest++;
   rows = data.rows;
   resetDictionaryUndo('meeting');
@@ -995,7 +1056,7 @@ function showMeeting(data, {primary, video, draftId, info} = {}, saved) {
   meetingInfo = saved?.info || info;
   if (data.language) meetingInfo = {...meetingInfo, language: data.language};
   $('rows').lang = meetingInfo?.language || '';
-  meetingName = saved?.name || primary?.name?.replace(/\.[^.]+$/, '') || 'meeting';
+  meetingName = saved?.name || info?.name || primary?.name?.replace(/\.[^.]+$/, '') || 'meeting';
   $('meeting-title').value = meetingName;
   reviewMedia = primary;
   reviewVideo = video;
@@ -1007,12 +1068,17 @@ function showMeeting(data, {primary, video, draftId, info} = {}, saved) {
   $('retain-media').checked = false;
   const feedback = $('speaker-warning');
   const warnings = (data.warnings || []).map(localizeMessage);
+  if (saved?.state === 'failed') warnings.push(saved.detail || tr('Transcription failed'));
   if (data.audioSeconds > 0) warnings.unshift(tr("Recording length: {length}", {length: time(data.audioSeconds)}));
   feedback.hidden = !warnings.length;
   setText(feedback.id, warnings.join(' '));
   clearMeetingTranslation();
   const notes = readMeetingNotes(saved?.notes, rows);
-  chooseMeetingView('transcript');
+  $('personal-notes').value = notes.personal || info?.personal || '';
+  const created = meetingInfo?.created;
+  setText('note-date', [meetingInfo?.app, created && new Date(created).toLocaleString(document.documentElement.lang),
+    meetingInfo?.duration && time(meetingInfo.duration)].filter(Boolean).join(' · '));
+  chooseMeetingView(notes.summary || !rows.length ? 'notes' : 'transcript');
   $('summary-template').value = notes.summaryTemplate || $('summary-template-default').value;
   showSummary(notes.summary, notes.sources, notes.summaryLanguage, notes.summaryTemplate);
   if (notes.summaryLanguage) $('summary-language').value = notes.summaryLanguage;
@@ -1020,7 +1086,7 @@ function showMeeting(data, {primary, video, draftId, info} = {}, saved) {
   $('meeting-translation').value = notes.translation;
   $('meeting-translation').lang = notes.translationLanguage;
   $('meeting-translation').hidden = $('meeting-translation-label').hidden = !notes.translation;
-  $('meeting-translation').closest('details').open = Boolean(notes.translation) || (!saved && rows.length > 0);
+  $('meeting-translation').closest('details').open = Boolean(notes.translation);
   const container = $('rows');
   const content = document.createDocumentFragment();
   const speakerGroups = new Map();
@@ -1067,7 +1133,7 @@ function showMeeting(data, {primary, video, draftId, info} = {}, saved) {
       if (summarySources.length) {
         summarySources = [];
         $('summary-sources').replaceChildren();
-        $('summary-sources').hidden = true;
+        $('source-quotes').hidden = $('summary-sources').hidden = true;
         status(tr("The transcript changed. Regenerate the summary to refresh its sources."));
       }
     });
@@ -1075,7 +1141,9 @@ function showMeeting(data, {primary, video, draftId, info} = {}, saved) {
     content.append(item);
   }
   container.replaceChildren(content);
-  $('review').hidden = !rows.length;
+  $('retry-note').hidden = Boolean(rows.length || !primary);
+  $('summarize').disabled = !$('rows').childElementCount;
+  if (navigate) meetingScreen('review');
 }
 
 function meetingText(format) {
@@ -1523,7 +1591,7 @@ for (const id of ['detect-meetings', 'auto-meeting', 'auto-transcribe', 'auto-su
   // Older releases allowed any live option to start the caption stream.
   const key = id === 'include-live-caption' ? 'sinwa-meeting-live-enabled' : 'sinwa-' + id;
   const saved = localStorage.getItem(key);
-  $(id).checked = saved === '1' || (saved === null && ['auto-transcribe', 'auto-summary', 'auto-save-meeting'].includes(id));
+  $(id).checked = saved === '1' || (saved === null && ['detect-meetings', 'auto-transcribe', 'auto-summary', 'auto-save-meeting'].includes(id));
   $(id).onchange = () => {
     localStorage.setItem(key, $(id).checked ? '1' : '0');
     if (id === 'include-live-caption') syncLiveMeetingSettings();
@@ -1547,7 +1615,7 @@ for (const id of ['detect-meetings', 'auto-meeting', 'auto-transcribe', 'auto-su
       localStorage.setItem('sinwa-auto-summary', '0');
     }
     if ((id === 'detect-meetings' || id === 'auto-meeting') && !$(id).checked && capture?.automatic) finishMic(false);
-    if (id === 'auto-title-hints') meetingSignal(meetingCandidates);
+    if (['auto-title-hints', 'detect-meetings', 'auto-meeting'].includes(id)) meetingSignal(meetingCandidates);
   };
 }
 $('auto-summary').checked &&= $('auto-transcribe').checked;
@@ -1598,7 +1666,37 @@ liveTranslation.onchange = () => localStorage.setItem('sinwa-live-translation', 
 
 $('meeting-limit').value = localStorage.getItem('sinwa-meeting-limit') || '60';
 $('meeting-limit').onchange = () => localStorage.setItem('sinwa-meeting-limit', $('meeting-limit').value);
-$('open-detected').onclick = () => openPanel('meetings');
+function sendMeetingPrompt(id) {
+  if (macos) void api('/api/meet/prompt', JSON.stringify({id, language: interfaceLanguage.value})).catch(error => status(error.message, true));
+  else void desktopCommand('meeting-prompt', {id});
+}
+
+function startDetected(id) {
+  const match = meetingCandidates.length === 1 && meetingCandidates[0];
+  if (!match || (match.id !== id && match.replaces !== id) || !$('detect-meetings').checked) return;
+  openPanel('meetings');
+  meetingScreen('record');
+  if (capture || job || requestingMic || nativeActive || finishingMeetingAudio || importing) return;
+  // Screen sharing requires a user gesture inside the renderer.
+  if (nativePopup && ($('include-system').checked || $('include-video').checked)) {
+    $('record-meeting').focus();
+    status(tr("Start recording here to choose the screen to share."));
+    return;
+  }
+  void toggleMic(true);
+}
+
+function dismissMeetingPrompt() {
+  if (popupCandidate) { popupSeen.add(popupCandidate); rememberPrompt(); }
+  $('meeting-detected').hidden = true;
+}
+$('open-detected').onclick = () => {
+  const id = popupCandidate;
+  dismissMeetingPrompt();
+  if (id) startDetected(id);
+  else { openPanel('meetings'); meetingScreen('record'); }
+};
+$('dismiss-detected').onclick = dismissMeetingPrompt;
 
 const summaryDefault = $('summary-language-default');
 const savedSummaryLanguage = localStorage.getItem('sinwa-summary-language');
@@ -1645,16 +1743,33 @@ function meetingSignal(windows) {
     detectedMeeting = name;
     autoAttempted = Boolean(confirmation && confirmation.id === id);
   }
-  $('meeting-detected').hidden = !candidates.length;
-  const canAutoRecord = selected && $('auto-meeting').checked && !autoAttempted &&
-    !capture && !nativeActive && !job && !requestingMic && !finishingMeetingAudio;
-  const needsSharedTab = canAutoRecord && !$('include-system').disabled && $('include-system').checked;
+  // A title hint may prompt the user even when it cannot authorize automatic recording.
+  const candidate = candidates.length === 1 ? candidates[0] : undefined;
+  const seenCount = popupSeen.size;
+  popupSeen = new Set([...popupSeen].filter(id => candidates.some(item => item.id === id || item.replaces === id)));
+  if (candidate?.replaces && popupSeen.has(candidate.replaces)) popupSeen.add(candidate.id);
+  const busy = capture || requestingMic || job || textJob || nativeActive || importing || finishingMeetingAudio;
+  const canAutoRecord = selected && $('auto-meeting').checked && !autoAttempted && !busy;
+  const needsSharedTab = canAutoRecord && (!$('include-system').disabled && $('include-system').checked ||
+    !$('include-video').disabled && $('include-video').checked);
   const blocked = canAutoRecord && !needsSharedTab && hasUnsavedRecording();
   const hint = needsSharedTab ? "Detected {name}. Start recording manually to choose the tab with audio." :
     blocked ? "Detected a {name} window. Save the previous audio before recording." :
     display?.confirmed ? "Joined a Google Meet call" : "Detected a {name} window";
   setText('meeting-detected-label', display ? tr(hint, {name: display.app}) : candidates.length > 1 ?
     tr("Several meeting windows were detected. Start recording manually.") : '');
+  if (seenCount !== popupSeen.size) rememberPrompt();
+  const offer = candidate && !busy && (!canAutoRecord || needsSharedTab || blocked);
+  const next = offer ? candidate.id : '';
+  if (next !== popupCandidate) {
+    popupCandidate = next;
+    if (nativePopup) {
+      const id = next && !popupSeen.has(next) ? next : '';
+      if (id) { popupSeen.add(id); rememberPrompt(); }
+      sendMeetingPrompt(id);
+    }
+  }
+  $('meeting-detected').hidden = nativePopup || !offer || popupSeen.has(next);
   if (blocked) {
     $('recording-protection').hidden = false;
   } else if (canAutoRecord && !needsSharedTab) {
@@ -1902,7 +2017,8 @@ $('recover-recording').onclick = async () => {
     if (capture || requestingMic || hasUnsavedRecording()) return;
     recordingFile = file;
     recordingDraftId = id;
-    recordingInfo = undefined;
+    recordingInfo = {id, created: file.lastModified};
+    meetingScreen('record');
     recordedTranslationLanguage = '';
     recordingDownloadRequested = false;
     recordingTracks = [];
@@ -1931,7 +2047,7 @@ $('delete-recording-draft').onclick = async () => {
 };
 
 function hasUnsavedRecording() {
-  return (recordingFile && !recordingDownloadRequested) || (recordingVideo && !videoDownloadRequested) ||
+  return (recordingFile && !recordingDownloadRequested && (!recordingDraftId || recordingDraftId !== securedDraftId)) || (recordingVideo && !videoDownloadRequested) ||
     (recordingLoopback && !recordingLoopback.mixed && !loopbackDownloadRequested);
 }
 
@@ -2185,26 +2301,56 @@ function meetingRecognition() {
 
 async function processMeeting(file, automaticSummary = false, recognition = meetingRecognition(), importedId) {
   if (!file) return status(tr("Choose a meeting file."), true);
+  if (job || busyMeetingId) return status(tr("A transcription is already running."), true);
   const recorded = file === recordingFile;
-  const existing = recorded && savedMeetings().find(item => item.draftId && item.draftId === recordingDraftId);
+  const queued = meetingImports.find(entry => entry.id === importedId);
+  const batch = importing && meetingImports.length > 1;
+  const existing = savedMeetings().find(item => item.id === importedId || (recorded && item.draftId && item.draftId === recordingDraftId));
+  const id = existing?.id || (recorded ? recordingInfo?.id : importedId) || crypto.randomUUID();
+  const originPage = meetingPage;
+  busyMeetingId = id;
+  renderHistory();
   const loopback = recorded && recordingLoopback && !recordingLoopback.mixed ? recordingLoopback : undefined;
   const media = {primary: file, video: recorded ? recordingVideo : undefined,
-    draftId: recorded ? recordingDraftId : undefined,
-    info: recorded ? {...recordingInfo, ...existing?.info, id: existing?.id} :
-      importedId ? {id: importedId} : undefined};
+    draftId: existing?.draftId || (recorded ? recordingDraftId : undefined),
+    info: {...(recorded ? recordingInfo : {}), ...existing?.info, id, name: existing?.name || (recorded ? recordingInfo?.name : undefined),
+      personal: existing?.notes?.personal ?? (recorded ? recordingInfo?.personal : '')}};
   let lowSpeech = false;
+  let receivedSpeech = false;
   const done = await transcribe(file, true, data => {
     lowSpeech = data.lowSpeech;
-    showMeeting(data, media);
+    if (!data.rows?.some(row => row.text.trim())) return;
+    receivedSpeech = true;
+    if (media.info.autoTitle) {
+      const firstLine = data.rows.find(row => row.text.trim()).text.trim().split(/\r?\n/u)[0];
+      const letters = Array.from(firstLine);
+      media.info.name = letters.length > 80 ? letters.slice(0, 79).join('') + '…' : firstLine;
+      media.info.autoTitle = false;
+    }
+    media.info.duration ??= data.audioSeconds || data.rows.at(-1).end;
+    media.info.created ??= Date.now();
+    if (queued) queued.result = {data, media};
+    if (batch) return;
+    showMeeting(data, media, undefined, originPage === meetingPage);
     if (recorded && recordedTranslationLanguage) $('meeting-language').value = recordedTranslationLanguage;
   },
     {...recognition, loopback});
-  if (!done || !rows.some(row => row.text.trim())) return;
-  const saveAutomatically = (recorded && !existing || importedId) && $('auto-save-meeting').checked;
-  const id = meetingId;
+  busyMeetingId = undefined;
+  renderHistory();
+  if (!done || (!batch && meetingId !== id) || !receivedSpeech) {
+    if (existing && !existing.rows.length && savedMeetings().some(item => item.id === id)) {
+      try {
+        writeMeetingHistory({...existing, state: 'failed', detail: $('status').textContent.slice(0, 240)});
+      } catch { status(tr("Could not save meeting history. Export the transcript to keep a copy."), true); }
+    }
+    return false;
+  }
+  const saveAutomatically = $('auto-save-meeting').checked || Boolean(existing);
   if (saveAutomatically) {
     try {
-      writeMeetingHistory(currentMeetingRecord());
+      const record = batch ? {id, unread:true, name: file.name.replace(/\.[^.]+$/, ''), rows: queued.result.data.rows,
+        info: {...media.info, language: queued.result.data.language}} : currentMeetingRecord();
+      writeMeetingHistory(record);
     } catch {
       status(tr("Could not save meeting history. Export the transcript to keep a copy."), true);
       if (importedId) return false;
@@ -2212,9 +2358,13 @@ async function processMeeting(file, automaticSummary = false, recognition = meet
   }
   if (!automaticSummary || lowSpeech) return true;
   const model = savedModel('local');
-  if (!model) return status(tr("Transcript ready. Set up local Ollama for automatic summaries or choose a provider for this meeting."));
+  if (!model) {
+    status(tr("Transcript ready. Set up local Ollama for automatic summaries or choose a provider for this meeting."));
+    return true;
+  }
   const summarized = await summarizeMeeting({localModel: model, language: summaryDefault.value,
     template: $('summary-template-default').value});
+  if (summarized && id === meetingId && meetingPage === 'review') chooseMeetingView('notes');
   if (summarized && saveAutomatically && id === meetingId && savedMeetings().some(item => item.id === id)) {
     try {
       writeMeetingHistory(currentMeetingRecord());
@@ -2222,6 +2372,7 @@ async function processMeeting(file, automaticSummary = false, recognition = meet
       status(tr("Could not save meeting history. Export the transcript to keep a copy."), true);
     }
   }
+  return true;
 }
 
 let maxMeetingBytes = 256 * 1024 * 1024;
@@ -2241,10 +2392,21 @@ function renderMeetingImports() {
     const item = document.createElement('li');
     const name = document.createElement('span');
     const state = document.createElement('span');
-    name.textContent = entry.file.name;
+    name.textContent = entry.file.name + ' · ' + (entry.file.size < 1048576 ? Math.ceil(entry.file.size / 1024) + ' KiB' : (entry.file.size / 1048576).toFixed(1) + ' MiB');
     state.textContent = tr(importStates[entry.state]);
     state.className = ['failed', 'empty', 'large'].includes(entry.state) ? 'import-error' : 'muted';
     item.append(name, state);
+    if (entry.state === 'done' && entry.result) {
+      const view = historyButton('Open', () => {
+        const saved = savedMeetings().find(note => note.id === entry.id);
+        if (saved?.unread) {
+          try { writeMeetingHistory({...saved, unread:false}); } catch (error) { status(error.message, true); }
+        }
+        showMeeting(entry.result.data, entry.result.media, saved);
+      });
+      view.disabled = importing;
+      item.append(view);
+    }
     if (['failed', 'cancelled'].includes(entry.state)) {
       const retry = document.createElement('button');
       retry.type = 'button';
@@ -2281,12 +2443,13 @@ async function runMeetingImports(entries) {
     for (const entry of available) {
       entry.state = 'working';
       renderMeetingImports();
-      const done = await processMeeting(entry.file, false, recognition, multi ? entry.id : undefined);
+      const done = await processMeeting(entry.file, false, recognition, entry.id);
       entry.state = stopImports ? 'cancelled' : done ? 'done' : 'failed';
       if (stopImports) break;
     }
   } finally {
     importing = false;
+    renderHistory();
     renderMeetingImports();
     if (multi) {
       const done = meetingImports.filter(entry => entry.state === 'done').length;
@@ -2426,7 +2589,8 @@ function showSummary(text, sources, language = '', template = 'general') {
     block.append(jump, quote);
     sourceList.append(block);
   }
-  sourceList.hidden = !sources.length;
+  $('source-quotes').hidden = sourceList.hidden = !sources.length;
+  $('source-quotes').open = false;
   $('summary').value = text;
   $('summary').lang = language;
   $('export-summary').hidden = $('summary').hidden = $('summary-label').hidden = !text;
@@ -2551,50 +2715,137 @@ function savedMeetings() {
   }
 }
 
+function historyButton(label, click, text = tr(label)) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = text;
+  button.setAttribute('aria-label', tr(label));
+  button.onclick = click;
+  return button;
+}
+
 function renderHistory() {
-  const saved = savedMeetings();
-  const select = $('saved-meetings');
-  const previous = select.value;
+  const saved = savedMeetings().sort((a, b) => (b.info?.created || 0) - (a.info?.created || 0));
   const query = $('meeting-search').value.trim().toLocaleLowerCase();
   const format = new Intl.DateTimeFormat(document.documentElement.lang, {dateStyle: 'medium', timeStyle: 'short'});
-  const choices = [];
-  for (const item of saved.sort((a, b) => (b.info?.created || 0) - (a.info?.created || 0))) {
+  const list = document.createDocumentFragment();
+  for (const item of saved) {
     const date = Number.isFinite(item.info?.created) ? format.format(item.info.created) : '';
-    const title = [item.info?.app, item.name, date].filter(Boolean).join(' · ');
-    if (title.toLocaleLowerCase().includes(query)) choices.push(new Option(title, item.id));
+    if (![item.name, item.info?.app, date].join(' ').toLocaleLowerCase().includes(query)) continue;
+    const line = document.createElement('li');
+    const state = busyMeetingId === item.id ? 'working' : item.state || 'ready';
+    line.dataset.state = state;
+    const open = historyButton('Open', () => openSavedMeeting(item.id), '');
+    open.className = 'note-link';
+    open.setAttribute('aria-label', tr('Open') + ' · ' + item.name);
+    open.disabled = Boolean(busyMeetingId || importing);
+    const mark = document.createElement('span');
+    mark.className = 'note-icon';
+    mark.setAttribute('aria-hidden', 'true');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const use = document.createElementNS(svg.namespaceURI, 'use');
+    use.setAttribute('href', state === 'failed' ? '#i-warning' : '#i-notes');
+    svg.append(use);
+    mark.append(svg);
+    const text = document.createElement('span');
+    const name = document.createElement('strong');
+    name.textContent = item.name;
+    const meta = document.createElement('small');
+    const duration = item.info?.duration ?? item.rows.at(-1)?.end;
+    const stateLabel = {failed: 'Transcription failed', working: 'Transcribing', recorded: 'Ready to transcribe'}[state];
+    meta.textContent = [date, item.info?.app, duration != null ? time(duration) : '', stateLabel && tr(stateLabel)].filter(Boolean).join(' · ');
+    text.append(name, meta);
+    open.append(mark, text);
+    line.append(open);
+    if (item.unread && state === 'ready') {
+      const badge = document.createElement('small');
+      badge.className = 'unread-note';
+      badge.textContent = tr('New');
+      line.append(badge);
+    }
+    if (state === 'failed' || state === 'recorded') {
+      const retry = historyButton(state === 'failed' ? 'Retry' : 'Transcribe recording', () => retrySavedMeeting(item.id));
+      retry.disabled = Boolean(busyMeetingId || importing || capture || !item.draftId);
+      line.append(retry);
+    }
+    const flag = historyButton('Flag note', () => {
+      try { writeMeetingHistory({...item, flagged: !item.flagged}); } catch (error) { status(error.message, true); }
+    }, '⚑');
+    flag.setAttribute('aria-pressed', Boolean(item.flagged));
+    const menu = document.createElement('details');
+    const toggle = document.createElement('summary');
+    toggle.textContent = '•••';
+    toggle.setAttribute('aria-label', tr('Note actions'));
+    const remove = historyButton('Delete', async () => {
+      menu.open = false;
+      if (await confirmAction(tr('Delete this meeting note?'), item.name, {accept: 'Delete', danger: true})) await deleteSavedMeeting(item.id);
+    });
+    remove.disabled = Boolean(busyMeetingId || deletingMeetingId || importing);
+    menu.append(toggle, remove);
+    line.append(flag, menu);
+    list.append(line);
   }
+  $('no-matching').hidden = !saved.length || Boolean(list.childElementCount);
+  $('history-rows').replaceChildren(list);
   $('saved-card').hidden = !saved.length;
   $('history-empty').hidden = Boolean(saved.length);
   $('export-history').disabled = !saved.length;
-  select.replaceChildren(...choices);
-  if (choices.some(option => option.value === previous)) select.value = previous;
-  if (!choices.length) select.add(new Option(tr("No matching meetings"), ''));
-  select.disabled = $('open-saved').disabled = !choices.length;
-  $('delete-saved').disabled = !choices.length || Boolean($('delete-saved').dataset.pending);
 }
 
 $('meeting-search').oninput = renderHistory;
 $('meeting-title').onchange = event => {
   meetingName = event.target.value.trim() || meetingName;
   event.target.value = meetingName;
+  if (dirtyMeetingId) flushNoteEdits();
 };
+
+function flushNoteEdits() {
+  clearTimeout(editTimer);
+  if (!dirtyMeetingId || dirtyMeetingId !== meetingId) return;
+  try {
+    const previous = savedMeetings().find(item => item.id === meetingId);
+    if (previous) writeMeetingHistory({...previous, ...currentMeetingRecord()});
+    dirtyMeetingId = undefined;
+  } catch { status(tr("Could not save meeting history. Export the transcript to keep a copy."), true); }
+}
+
+$('review').addEventListener('input', event => {
+  if (!event.target.matches('#meeting-title, #personal-notes, #summary, #meeting-translation, #rows input, #rows textarea')) return;
+  if (event.target.id === 'meeting-title') {
+    meetingName = event.target.value.trim() || meetingName;
+    meetingInfo = {...meetingInfo, autoTitle: false};
+  }
+  if (event.target.id === 'summary' && summarySources.length) {
+    summarySources = [];
+    $('source-quotes').hidden = true;
+    $('summary-sources').replaceChildren();
+  }
+  dirtyMeetingId = meetingId;
+  clearTimeout(editTimer);
+  editTimer = setTimeout(flushNoteEdits, 400);
+});
+window.addEventListener('pagehide', flushNoteEdits);
 
 function currentMeetingRecord() {
   const notes = {
-    summary: $('summary').value, translation: $('meeting-translation').value, sources: summarySources,
+    personal: $('personal-notes').value, summary: $('summary').value, translation: $('meeting-translation').value, sources: summarySources,
     summaryLanguage: $('summary').lang, translationLanguage: $('meeting-translation').lang,
     summaryTemplate,
   };
   return {id: meetingId, name: meetingName, rows: rows.map(row => ({...row})), notes,
-    info: {app: meetingInfo?.app, created: meetingInfo?.created ?? Date.now(), language: meetingInfo?.language},
+    info: {autoTitle: meetingInfo?.autoTitle, duration: meetingInfo?.duration, app: meetingInfo?.app, created: meetingInfo?.created ?? Date.now(), language: meetingInfo?.language},
     ...(reviewDraftId ? {draftId: reviewDraftId} : {})};
 }
 
 function writeMeetingHistory(record) {
-  const saved = savedMeetings().filter(item => item.id !== record.id);
+  const items = savedMeetings();
+  const previous = items.find(item => item.id === record.id);
+  if (previous?.flagged && record.flagged === undefined) record.flagged = true;
+  if (!record.rows.length && !record.state) record.state = previous?.state || 'recorded';
+  const saved = items.filter(item => item.id !== record.id);
   localStorage.setItem(historyKey, JSON.stringify([record, ...saved]));
   renderHistory();
-  if (!$('meeting-search').value.trim()) $('saved-meetings').value = record.id;
+
 }
 
 function readMeetingNotes(notes, transcript) {
@@ -2611,7 +2862,7 @@ function readMeetingNotes(notes, transcript) {
       }
     }
   }
-  return {summary, translation, sources,
+  return {summary, translation, sources, personal: typeof notes?.personal === 'string' ? notes.personal.slice(0, 20000) : '',
     summaryTemplate: summary && summaryTemplates.includes(notes?.summaryTemplate) ? notes.summaryTemplate : undefined,
     summaryLanguage: textLanguages.includes(notes?.summaryLanguage) ? notes.summaryLanguage : '',
     translationLanguage: textLanguages.includes(notes?.translationLanguage) ? notes.translationLanguage : ''};
@@ -2625,7 +2876,7 @@ function readHistoryArchive(value) {
   return value.meetings.map(meeting => {
     if (typeof meeting?.id !== 'string' || !meeting.id || meeting.id.length > 100
         || typeof meeting.name !== 'string' || meeting.name.length > 1024
-        || !Array.isArray(meeting.rows) || !meeting.rows.length) throw invalid();
+        || !Array.isArray(meeting.rows) || (!meeting.rows.length && !['recorded', 'failed'].includes(meeting.state))) throw invalid();
     const rows = meeting.rows.map(row => {
       if (!Number.isFinite(row?.start) || !Number.isFinite(row.end) || row.start < 0
           || row.end < row.start || typeof row.speaker !== 'string' || typeof row.text !== 'string'
@@ -2636,8 +2887,10 @@ function readHistoryArchive(value) {
     const app = typeof meeting.info?.app === 'string' ? meeting.info.app.slice(0, 100) : undefined;
     const language = typeof meeting.info?.language === 'string' && /^[a-z]{2,3}$/.test(meeting.info.language)
       ? meeting.info.language : undefined;
-    const info = {app, created: Number.isFinite(created) && created > 0 && created < 8.64e15 ? created : undefined, language};
-    return {id: meeting.id, name: meeting.name, rows, info, notes: readMeetingNotes(meeting.notes, rows)};
+    const duration = Number.isFinite(meeting.info?.duration) && meeting.info.duration >= 0 ? meeting.info.duration : undefined;
+    const info = {app, duration, created: Number.isFinite(created) && created > 0 && created < 8.64e15 ? created : undefined, language};
+    return {id: meeting.id, name: meeting.name, rows, info, flagged: meeting.flagged === true,
+      state: !rows.length ? 'recorded' : undefined, notes: readMeetingNotes(meeting.notes, rows)};
   });
 }
 
@@ -2673,7 +2926,7 @@ $('history-file').onchange = async () => {
 };
 
 $('save').onclick = async () => {
-  if ($('delete-saved').dataset.pending) return;
+  if (deletingMeetingId) return;
   $('save').disabled = true;
   try {
     const id = meetingId;
@@ -2709,18 +2962,38 @@ $('save').onclick = async () => {
   }
 };
 
-$('open-saved').onclick = async () => {
-  const saved = savedMeetings().find(item => item.id === $('saved-meetings').value);
+async function openSavedMeeting(id) {
+  if (busyMeetingId || importing || deletingMeetingId) return;
+  flushNoteEdits();
+  const saved = savedMeetings().find(item => item.id === id);
   if (!saved) return;
   const request = ++historyOpenRequest;
   let media;
   try {
     media = await meetingMedia('readonly', store => store.get(saved.id));
+    if (!media && saved.draftId) {
+      await finishingDrafts.get(saved.draftId);
+      media = await restoreDraft(saved.draftId);
+    }
   } catch {
     // The transcript may still be read when this OS profile cannot open the media store.
   }
-  if (request === historyOpenRequest) showMeeting(saved, media instanceof Blob ? {primary: media} : media || {}, saved);
-};
+  if (request !== historyOpenRequest) return;
+  if (saved.unread) {
+    try { writeMeetingHistory({...saved, unread:false}); } catch (error) { status(error.message, true); }
+  }
+  showMeeting(saved, media instanceof Blob ? {primary: media} : media || {}, saved);
+}
+
+async function retrySavedMeeting(id) {
+  if (job || busyMeetingId || importing || capture || requestingMic || finishingMeetingAudio) return;
+  await openSavedMeeting(id);
+  if (meetingId !== id || meetingPage !== 'review') return;
+  if (!reviewMedia) return status(tr("No audio was recovered from this draft."), true);
+  await processMeeting(recordingInfo?.id === id && recordingFile ? recordingFile : reviewMedia,
+    $('auto-summary').checked, meetingRecognition(), id);
+}
+$('retry-note').onclick = () => retrySavedMeeting(meetingId);
 
 function recordingStem(name) {
   if (typeof name !== 'string') return;
@@ -2741,13 +3014,11 @@ async function linkedDraftId(saved) {
     tr("This older meeting has a recovery copy with the same name."), {accept: "Delete copy", cancel: "Keep copy", danger: true})) return drafts[0].id;
 }
 
-$('delete-saved').onclick = async () => {
-  const id = $('saved-meetings').value;
+async function deleteSavedMeeting(id) {
   const saved = savedMeetings().find(entry => entry.id === id);
-  if (!saved || $('save').disabled || $('delete-saved').dataset.pending) return;
+  if (!saved || $('save').disabled || deletingMeetingId || busyMeetingId) return;
   let draftId;
-  $('delete-saved').dataset.pending = '1';
-  $('delete-saved').disabled = true;
+  deletingMeetingId = id;
   try {
     draftId = await linkedDraftId(saved);
     await finishingDrafts.get(draftId);
@@ -2757,8 +3028,7 @@ $('delete-saved').onclick = async () => {
     status(tr("Could not remove the local recording."), true);
     return;
   } finally {
-    delete $('delete-saved').dataset.pending;
-    $('delete-saved').disabled = !$('saved-meetings').value;
+    deletingMeetingId = undefined;
   }
   if (draftId && recordingDraftId === draftId) {
     const output = recordingLoopback;
@@ -2770,6 +3040,9 @@ $('delete-saved').onclick = async () => {
       .catch(error => status(error.message, true));
   }
   if (meetingId === id) {
+    dirtyMeetingId = undefined;
+    meetingId = undefined;
+    meetingScreen('home');
     reviewMedia = reviewVideo = reviewDraftId = undefined;
     updateMeetingPlayback();
     $('review').hidden = true;
@@ -2777,8 +3050,9 @@ $('delete-saved').onclick = async () => {
   renderHistory();
   void renderDrafts();
   status(tr("Saved item deleted"));
-};
+}
 
+meetingScreen('home');
 renderHistory();
 
 async function desktopCommand(action, data) {
@@ -2834,6 +3108,9 @@ async function pollDesktop() {
     nativeRenderer = state.renderer;
     const outputChanged = $('native-audio-setting').hidden === Boolean(state.loopbackAvailable);
     $('native-audio-setting').hidden = !state.loopbackAvailable;
+    if (!nativeConfigured && state.loopbackAvailable && localStorage.getItem('sinwa-include-native-audio') === null) {
+      $('include-native-audio').checked = true;
+    }
     if (state.renderer === 'qt' && !$('include-system').disabled) {
       $('include-system').checked = false;
       $('include-system').disabled = true;
@@ -2846,12 +3123,15 @@ async function pollDesktop() {
     nativePhase = state.recordingPhase || 'recording';
     if (wasActive && !nativeActive && state.text) finished();
     renderActivity();
+    nativePopup = state.meetingPopup === true;
+    if (state.startMeeting) { popupSeen.add(state.startMeeting); rememberPrompt(); }
     meetingSignal(state.meetingWindows ?? state.meetingApp ?? '');
+    if (state.startMeeting) startDetected(state.startMeeting);
     setText('shortcut', 'Ctrl + Alt + ' + state.hotkey);
     if (!nativeConfigured) {
       nativeConfigured = true;
-      if (localStorage.getItem('sinwa-detect-meetings') === null && state.detect_meetings === 'on') {
-        $('detect-meetings').checked = true;
+      if (localStorage.getItem('sinwa-detect-meetings') === null && state.detect_meetings !== undefined) {
+        $('detect-meetings').checked = state.detect_meetings === 'on';
       } else if (state.detect_meetings !== undefined) {
         void desktopCommand('settings', {detect_meetings: $('detect-meetings').checked ? 'on' : 'off'});
       }
@@ -2912,10 +3192,24 @@ async function pollDesktop() {
   setTimeout(pollDesktop, nativeActive ? 220 : document.hidden ? 1600 : 800);
 }
 
-session.then(({desktop, platform, speakerLabels, asrInstallation}) => {
+async function pollMacMeetings() {
+  try {
+    const state = await api('/api/meet/observe', JSON.stringify({enabled: $('detect-meetings').checked}));
+    meetingSignal(state.meetingWindows);
+    if (state.startMeeting) startDetected(state.startMeeting);
+  } catch (error) { status(error.message, true); }
+  setTimeout(pollMacMeetings, 1600);
+}
+
+session.then(({desktop, platform, speakerLabels, asrInstallation, meetingObserver}) => {
   native = Boolean(desktop);
   macos = platform === 'macos';
   if (macos) {
+    if (meetingObserver) {
+      nativePopup = true;
+      $('meeting-automation').hidden = false;
+      void pollMacMeetings();
+    }
     const unavailable = asrInstallation?.unavailable || [];
     for (const option of [...asrEngine.options]) {
       if (unavailable.includes(option.value)) option.remove();

@@ -5,6 +5,23 @@ const path = require('node:path');
 const fixtures = process.env.SINWA_FIXTURES;
 const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
 
+async function meetingPage(page, view) {
+  if (await page.locator('#meetings').getAttribute('data-screen') === view) return;
+  if (await page.locator('#meeting-back').isVisible()) await page.locator('#meeting-back').click();
+  if (view !== 'home') {
+    const entry = {record:'new-meeting', import:'import-meeting', review:'resume-note'}[view];
+    await page.locator('#' + entry).click();
+  }
+}
+
+async function deleteFirstMeeting(page) {
+  await meetingPage(page, 'home');
+  const menu = page.locator('#history-rows details').first();
+  await menu.locator('summary').click();
+  await menu.locator('button').click();
+  await page.locator('#confirm-accept').click();
+}
+
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH, args:[
     '--no-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
@@ -228,18 +245,21 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('[data-panel=meetings]').click();
     let liveStarts = 0;
     page.on('request', request => { if (request.url().endsWith('/api/live-caption/start')) liveStarts++; });
+    await meetingPage(page, 'record');
     await page.locator('#record-meeting').click();
     await page.locator('#recording-bar').waitFor();
     await page.locator('#discard').click();
     await page.locator('#recording-bar').waitFor({state:'hidden'});
     assert.equal(liveStarts, 0);
     assert.equal(await page.locator('#live-caption').isVisible(), false);
+    await meetingPage(page, 'record');
     await page.locator('#meeting-settings-link').click();
     assert.equal(await page.locator('#include-live-caption').isChecked(), false);
     await page.locator('#include-live-caption').check();
     await page.locator('#include-live-speakers').uncheck();
     await page.locator('#live-translation-language').selectOption('');
     await page.locator('[data-panel=meetings]').click();
+    await meetingPage(page, 'record');
     await page.locator('#record-meeting').click();
     await page.locator('#recording-bar').waitFor();
     await page.waitForFunction(() => document.querySelector('#live-caption-draft').textContent === '[00:00:00] คำบรรยายสด Live captions');
@@ -257,6 +277,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('#include-live-caption').uncheck();
     await page.locator('[data-panel=meetings]').click();
     console.log('PASS live captions during recording and full transcript after stopping');
+    await meetingPage(page, 'record');
     await page.locator('#record-meeting').click();
     await page.locator('#recording-protection').waitFor();
     assert.equal(await page.locator('#recording-bar').isVisible(), false);
@@ -272,11 +293,13 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.evaluate(() => {
       navigator.mediaDevices.getDisplayMedia = () => navigator.mediaDevices.getUserMedia({audio: true});
     });
+    await meetingPage(page, 'record');
     await page.locator('#include-system').check();
     await page.locator('[data-panel=settings]').click();
     await page.locator('#include-live-caption').check();
     await page.locator('[data-panel=meetings]').click();
     await page.route('**/api/live-caption/feed/**', route => route.abort());
+    await meetingPage(page, 'record');
     await page.locator('#record-meeting').click();
     await page.locator('#recording-bar').waitFor();
     await page.waitForFunction(() => document.querySelector('#live-caption-status').textContent.includes('ระบบยังอัดเสียงอยู่'));
@@ -286,6 +309,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('[data-panel=settings]').click();
     await page.locator('#include-live-caption').uncheck();
     await page.locator('[data-panel=meetings]').click();
+    await meetingPage(page, 'record');
     await page.locator('#save-tracks').waitFor();
     for (const [value, name] of [['1', 'microphone'], ['2', 'shared-audio']]) {
       const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#save-tracks').selectOption(value)]);
@@ -293,7 +317,9 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
       assert.ok((await fs.stat(await download.path())).size > 0);
     }
     console.log('PASS audio and both original tracks survive live caption failure');
+    await meetingPage(page, 'record');
     await page.locator('#include-system').uncheck();
+    await meetingPage(page, 'record');
     await page.locator('#record-meeting').click();
     await page.locator('#replace-recording').click();
     await page.locator('#recording-bar').waitFor();
@@ -310,11 +336,14 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.evaluate(() => { Date.now = window.originalDateNow; });
     console.log('PASS simulated clock permits meeting capture past 30 minutes and stops at one hour');
     for (const suffix of ['wav', 'm4a', 'mp4']) {
+      await meetingPage(page, 'import');
       await page.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.' + suffix));
+      await meetingPage(page, 'import');
       await page.locator('#process-meeting').click();
       await waitStatus('ถอดเสียงเสร็จแล้ว');
       assert.deepEqual(await page.locator('#rows textarea').evaluateAll(rows => rows.map(row => row.value)), ['สวัสดีครับ', 'Hello']);
     }
+    await meetingPage(page, 'import');
     await page.locator('#expected-speakers-setting summary').click();
     await page.locator('#expected-speakers').selectOption('2');
     await Promise.all([
@@ -325,14 +354,18 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await waitStatus('ถอดเสียงเสร็จแล้ว');
     assert.deepEqual(await page.locator('#rows input').evaluateAll(fields => fields.map(field => field.value)),
       ['SPEAKER_00', 'SPEAKER_01']);
+    await meetingPage(page, 'review');
     const timestamps = await page.locator('#rows button').allTextContents();
+    await meetingPage(page, 'review');
     await page.locator('#review-meeting-words').click();
     await page.locator('#confirm-accept').click();
     await page.waitForFunction(() => [...document.querySelectorAll('#rows textarea')].at(-1).value === 'Sinwa');
     assert.deepEqual(await page.locator('#rows button').allTextContents(), timestamps);
     await page.locator('#undo-meeting-words').click();
     assert.equal(await page.locator('#rows textarea').last().inputValue(), 'Hello');
+    await meetingPage(page, 'import');
     await page.locator('#expected-speakers').selectOption('');
+    await meetingPage(page, 'review');
     await page.locator('#rows input').first().fill('คุณเอ');
     await page.locator('#rows textarea').first().fill('แก้คำแล้ว');
     const exports = {
@@ -359,11 +392,12 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('#summarize').click();
     await waitStatus('ตัดรายการที่ตรวจหลักฐานไม่ได้ 1 รายการ');
     assert.match(await page.locator('#summary').inputValue(), /มติ \[00:00:00\] แก้คำแล้ว/);
+    await page.locator('#source-quotes summary').click();
     await page.locator('#summary-sources button').click();
     assert.equal(await page.locator('#rows textarea').first().evaluate(el => document.activeElement === el), true);
     await page.unroute('**/api/text');
     await page.locator('#notes-tab').focus();
-    await page.keyboard.press('End');
+    await page.keyboard.press('Home');
     assert.equal(await page.locator('#notes-tab').getAttribute('aria-selected'), 'true');
     const [summaryExport] = await Promise.all([
       page.waitForEvent('download'), page.locator('#export-summary').click(),
@@ -374,20 +408,25 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('#save').click();
     await page.reload();
     await page.locator('[data-panel=meetings]').click();
-    await page.locator('#open-saved').click();
+    await meetingPage(page, 'home');
+    await page.locator('#history-rows .note-link').first().click();
     await page.locator('#review').waitFor();
     assert.equal(await page.locator('#rows textarea').first().inputValue(), 'แก้คำแล้ว');
     assert.match(await page.locator('#summary').inputValue(), /แก้คำแล้ว/);
     await page.locator('#notes-tab').click();
     assert.equal(await page.locator('#summary-template').inputValue(), 'brief');
+    await page.locator('#source-quotes summary').click();
     await page.locator('#summary-sources button').click();
     assert.equal(await page.locator('#rows textarea').first().evaluate(el => document.activeElement === el), true);
+    await meetingPage(page, 'home');
+    await page.locator('#library-options summary').click();
     const [backup] = await Promise.all([
       page.waitForEvent('download'), page.locator('#export-history').click(),
     ]);
     const archive = await fs.readFile(await backup.path(), 'utf8');
     assert.equal(JSON.parse(archive).version, 1);
-    await page.locator('#delete-saved').click();
+    await deleteFirstMeeting(page);
+    await meetingPage(page, 'home');
     await page.locator('#saved-card').waitFor({state:'hidden'});
     const historyPage = await context.newPage();
     await historyPage.goto(baseUrl);
@@ -401,7 +440,8 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
       name: 'archive.json', mimeType: 'application/json', buffer: Buffer.from(archive),
     });
     await waitStatus('นำเข้า 1 รายการ ข้ามรายการเดิม 0 รายการ');
-    await page.locator('#open-saved').click();
+    await meetingPage(page, 'home');
+    await page.locator('#history-rows .note-link').first().click();
     assert.equal(await page.locator('#rows textarea').first().inputValue(), 'แก้คำแล้ว');
     await page.locator('#history-file').setInputFiles({
       name: 'archive.json', mimeType: 'application/json', buffer: Buffer.from(archive),
@@ -413,7 +453,9 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('[data-panel=settings]').click();
     await page.locator('#vocabulary').fill('delay');
     await page.locator('[data-panel=meetings]').click();
+    await meetingPage(page, 'import');
     await page.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.wav'));
+    await meetingPage(page, 'import');
     await page.locator('#process-meeting').click();
     await page.waitForFunction(() => document.querySelector('#job-detail').textContent.includes('กำลังถอดเสียง'));
     await page.locator('#cancel-job').click();
@@ -421,9 +463,11 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('#cancel-job').waitFor({state:'hidden'});
     assert.equal(await page.locator('#job-detail').textContent(), '');
     assert.equal(await page.locator('#job-time').textContent(), '');
+    await meetingPage(page, 'import');
     await page.locator('#meeting-file').setInputFiles({
       name:'bad.wav', mimeType:'audio/wav', buffer:Buffer.from('invalid audio')
     });
+    await meetingPage(page, 'import');
     await page.locator('#process-meeting').click();
     await waitStatus('เปิดไฟล์เสียงไม่ได้');
     console.log('PASS cancellation and malformed audio feedback');
@@ -431,9 +475,12 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await page.locator('#use-asr-cache').check();
     await page.locator('#vocabulary').fill('');
     await page.locator('[data-panel=meetings]').click();
+    await meetingPage(page, 'import');
     await page.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.wav'));
+    await meetingPage(page, 'import');
     await page.locator('#process-meeting').click();
     await waitStatus('ถอดเสียงเสร็จแล้ว');
+    await meetingPage(page, 'import');
     await page.locator('#process-meeting').click();
     await waitStatus('นำบทถอดเดิมจากแคชในเครื่องมาใช้แล้ว');
     await page.locator('[data-panel=settings]').click();
@@ -442,6 +489,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await waitStatus('ล้างแคชบทถอดแล้ว');
     assert.match(await page.locator('#asr-cache-stats').textContent(), /บทถอดในแคช 0 รายการ/);
     await page.locator('[data-panel=meetings]').click();
+    await meetingPage(page, 'import');
     await page.locator('#process-meeting').click();
     await waitStatus('ถอดเสียงเสร็จแล้ว');
     console.log('PASS bundled Paxa test, missing add-on guidance, auto speakers, free model default, cache hit and clear');
@@ -457,6 +505,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     const desktopPage = await context.newPage();
     desktopPage.on('pageerror', error => errors.push(error.message));
     await desktopPage.addInitScript(() => {
+      localStorage.setItem('sinwa-include-native-audio', '0');
       const record = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       window.meetingInputs = [];
       navigator.mediaDevices.getUserMedia = options => {
@@ -618,6 +667,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.equal(await desktopPage.locator('#recording-bar').isVisible(),false);
     detected = 'Zoom';
     await desktopPage.locator('[data-panel=meetings]').click();
+    await meetingPage(desktopPage, 'record');
     await desktopPage.locator('#recording-protection').waitFor();
     assert.equal(await desktopPage.locator('#recording-bar').isVisible(), false);
     await desktopPage.locator('[data-panel=settings]').click();
@@ -643,6 +693,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
       }});
     });
     await desktopPage.locator('[data-panel=meetings]').click();
+    await meetingPage(desktopPage, 'record');
     await desktopPage.locator('#include-native-audio').check();
     await Promise.all([desktopPage.waitForEvent('download'), desktopPage.locator('#save-recording').click()]);
     meetingWindows = [{id:'meet-2', app:'Google Meet', confirmed:true}];
@@ -657,11 +708,15 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await desktopPage.waitForFunction(() =>
       JSON.parse(localStorage.getItem('sinwa-meetings') || '[]').some(meeting =>
         meeting.info?.app === 'Google Meet' && meeting.notes.summary.includes('Review the draft')));
+    await meetingPage(desktopPage, 'home');
     await desktopPage.locator('#meeting-search').fill('Google Meet');
-    assert.equal(await desktopPage.locator('#saved-meetings option').count(), 1);
+    assert.equal(await desktopPage.locator('#history-rows li').count(), 1);
+    await meetingPage(desktopPage, 'home');
     await desktopPage.locator('#meeting-search').fill('missing meeting');
-    assert.equal(await desktopPage.locator('#open-saved').isDisabled(), true);
+    assert.equal(await desktopPage.locator('#no-matching').isVisible(), true);
+    await meetingPage(desktopPage, 'home');
     await desktopPage.locator('#meeting-search').clear();
+    await meetingPage(desktopPage, 'record');
     const [windowsTrack] = await Promise.all([
       desktopPage.waitForEvent('download'), desktopPage.locator('#save-native-audio').click(),
     ]);
@@ -680,6 +735,8 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await desktopPage.locator('[data-panel=settings]').click();
     await desktopPage.locator('#provider').selectOption('local');
     await desktopPage.locator('[data-panel=meetings]').click();
+    await meetingPage(desktopPage, 'review');
+    await desktopPage.locator('#notes-tab').click();
     await desktopPage.locator('#summary-language').selectOption('th');
     await Promise.all([
       desktopPage.waitForResponse(response => response.url().endsWith('/api/text') &&
@@ -688,7 +745,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     ]);
     assert.equal(automaticSummary.language, 'th');
     await desktopPage.locator('#transcript-tab').click();
-    assert.equal(await desktopPage.locator('#meeting-translation-panel').evaluate(panel => panel.open), true);
+    await desktopPage.locator('#meeting-translation-panel summary').click();
     await desktopPage.locator('#meeting-language').selectOption('th');
     await desktopPage.locator('#translate-meeting').click();
     await desktopPage.locator('#meeting-translation').waitFor();
@@ -696,10 +753,13 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await desktopPage.locator('#meeting-title').fill('Project planning');
     await desktopPage.locator('#save').click();
     await desktopPage.waitForFunction(() => document.querySelector('#status').textContent.includes('บันทึกการประชุมลงประวัติแล้ว'));
+    await meetingPage(desktopPage, 'home');
     await desktopPage.locator('#meeting-search').fill('Project planning');
-    assert.match(await desktopPage.locator('#saved-meetings option').first().textContent(), /Project planning/);
-    await desktopPage.locator('#open-saved').click();
-    await desktopPage.locator('#player').waitFor({state:'hidden'});
+    assert.match(await desktopPage.locator('#history-rows li').first().textContent(), /Project planning/);
+    await meetingPage(desktopPage, 'home');
+    await desktopPage.locator('#history-rows .note-link').first().click();
+    await desktopPage.locator('#transcript-tab').click();
+    await desktopPage.locator('#player').waitFor();
     assert.equal(await desktopPage.locator('#meeting-translation').isVisible(), true);
     assert.equal(await desktopPage.locator('#meeting-translation').inputValue(), 'ตรวจร่างเอกสาร');
     assert.equal(await desktopPage.locator('#meeting-follow-up').count(), 0);
@@ -804,6 +864,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
       }
       return route.fulfill({json:{text:text === 'ข้อความช่วงท้าย' ? 'Final translated caption' : 'Example translated text'}});
     });
+    await meetingPage(featurePage, 'record');
     await featurePage.locator('#include-system').uncheck();
     await featurePage.locator('#include-video').check();
     await featurePage.locator('[data-panel=settings]').click();
@@ -811,6 +872,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await featurePage.locator('#include-live-speakers').check();
     await featurePage.locator('#live-translation-language').selectOption('en');
     await featurePage.locator('[data-panel=meetings]').click();
+    await meetingPage(featurePage, 'record');
     await featurePage.locator('#record-meeting').click();
     await featurePage.locator('#live-caption-lines [data-caption-start="20"]').first().waitFor();
     await firstTranslationRequested;
@@ -843,7 +905,8 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await featurePage.waitForFunction(() => document.querySelector('#status').textContent.includes('บันทึกการประชุมและไฟล์อัด'));
     await featurePage.reload();
     await featurePage.locator('[data-panel=meetings]').click();
-    await featurePage.locator('#open-saved').click();
+    await meetingPage(featurePage, 'home');
+    await featurePage.locator('#history-rows .note-link').first().click();
     await featurePage.locator('#player').waitFor();
     assert.equal(await featurePage.locator('#review-playback').inputValue(), 'primary');
     await featurePage.locator('#review-playback').selectOption('video');
@@ -905,6 +968,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     const recordingPage = await recoveryContext.newPage();
     await recordingPage.goto(baseUrl);
     await recordingPage.locator('[data-panel=meetings]').click();
+    await meetingPage(recordingPage, 'record');
     await recordingPage.locator('#record-meeting').click();
     await recordingPage.locator('#recording-bar').waitFor();
     let persisted = false;
@@ -923,7 +987,8 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.equal(await recoveredPage.locator('#rows textarea').first().inputValue(), 'สวัสดีครับ');
     // Save the transcript, leaving audio in recovery. Deleting history should purge the linked copy.
     await recoveredPage.locator('#save').click();
-    await recoveredPage.locator('#delete-saved').waitFor();
+    await meetingPage(recoveredPage, 'home');
+    await recoveredPage.locator('#history-rows li').waitFor();
     assert.ok(await recoveredPage.evaluate(() => JSON.parse(localStorage.getItem('sinwa-meetings'))[0].draftId));
     await recoveredPage.evaluate(async () => {
       const {draftRecording} = await import('/meeting-media.js');
@@ -931,7 +996,8 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
       unrelated.add(new Blob(['other audio'], {type: 'audio/webm'}));
       await unrelated.finish(false);
     });
-    await recoveredPage.locator('#delete-saved').click();
+    await deleteFirstMeeting(recoveredPage);
+    await meetingPage(recoveredPage, 'home');
     await recoveredPage.locator('#saved-card').waitFor({state:'hidden'});
     await recoveredPage.reload();
     await recoveredPage.locator('[data-panel=meetings]').click();
@@ -951,10 +1017,12 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     });
     await recoveredPage.reload();
     await recoveredPage.locator('[data-panel=meetings]').click();
-    await recoveredPage.locator('#open-saved').click();
+    await meetingPage(recoveredPage, 'home');
+    await recoveredPage.locator('#history-rows .note-link').first().click();
     await recoveredPage.locator('#video-player').waitFor();
     assert.equal(await recoveredPage.locator('#rows textarea').first().inputValue(), 'Legacy entry');
-    await recoveredPage.locator('#delete-saved').click();
+    await deleteFirstMeeting(recoveredPage);
+    await meetingPage(recoveredPage, 'home');
     await recoveredPage.locator('#saved-card').waitFor({state:'hidden'});
     assert.deepEqual(await recoveredPage.evaluate(async () =>
       (await (await import('/meeting-media.js')).listDrafts()).map(item => item.id)), ['unrelated']);
@@ -970,8 +1038,9 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     });
     await recoveredPage.reload();
     await recoveredPage.locator('[data-panel=meetings]').click();
-    await recoveredPage.locator('#delete-saved').click();
+    await deleteFirstMeeting(recoveredPage);
     await recoveredPage.locator('#confirm-accept').click();
+    await meetingPage(recoveredPage, 'home');
     await recoveredPage.locator('#saved-card').waitFor({state:'hidden'});
     assert.deepEqual(await recoveredPage.evaluate(async () =>
       (await (await import('/meeting-media.js')).listDrafts()).map(item => item.id)), ['unrelated']);
@@ -986,6 +1055,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await quotaPage.locator('[data-panel=settings]').click();
     await quotaPage.locator('#auto-transcribe').uncheck();
     await quotaPage.locator('[data-panel=meetings]').click();
+    await meetingPage(quotaPage, 'record');
     await quotaPage.locator('#record-meeting').click();
     await quotaPage.waitForFunction(() =>
       document.querySelector('#status').textContent.includes('Recovery storage is unavailable'), null, {timeout:10000});
@@ -1031,10 +1101,12 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.match(await installCommand.textContent(), /'\/Users\/Test User\/Sinwa\/bin\/python' -m pip/);
     assert.ok((await installCommand.textContent()).includes(`O'"'"'Brian`));
     await macPage.locator('[data-panel=meetings]').click();
+    await meetingPage(macPage, 'record');
     await macPage.locator('#record-meeting').click();
     await macPage.locator('#stop').waitFor();
     await macPage.waitForTimeout(600);
     await macPage.locator('#stop').click();
+    await meetingPage(macPage, 'record');
     const [mp4Audio] = await Promise.all([
       macPage.waitForEvent('download'), macPage.locator('#save-recording').click(),
     ]);
@@ -1096,27 +1168,34 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await chinesePage.locator('#copy').click();
     assert.equal(await chinesePage.evaluate(() => navigator.clipboard.readText()), original);
     await chinesePage.locator('[data-panel=meetings]').click();
-    assert.equal(await chinesePage.locator('#meetings h1').textContent(), '会议');
+    assert.equal(await chinesePage.locator('#meeting-home h1').textContent(), '会议笔记');
+    await meetingPage(chinesePage, 'import');
     await chinesePage.locator('#meeting-input').selectOption('zh');
+    await meetingPage(chinesePage, 'import');
     await chinesePage.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.wav'));
+    await meetingPage(chinesePage, 'import');
     await chinesePage.locator('#process-meeting').click();
     await chinesePage.locator('#review').waitFor();
     assert.equal(recognitionHeaders[1]['x-meeting'], '1');
     assert.equal(recognitionHeaders[1]['x-asr-engine'], 'whisper');
     assert.equal(recognitionHeaders[1]['x-asr-language'], 'zh');
+    if (!await chinesePage.locator('#meeting-language').isVisible()) await chinesePage.locator('#meeting-translation-panel summary').click();
     await chinesePage.locator('#meeting-language').selectOption('zh-Hant');
     await chinesePage.locator('#translate-meeting').click();
     await chinesePage.locator('#meeting-translation').waitFor();
     await chinesePage.locator('#notes-tab').click();
+    await meetingPage(chinesePage, 'review');
     await chinesePage.locator('#summary-language').selectOption('zh-Hans');
     await chinesePage.locator('#summarize').click();
     await chinesePage.locator('#summary').waitFor();
     assert.match(await chinesePage.locator('#summary-sources').textContent(), /张伟确认周五交付/);
     await chinesePage.locator('#save').click();
+    await meetingPage(chinesePage, 'home');
     await chinesePage.locator('#saved-card').waitFor();
     await chinesePage.reload();
     await chinesePage.locator('[data-panel=meetings]').click();
-    await chinesePage.locator('#open-saved').click();
+    await meetingPage(chinesePage, 'home');
+    await chinesePage.locator('#history-rows .note-link').first().click();
     await chinesePage.locator('#review').waitFor();
     assert.equal(await chinesePage.locator('#rows textarea').inputValue(), original);
     assert.equal(await chinesePage.locator('#rows input').inputValue(), 'SPEAKER_00');
@@ -1132,7 +1211,9 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     assert.match(await fs.readFile(await chineseExport.path(), 'utf8'), /00:00:01,250 --> 00:00:04,000\nSPEAKER_00: 张伟/);
     await chinesePage.setViewportSize({width:390,height:850});
     assert.ok(await chinesePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await meetingPage(chinesePage, 'import');
     await chinesePage.locator('#meeting-input').selectOption('auto');
+    await meetingPage(chinesePage, 'import');
     await chinesePage.locator('#meeting-file').setInputFiles(path.join(fixtures, 'test.wav'));
     const [autoRequest] = await Promise.all([
       chinesePage.waitForRequest('**/api/transcribe'), chinesePage.locator('#process-meeting').click(),
@@ -1243,6 +1324,7 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await queuePage.goto(baseUrl);
     await queuePage.locator('[data-panel=meetings]').click();
     const wav = [...await fs.readFile(path.join(fixtures, 'test.wav'))];
+    await meetingPage(queuePage, 'import');
     await queuePage.locator('#meeting-drop').evaluate((target, bytes) => {
       const transfer = new DataTransfer();
       transfer.items.add(new File([new Uint8Array(bytes)], 'valid-one.wav', {type:'audio/wav'}));
@@ -1252,9 +1334,10 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
       target.dispatchEvent(new DragEvent('drop', {dataTransfer:transfer, bubbles:true, cancelable:true}));
     }, wav);
     assert.equal(await queuePage.locator('#meeting-import-list li').count(), 4);
+    await meetingPage(queuePage, 'import');
     await queuePage.locator('#process-meeting').click();
     await queuePage.getByText('2 of 4 files transcribed', {exact:true}).waitFor();
-    assert.equal(await queuePage.locator('#saved-meetings option').count(), 2);
+    assert.equal(await queuePage.locator('#history-rows li').count(), 2);
     const failedImport = queuePage.locator('#meeting-import-list li').filter({hasText:'broken.wav'});
     assert.match(await failedImport.textContent(), /Transcription failed/);
     assert.match(await queuePage.locator('#meeting-import-list li').last().textContent(), /file is empty/);
@@ -1262,12 +1345,14 @@ const baseUrl = process.env.SINWA_URL || 'http://127.0.0.1:8766';
     await Promise.all([queuePage.waitForResponse(response => response.url().endsWith('/api/transcribe') &&
       response.status() === 400), retry.click()]);
     await retry.waitFor();
-    assert.equal(await queuePage.locator('#saved-meetings option').count(), 2);
+    assert.equal(await queuePage.locator('#history-rows li').count(), 2);
     console.log('PASS dropped batch, valid files survive failures, empty input skipped and retry isolated');
 
+    await meetingPage(queuePage, 'record');
     await queuePage.locator('#meeting-settings-link').click();
     await queuePage.locator('#auto-transcribe').uncheck();
     await queuePage.locator('[data-panel=meetings]').click();
+    await meetingPage(queuePage, 'record');
     await queuePage.locator('#record-meeting').click();
     await queuePage.locator('#pause-meeting').waitFor();
     await queuePage.waitForTimeout(600);
