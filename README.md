@@ -6,15 +6,19 @@
 
 [Product website](https://codecoo.github.io/sinwa-dtype/) · [Windows downloads](https://github.com/codecoo/sinwa-dtype/releases) · [macOS install](macos/README.md) · [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html) · [Report an issue](https://github.com/codecoo/sinwa-dtype/issues)
 
-![Sinwa Dtype Dictation with Thai transcript and English translation](site/assets/app-dictation.webp)
+## Try 0.1.21 Preview
 
-*Current source with sample text. See the [meeting workspace](site/assets/app-meetings.webp) or the [confirmation before sending text](site/assets/app-consent.webp).*
+**From a call to a searchable note.** Start from a Teams or Google Meet prompt, choose microphone and shared audio or Windows output, and add screen video if needed. With automatic history enabled, Sinwa creates a note as soon as you stop. Check speakers and source quotes, edit the summary, flag the note and find it again later.
+
+**จบประชุม เปิดโน้ตต่อได้ทันที** เลือกบันทึกเสียงหรือนำเข้าไฟล์ แก้ชื่อผู้พูด ค้นประวัติ และตรวจงานที่ต้องทำจากสรุปในโน้ตเดียวกัน
+
+[Watch the 56-second Thai demo](https://codecoo.github.io/sinwa-dtype/#video) · [Test installer and SHA-256](https://codecoo.github.io/sinwa-dtype/#download) · [0.1.21 source, models and setup](https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.21-preview) · [Guide](https://codecoo.github.io/sinwa-dtype/guide.html#meetings)
+
+[![Sinwa 0.1.21 meeting library](https://codecoo.github.io/sinwa-dtype/assets/app-meetings.webp)](https://codecoo.github.io/sinwa-dtype/#video)
 
 ## 0.1.17 Preview
 
-This release adds optional OpenThai 2.1 Offline transcription for files and meetings. Find the Windows x64 installer and SHA-256 checksum under [GitHub Releases](https://github.com/codecoo/sinwa-dtype/releases). macOS installation uses the source installer.
-
-**0.1.20 Preview is available for testing.** See the Dictation welcome screen, updated guides, and links to the verified x64 test installer. [0.1.20 Preview README](https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.20-preview#0120-preview) · [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html)
+The current public Windows release adds optional OpenThai 2.1 Offline transcription for files and meetings. Find the Windows x64 installer and SHA-256 checksum under [GitHub Releases](https://github.com/codecoo/sinwa-dtype/releases). macOS installation uses the source installer.
 
 ## Get started
 

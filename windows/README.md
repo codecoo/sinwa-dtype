@@ -1,5 +1,7 @@
 # Sinwa Dtype 0.1.17 · Windows Preview
 
+[คู่มือรุ่นทดสอบ 0.1.21 และการบันทึกประชุม](https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.21-preview/windows/README.md) · [Video](https://codecoo.github.io/sinwa-dtype/#video)
+
 Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Windows 11 แบบ 64-bit รุ่นนี้ติดตั้งเฉพาะแอปเดสก์ท็อป
 
 - **x64 Offline Setup** ลง Python 3.12 x64 พร้อม Tk, FFmpeg, PyTorch CPU, ไลบรารีเสียงและโมเดล Paxa กับ pyannote Community-1 ไว้ในแอป เปิด **Sinwa Dtype Preview → Start** จากเมนู Start หลังติดตั้ง หากต้องการตรวจว่า Python, FFmpeg และโมเดลทั้งสองโหลดได้ ให้เลือก **Check Setup**
