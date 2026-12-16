@@ -18,9 +18,10 @@ from pathlib import Path
 
 from .desktop_view import WEBVIEW_INIT_FAILED
 from .dictation_audio import SilenceGate, speech_window
-from .meeting_detection import MeetingWindows, meeting_candidates, windows_meetings
+from .meeting_detection import meeting_candidates
+from .windows_calls import WindowsCallProbe
 from .providers import NoRedirect, local_model, ollama_generate
-from .recording_overlay import RecordingOverlay
+from .recording_overlay import RecordingOverlay, enable_native_dpi
 from .windows_loopback import WindowsLoopback
 from .windows_clipboard import ClipboardHistory, WindowsClipboard
 from .worker import asr_model
@@ -436,6 +437,7 @@ def capture_audio(emit, stop, cancel, boost, device, target, *, shortcut_mode="r
 def main():
     if os.name != "nt":
         raise SystemExit("The desktop launcher requires Windows.")
+    enable_native_dpi()
     from .check_setup import check_dependencies
     from .health import startup_health
 
@@ -1047,14 +1049,14 @@ def main():
                 root.after(450, poll_clipboard)
 
     root.after(450, poll_clipboard)
-    meeting_windows = MeetingWindows()
+    meeting_windows = WindowsCallProbe()
 
     def detect_meeting():
         nonlocal prompt_id, meeting_windows
         if snapshot["detect_meetings"] == "on":
-            windows = meeting_candidates(meeting_windows.update(windows_meetings()), MEET_LINK.meetings())
+            windows = meeting_candidates(meeting_windows.poll(), MEET_LINK.meetings())
         else:
-            meeting_windows = MeetingWindows()
+            meeting_windows = WindowsCallProbe()
             windows = []
         update(meetingWindows=windows, meetingApp=windows[0]["app"] if windows else "")
         observed = {item["id"] for item in windows}
@@ -1074,7 +1076,7 @@ def main():
             prompt.language = snapshot["interface_language"]
             prompt.show("Meeting detected", windows[0]["app"], actions=("start", "dismiss"))
         if not shutdown.is_set():
-            root.after(1500, detect_meeting)
+            root.after(350 if meeting_windows.pending else 1200, detect_meeting)
 
     root.after(600, detect_meeting)
     assign()

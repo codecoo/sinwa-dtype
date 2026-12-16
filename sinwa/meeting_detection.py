@@ -1,6 +1,7 @@
 """Recognize and debounce meeting windows without retaining their titles."""
 
 import re
+import secrets
 from pathlib import PureWindowsPath
 
 
@@ -54,6 +55,7 @@ class MeetingWindows:
     def __init__(self):
         self.observed = {}
         self.active = {}
+        self.sessions = {}
 
     def update(self, windows):
         for key, name in windows.items():
@@ -61,15 +63,21 @@ class MeetingWindows:
             count = count + 1 if name == old_name else 1
             self.observed[key] = (name, count, 0)
             if count >= 2:
+                if self.active.get(key) != name:
+                    self.sessions[key] = secrets.token_hex(8)
                 self.active[key] = name
         for key in self.observed.keys() - windows.keys():
             name, _, misses = self.observed[key]
-            if misses >= 3:
+            # A confirmed leave control disappeared. Re-arm sooner for a new
+            # call on the same Teams handle, retaining Zoom's title debounce.
+            if misses >= (1 if ":" in key else 3):
+                self.sessions.pop(key, None)
                 self.active.pop(key, None)
                 del self.observed[key]
             else:
                 self.observed[key] = (name, 0, misses + 1)
-        return [{"id": key, "app": name} for key, name in sorted(self.active.items())]
+        return [{"id": self.sessions[key] if ":" in key else key, "app": name}
+                for key, name in sorted(self.active.items())]
 
 
 def windows_meetings():
@@ -114,7 +122,10 @@ def windows_meetings():
         if user.IsWindowVisible(window) and user.GetWindowTextW(window, buffer, len(buffer)):
             name = app_window(owner(window), buffer.value)
             if name:
-                windows[str(window)] = name
+                # Detect a room change in a reused browser HWND without exposing meeting codes.
+                code = re.search(r"\b[a-z]{3}-[a-z]{4}-[a-z]{3}\b", buffer.value, re.I)
+                room = hash(code[0].lower()) if name == "Google Meet" and code else 0
+                windows[f"{window}:{room}" if name != "Zoom" else str(window)] = name
         return True
 
     user.EnumWindows(visit, 0)

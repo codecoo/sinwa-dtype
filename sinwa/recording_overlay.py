@@ -96,6 +96,19 @@ class MonitorInfo(ctypes.Structure):
     ]
 
 
+def enable_native_dpi():
+    """Opt in before Tk creates a window, so Windows need not upscale a bitmap."""
+    try:
+        if ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+            return
+    except (AttributeError, OSError):
+        pass
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except (AttributeError, OSError):
+        ctypes.windll.user32.SetProcessDPIAware()
+
+
 class RecordingOverlay:
     def __init__(self, root, tk, stop, cancel, copy, *, meeting=None):
         self.window = tk.Toplevel(root)
@@ -119,13 +132,15 @@ class RecordingOverlay:
         self.hint = tk.Label(self.window, bg="#15271e", fg="#c4dad0", anchor="w",
                              justify="left", wraplength=300, font=("Segoe UI", 10))
         self.hint.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(4, 10))
+        self.action_bar = tk.Frame(self.window, bg="#15271e")
+        self.action_bar.grid(row=2, column=0, columnspan=3, sticky="w")
+        self.meeting = meeting is not None
         self.stop = self._button(tk, "Stop", stop, primary=True)
         self.cancel = self._button(tk, "Cancel", cancel)
         self.copy = self._button(tk, "Copy text", copy, primary=True)
         self.dismiss = self._button(tk, "Dismiss", self.hide)
         self.buttons = {"stop": "Stop", "cancel": "Cancel", "copy": "Copy text", "dismiss": "Dismiss"}
 
-        self.meeting = meeting is not None
         if self.meeting:
             self.signal.configure(width=22, height=22)
             self.signal.itemconfigure(self.indicator, state="hidden")
@@ -142,6 +157,7 @@ class RecordingOverlay:
         self.window.wm_attributes("-toolwindow", True)
         self.window.update_idletasks()
         self.user = ctypes.windll.user32
+        self.user.GetForegroundWindow.restype = wintypes.HWND
         self.user.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
         self.user.GetAncestor.restype = wintypes.HWND
         self.handle = self.user.GetAncestor(self.window.winfo_id(), 2) or self.window.winfo_id()
@@ -179,21 +195,21 @@ class RecordingOverlay:
         return self.controls.DefSubclassProc(handle, message, wparam, lparam)
 
     def _button(self, tk, label, action, primary=False):
-        return tk.Button(self.window, text=label, command=action, takefocus=False, cursor="hand2",
+        return tk.Button(self.window if self.meeting else self.action_bar, text=label, command=action, takefocus=False, cursor="hand2",
                          bg="#c2ed9e" if primary else "#294334",
                          fg="#15271e" if primary else "#f6fcf5",
                          activebackground="#a6d184" if primary else "#375642",
                          activeforeground="#15271e" if primary else "#ffffff",
                          relief="flat", borderwidth=0, highlightthickness=0, padx=15, pady=7, font=("Segoe UI", 10, "bold"))
 
-    def _style_meeting_button(self, button, primary):
+    def _style_button(self, button, primary):
         # A Win32 region on a withdrawn child can be sized before Tk lays it out.
         # Draw the rounded surface at the final font size and keep native button events.
         from tkinter.font import Font
         from PIL import Image, ImageDraw, ImageTk
 
         font = Font(root=button, font=button["font"])
-        scale = button.winfo_fpixels("1i") / 96
+        scale = self.scale
         key = (button["text"], scale)
         if getattr(button, "surface_key", None) == key:
             button.configure(image=button.normal_surface)
@@ -218,10 +234,51 @@ class RecordingOverlay:
         button.normal_surface, button.hover_surface = normal, hover
 
     def _round_window(self, handle, width, height, radius):
-        diameter = round(radius * 2 * self.window.winfo_fpixels("1i") / 96)
+        # Let the Windows 11 compositor anti-alias the outer edge where supported.
+        try:
+            corners = ctypes.c_int(2)  # DWMWCP_ROUND
+            apply = ctypes.windll.dwmapi.DwmSetWindowAttribute
+            apply.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+            if apply(handle, 33, ctypes.byref(corners), ctypes.sizeof(corners)) == 0:
+                return
+        except (AttributeError, OSError):
+            pass
+        diameter = round(radius * 2 * self.scale)
         region = self.gdi.CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter)
         if region and not self.user.SetWindowRgn(handle, region, True):
             self.gdi.DeleteObject(region)
+
+    def _layout(self):
+        dpi = self.window.winfo_fpixels("1i")
+        if hasattr(self, "user"):
+            target = self.monitor_target or self.user.GetForegroundWindow()
+            monitor = self.user.MonitorFromWindow(target, 2)
+            try:
+                get_dpi = ctypes.windll.shcore.GetDpiForMonitor
+                get_dpi.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.POINTER(wintypes.UINT),
+                                    ctypes.POINTER(wintypes.UINT)]
+                x, y = wintypes.UINT(), wintypes.UINT()
+                if monitor and get_dpi(monitor, 0, ctypes.byref(x), ctypes.byref(y)) == 0:
+                    dpi = x.value
+            except (AttributeError, OSError):
+                pass
+        self.scale = dpi / 96
+        def px(value):
+            return round(value * self.scale)
+
+        self.window.configure(padx=px(18), pady=px(14))
+        self.title.configure(font=("Segoe UI", -px(16), "bold"))
+        self.hint.configure(font=("Segoe UI", -px(14)), wraplength=px(330))
+        self.clock.configure(font=("Consolas", -px(15), "bold"))
+        self.hint.grid_configure(padx=(px(29), 0) if self.meeting else 0,
+                                 pady=0 if self.meeting else (px(4), px(10)))
+        factor = self.scale / getattr(self, "icon_scale", 1)
+        self.signal.scale("all", 0, 0, factor, factor)
+        self.icon_scale = self.scale
+        self.signal.configure(width=px(22 if self.meeting else 13), height=px(22 if self.meeting else 16))
+        self.signal.pack_configure(padx=(0, px(7)))
+        if self.meeting:
+            self.signal.itemconfigure("all", width=px(2))
 
     def translate(self, text):
         return {"th": THAI, "zh-Hans": SIMPLIFIED_CHINESE}.get(self.language, {}).get(text, text)
@@ -229,6 +286,7 @@ class RecordingOverlay:
     def show(self, title, hint, *, actions=(), target=None, started=None, timeout=None):
         self._stop_timer()
         self.monitor_target = target or self.monitor_target
+        self._layout()
         self.started = started
         self.signal.itemconfigure(self.indicator, fill="#ff9daf" if started is not None else "#c2ed9e")
         if started is None:
@@ -240,15 +298,15 @@ class RecordingOverlay:
         self.hint.configure(text=self.translate(hint))
         for name, label in self.buttons.items():
             button = getattr(self, name)
-            button.configure(text=self.translate(label))
-            if self.meeting:
-                self._style_meeting_button(button, name == "start")
+            button.configure(text=self.translate(label), font=("Segoe UI", -round(14 * self.scale), "bold"))
+            if name in actions:
+                self._style_button(button, name in {"start", "stop", "copy"})
             button.grid_remove()
         for column, name in enumerate(actions):
             if self.meeting:
-                getattr(self, name).grid(row=0, rowspan=2, column=1 + column, padx=(12, 0))
+                getattr(self, name).grid(row=0, rowspan=2, column=1 + column, padx=(round(12 * self.scale), 0))
             else:
-                getattr(self, name).grid(row=2, column=column, sticky="w", padx=(0, 8))
+                getattr(self, name).grid(row=0, column=column, padx=(0, round(8 * self.scale)))
         self._place_window(actions)
         if started is not None:
             self._tick()
@@ -265,11 +323,7 @@ class RecordingOverlay:
             self.controls.SetWindowSubclass(handle, self.activation_filter, 1, 0)
         width, height = self.window.winfo_reqwidth(), self.window.winfo_reqheight()
         self._round_window(self.handle, width, height, 16)
-        if not self.meeting:
-            for name in actions:
-                button = getattr(self, name)
-                self._round_window(button.winfo_id(), button.winfo_width(), button.winfo_height(), 7)
-        monitor = self.user.MonitorFromWindow(self.monitor_target, 2)  # MONITOR_DEFAULTTONEAREST
+        monitor = self.user.MonitorFromWindow(self.monitor_target or self.user.GetForegroundWindow(), 2)  # MONITOR_DEFAULTTONEAREST
         info = MonitorInfo(size=ctypes.sizeof(MonitorInfo))
         if monitor and self.user.GetMonitorInfoW(monitor, ctypes.byref(info)):
             x, y = max(info.work.left, info.work.right - width - 20), info.work.top + 20

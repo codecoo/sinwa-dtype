@@ -10,10 +10,11 @@ from ctypes import wintypes
 from pathlib import Path
 
 sys.path.insert(0, str(Path.cwd()))
-from sinwa.recording_overlay import RecordingOverlay
+from sinwa.recording_overlay import RecordingOverlay, enable_native_dpi
 from sinwa.windows import foreground, hotkeys, insert_unicode, send_keys
 from sinwa.windows_clipboard import WindowsClipboard
 
+enable_native_dpi()
 user = ctypes.windll.user32
 user.CreateWindowExW.argtypes = [
     wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
@@ -105,6 +106,8 @@ try:
     overlay.show("Recording", "Test dictation", actions=("stop", "cancel"), target=first)
     root.update()
     assert foreground() == origin
+    assert overlay.stop["image"] and overlay.cancel["image"]
+    assert 0 < overlay.cancel.winfo_x() - overlay.stop.winfo_width() < 30
     click(overlay.stop, root)
     assert foreground() == origin, ("Stop moved focus", origin, foreground(), overlay.handle)
     click(overlay.cancel, root)

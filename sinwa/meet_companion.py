@@ -26,7 +26,7 @@ class MeetCompanion:
 
     def _prune(self):
         now = time.monotonic()
-        self.links = {key: seen for key, seen in self.links.items() if now - seen < self.ttl}
+        self.links = {key: value for key, value in self.links.items() if now - value[0] < self.ttl}
 
     def accept(self, origin, token, payload):
         if not extension_origin(origin) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
@@ -44,7 +44,8 @@ class MeetCompanion:
             if joined:
                 if len(self.links) >= 64 and key not in self.links:
                     raise ValueError("Too many meeting tabs.")
-                self.links[key] = time.monotonic()
+                session = self.links[key][1] if key in self.links else secrets.token_hex(8)
+                self.links[key] = (time.monotonic(), session)
             else:
                 self.links.pop(key, None)
             return True
@@ -52,5 +53,5 @@ class MeetCompanion:
     def meetings(self):
         with self.lock:
             self._prune()
-            return [{"id": f"meet:{origin.rsplit('/', 1)[-1]}:{tab}", "app": "Google Meet", "confirmed": True}
-                    for origin, tab in self.links]
+            return [{"id": f"meet:{session}:{tab}", "app": "Google Meet", "confirmed": True}
+                    for (_, tab), (_, session) in self.links.items()]
