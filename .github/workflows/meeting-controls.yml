@@ -1,0 +1,20 @@
+name: Meeting controls only
+on:
+  push:
+    branches: [codex/meeting-performance]
+    paths: ['.github/workflows/meeting-controls.yml']
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install (Select-String '^Pillow==' requirements-windows.txt).Line (Select-String '^pywebview==' requirements-windows.txt).Line
+      - run: python tests/windows_call_controls.py
+      - run: python tests/windows_focus.py
+        if: success() || failure()
