@@ -1,6 +1,15 @@
 import { simplifiedChinese } from './language-zh.js';
 
 const thai = {
+  "System and runtime": "ระบบและเวอร์ชัน Python",
+  "Last audio processing": "เวลาประมวลผลเสียงล่าสุด",
+  "The provider is temporarily unavailable. Retry with the same model later.": "ผู้ให้บริการไม่พร้อมชั่วคราว ลองใช้โมเดลเดิมอีกครั้งภายหลัง",
+  "The provider timed out. Retry with the same model later.": "ผู้ให้บริการตอบช้าเกินกำหนด ลองใช้โมเดลเดิมอีกครั้งภายหลัง",
+  "The transcript exceeds the model context. Try a shorter selection.": "บทถอดยาวเกินขีดจำกัดของโมเดล โปรดแบ่งเป็นช่วงสั้นลง",
+  "The model returned an invalid summary. Retry the summary with the current model.": "รูปแบบสรุปไม่ถูกต้อง ลองสรุปอีกครั้งด้วยโมเดลเดิม",
+  "Windows checks for a leave button. Pair the Meet extension to detect calls in background tabs.": "Windows ตรวจปุ่มออกจากสาย จับคู่ส่วนขยาย Meet เพื่อตรวจสายที่อยู่ในแท็บเบื้องหลัง",
+  "Recording playback": "เปิดฟังบันทึกการประชุม",
+  "1 speaker · skip diarization": "1 คน · ข้ามการแยกผู้พูด",
   "New": "ใหม่",
   "Finish the current recording first.": "กรุณาหยุดการบันทึกปัจจุบันก่อน",
   "Summary": "สรุปการประชุม",

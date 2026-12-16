@@ -17,13 +17,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import __version__
 from .asr_addons import ASR_LANGUAGES, ENGINES, fingerprint, status as addon_status
 from .asr_cache import TranscriptCache
 from .asr_process import FileWorker, WorkerLost
 from .credentials import SERVICE, system_store
 from .health import startup_health
 from .live_caption import CHUNK_BYTES, CaptionService
-from .providers import REMOTE, ProviderError, available_models, connection_check, installed_models, local_model, ollama_generate, remote_generate, valid_key
+from .providers import REMOTE, ContextLimit, ProviderError, available_models, connection_check, installed_models, local_model, ollama_generate, remote_generate, valid_key
 from .windows_loopback import mix_filter
 from .meet_companion import MeetCompanion, extension_origin
 from .meeting_summary import chunks, source_rows, summary_schema, verified_items
@@ -129,7 +130,8 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/" and parsed.query == "view=browser":
             return self.respond(404, {"error": "Browser Mode is disabled"})
         if route == "/api/session":
-            session = {"token": TOKEN, "desktop": self.desktop, "maxAudioBytes": MAX_AUDIO}
+            session = {"token": TOKEN, "desktop": self.desktop, "maxAudioBytes": MAX_AUDIO,
+                       "appVersion": __version__, "runtime": f"{sys.platform} · Python {sys.version.split()[0]}"}
             if getattr(self.server, "meeting_observer", None):
                 session["meetingObserver"] = True
             if self.platform:
@@ -711,9 +713,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("กรุณาใช้โมเดล Ollama ที่ติดตั้งในเครื่อง")
             provider_call = self.generate_text
         elif isinstance(provider, str) and provider in REMOTE and request.get("allowRemote") is True:
-            key = self.provider_key(provider, request.get("apiKey"))
+            api_key = self.provider_key(provider, request.get("apiKey"))
+
             def provider_call(payload):
-                return remote_generate(provider, key, payload)
+                return remote_generate(provider, api_key, payload)
         else:
             raise ValueError("กรุณายืนยันการส่งข้อความไปยังผู้ให้บริการภายนอก")
         def generate(payload):
@@ -738,7 +741,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Describe custom notes in Settings before summarizing.")
             sources = source_rows(request.get("rows"))
             items, rejected, seen = [], 0, set()
-            batches = list(chunks(sources))
+            batches = list(chunks(sources, remote=provider == "openrouter"))
             action_only = template == "actions"
             schema = summary_schema(action_only=action_only)
             instruction = (
@@ -748,14 +751,18 @@ class Handler(BaseHTTPRequestHandler):
                 "Use kind action for each explicit assignment or future commitment. Preserve the stated "
                 "owner and deadline. Use decision for an agreed outcome, and discussion for other key points. "
             )
-            for index, batch in enumerate(batches, 1):
+            index = 0
+            split_budget = 4
+            while index < len(batches):
+                batch = batches[index]
+                index += 1
                 state.update(stage="summarizing", batch=index, total=len(batches))
                 request_description = ("List the explicit action items and commitments in the transcript below."
                                        if action_only else "Write meeting notes from the transcript below.")
                 prompt = {"request": request_description, "transcript": batch}
                 if emphasis:
                     prompt["emphasis"] = emphasis
-                raw = generate({
+                payload = {
                     "model": model, "stream": False, "format": schema,
                     "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 2048},
                     "system": (
@@ -775,16 +782,26 @@ class Handler(BaseHTTPRequestHandler):
                         "Use the supplied transcript as the only source for your answer."
                     ),
                     "prompt": json.dumps(prompt, ensure_ascii=False),
-                })
+                }
+                try:
+                    raw = generate(payload)
+                except ContextLimit:
+                    if len(batch) < 2 or not split_budget:
+                        raise
+                    split_budget -= 1
+                    index -= 1
+                    middle = len(batch) // 2
+                    batches[index:index + 1] = [batch[:middle], batch[middle:]]
+                    continue
                 valid, discarded = verified_items(raw, batch)
                 rejected += discarded
                 for item in valid:
                     if template == "actions" and item["kind"] != "action":
                         continue
-                    key = (item["kind"], item["text"])
-                    if key not in seen:
+                    item_key = (item["kind"], item["text"])
+                    if item_key not in seen:
                         items.append(item)
-                        seen.add(key)
+                        seen.add(item_key)
             return {"items": items, "rejected": rejected}
         text = request.get("text")
         if task == "document":

@@ -164,6 +164,7 @@ async function run() {
     await page.locator('#activity').waitFor({state:'hidden'});
     await snap('09-notes');
     await click('transcript-tab'); await snap('10-transcript');
+    assert.ok((await page.locator('#rows textarea').first().boundingBox()).height < 60);
     await page.locator('#rows input').first().fill('เมย์ · ทีมผลิตภัณฑ์');
     assert.match(await page.locator('#rows input').last().inputValue(),/ทีมผลิตภัณฑ์/);
     await page.locator('#rows textarea').first().fill('ทบทวนแผนทดสอบแอปกับทีมขาย');
@@ -240,6 +241,44 @@ async function run() {
     assert.ok(await page.locator('#include-system').isDisabled());
     await click('include-native-audio');
     assert.deepEqual(await sources(), [false, true, false]);
+    await page.locator('[data-panel=settings]').click();
+    const version = await page.evaluate(async () => (await (await fetch('/api/session')).json()).appVersion);
+    assert.match(version, /^\d+\.\d+\.\d+$/);
+    assert.equal(await page.locator('#about-version').textContent(), 'v' + version);
+    assert.match(await page.locator('#about-runtime').textContent(), /Python/);
+    await page.setViewportSize({width:1240,height:900});
+    await page.locator('#theme-mode').selectOption('light');
+    await page.locator('#provider').selectOption('openrouter');
+    assert.equal((await page.locator('#about-settings .setting-row').first().boundingBox()).x,
+      (await page.locator('#about-settings .about-links').boundingBox()).x);
+    if (evidence) await page.locator('#about-settings').screenshot({path:path.join(evidence, '29-about.png')});
+    await page.setViewportSize({width:390,height:780});
+    await page.locator('#manual-model summary').click();
+    await page.locator('#model').fill('fixture/saved-model');
+    await page.locator('#provider-key').fill('fixture-secret');
+    await page.route('**/api/models', route => route.fulfill({status:503, json:{error:'Service unavailable'}}));
+    await page.locator('#refresh-models').click();
+    await page.getByText('Service unavailable',{exact:true}).waitFor();
+    assert.equal(await page.locator('#model-choices').inputValue(),'fixture/saved-model');
+    assert.ok(!(await page.locator('#about-settings').textContent()).includes('fixture-secret'));
+    await page.reload();
+    await page.locator('[data-panel=settings]').click();
+    assert.equal(await page.locator('#model').inputValue(),'fixture/saved-model');
+    await page.evaluate(async () => {
+      const {draftRecording} = await import('/meeting-media.js');
+      const copy = draftRecording('test-copy','audio/webm','meeting-' + 'long-name-'.repeat(16),()=>{});
+      copy.add(new Blob(['test']));
+      await copy.finish(false);
+    });
+    await page.locator('[data-panel=meetings]').click();
+    await page.locator('#recovery-recordings').waitFor();
+    const gap = await page.evaluate(() => document.querySelector('#recovery-recordings').getBoundingClientRect().top -
+      document.querySelector('.meeting-entries').getBoundingClientRect().bottom);
+    assert.ok(gap >= 16);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await snap('28-recovery');
+    await page.setViewportSize({width:1240,height:920});
+    await snap('30-recovery-wide');
     assert.deepEqual(errors,[]);
     console.log('PASS meeting journey — source controls, missing audio, unavailable picker, prompt, suppression, stale CTA, pause, persistent failed note, retry, summary, edits, search, flag, delete cancellation, imports, themes and layout');
   } finally { await browser.close(); }

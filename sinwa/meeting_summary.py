@@ -55,15 +55,17 @@ def source_rows(rows):
     return sources
 
 
-def chunks(sources):
+def chunks(sources, *, remote=False):
     batch, size = [], 0
     for source in sources:
         item = json.dumps(source, ensure_ascii=False)
-        if batch and size + len(item) > 7000:
+        # Bound multi-byte Thai and Chinese prompts independently of row count.
+        cost = max(len(item), len(item.encode("utf-8")) * 2 // 3) if remote else len(item)
+        if batch and size + cost > 7000:
             yield batch
             batch, size = [], 0
         batch.append(source)
-        size += len(item)
+        size += cost
     if batch:
         yield batch
 
@@ -74,13 +76,17 @@ def normalize(text):
 
 def verified_items(raw, sources):
     """Reject model-generated row numbers and quotes absent from those rows."""
+    if isinstance(raw, str):
+        raw = raw.strip()
+        if raw.startswith(("```json", "```\n")) and raw.endswith("```"):
+            raw = raw.partition("\n")[2][:-3].strip()
     try:
         result = json.loads(raw)
         items = result.get("items") if isinstance(result, dict) else None
     except (TypeError, ValueError):
         items = None
     if not isinstance(items, list):
-        raise ValueError("โมเดลส่งสรุปผิดรูปแบบ โปรดลองโมเดล Ollama อื่น")
+        raise ValueError("The model returned an invalid summary. Retry the summary with the current model.")
     indexed = {source["row"]: source for source in sources}
     verified, rejected = [], 0
     for item in items[:10]:

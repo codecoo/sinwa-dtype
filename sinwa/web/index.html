@@ -178,7 +178,7 @@
           <label for="expected-speakers" data-i18n="Expected speakers">Expected speakers</label>
           <select id="expected-speakers">
             <option value="" data-i18n="Detect automatically">Detect automatically</option>
-            <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+            <option value="1" data-i18n="1 speaker · skip diarization">1 speaker · skip diarization</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
             <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
           </select>
         </details>
@@ -275,10 +275,10 @@
       <div id="review" class="card transcript-sheet meeting-review" hidden>
         <p class="muted" id="note-date"></p>
         <label for="meeting-title" data-i18n="Meeting title">Meeting title</label>
-        <input id="meeting-title" maxlength="160">
+        <textarea id="meeting-title" rows="2" maxlength="160"></textarea>
         <button id="retry-note" type="button" data-i18n="Transcribe recording" hidden>Transcribe recording</button>
         <p id="speaker-warning" role="status" class="muted" hidden></p>
-        <details id="note-media"><summary data-i18n="Recording">Recording</summary>
+        <details id="note-media"><summary data-i18n="Recording playback">Recording playback</summary>
         <label id="review-playback-choice" for="review-playback" hidden>
           <span data-i18n="Playback source">Playback source</span>
           <select id="review-playback">
@@ -583,7 +583,7 @@
             <label class="check"><input type="checkbox" id="auto-title-hints"> <span data-i18n="Allow automatic recording from unconfirmed window titles">Allow automatic recording from unconfirmed window titles</span></label>
             <button id="pair-meet" type="button" data-i18n="Pair Google Meet extension">Pair Google Meet extension</button>
             <textarea id="meet-pair-code" rows="3" readonly hidden aria-label="Meet pairing code" data-i18n-aria-label="Meet pairing code"></textarea>
-            <p class="muted"><span data-i18n="Detection uses window titles and may trigger before you join a meeting.">Detection uses window titles and may trigger before you join a meeting.</span></p>
+            <p class="muted"><span data-i18n="Windows checks for a leave button. Pair the Meet extension to detect calls in background tabs.">Windows checks for a leave button. Pair the Meet extension to detect calls in background tabs.</span></p>
           </div>
         </div>
       </div>
@@ -635,8 +635,14 @@
       </div>
       <section class="settings-section" id="about-settings" aria-labelledby="about-heading">
         <h2 id="about-heading" data-i18n="About">About</h2>
+        <div class="settings-fields">
+          <div class="setting-row"><strong>Sinwa Dtype</strong><output id="about-version"></output></div>
+          <div class="setting-row"><span data-i18n="System and runtime">System and runtime</span><output id="about-runtime"></output></div>
+          <div class="setting-row"><span data-i18n="Speech recognition">Speech recognition</span><output id="about-speech"></output></div>
+          <div class="setting-row"><span data-i18n="Text models">Text models</span><output id="about-model"></output></div>
+          <div class="setting-row"><span data-i18n="Last audio processing">Last audio processing</span><output id="about-time">—</output></div>
+        </div>
         <div class="settings-fields about-links">
-          <a href="https://codecoo.github.io/sinwa-dtype/about.html" data-site-page="about" target="_blank" rel="noopener noreferrer"><span data-i18n="About Sinwa Dtype">About Sinwa Dtype</span><span aria-hidden="true">↗</span></a>
           <a href="https://codecoo.github.io/sinwa-dtype/guide.html" data-site-page="guide" target="_blank" rel="noopener noreferrer"><span data-i18n="User guide">User guide</span><span aria-hidden="true">↗</span></a>
           <a href="https://codecoo.github.io/sinwa-dtype/#privacy" data-site-page="privacy" target="_blank" rel="noopener noreferrer"><span data-i18n="Privacy">Privacy</span><span aria-hidden="true">↗</span></a>
           <a href="https://codecoo.github.io/sinwa-dtype/about.html#licenses" data-site-page="licenses" target="_blank" rel="noopener noreferrer"><span data-i18n="Open source and licenses">Open source and licenses</span><span aria-hidden="true">↗</span></a>

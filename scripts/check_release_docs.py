@@ -14,6 +14,9 @@ def release_errors(root):
     with (root / "macos/Info.plist").open("rb") as stream:
         mac_version = plistlib.load(stream).get("CFBundleShortVersionString")
     errors = []
+    runtime = root / "sinwa/__init__.py"
+    if runtime.exists() and f'__version__ = "{version}"' not in runtime.read_text(encoding="utf-8"):
+        errors.append(f"About must show the installer version {version}.")
     if mac_version != version:
         errors.append(f"macos/Info.plist declares {mac_version}, expected {version}.")
 

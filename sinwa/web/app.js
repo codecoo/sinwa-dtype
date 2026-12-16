@@ -184,6 +184,7 @@ function openPanel(id) {
   }
   if (id === 'meetings') void renderDrafts();
   if (id === 'settings' && changed) {
+    updateAbout();
     void showAsrSettings();
     void updateCacheStats();
   }
@@ -287,6 +288,8 @@ async function transcribe(file, meeting, onResult, {engine = 'paxa', test = fals
       ...(meeting && $('expected-speakers').value ? {'X-Expected-Speakers': $('expected-speakers').value} : {}),
     }, current.controller.signal);
     if (!current.cancelled) {
+      setText('about-time', data.cached ? tr("Transcript restored from the local cache.") :
+        Number.isFinite(data.processingSeconds) ? engine + ' · ' + data.processingSeconds + ' s' : '—');
       onResult(data);
       finished();
       const message = data.cached ? "Transcript restored from the local cache." :
@@ -1140,7 +1143,7 @@ function showMeeting(data, {primary, video, draftId, info} = {}, saved, navigate
       }
     });
     const text = document.createElement('textarea');
-    text.rows = 2;
+    text.rows = CSS.supports('field-sizing', 'content') ? 1 : Math.max(2, Math.ceil(row.text.length / 60));
     text.value = row.text;
     text.setAttribute('aria-label', tr("Transcript, row {n}", {n: index + 1}));
     text.addEventListener('input', () => {
@@ -1244,6 +1247,7 @@ if (!asrEngine.value) asrEngine.value = 'paxa';
 let activeAsrEngine = asrEngine.value;
 
 function showActiveAsr() {
+  updateAbout();
   const active = [...asrEngine.options].find(option => option.value === activeAsrEngine);
   setText('active-asr-engine', tr("Active file engine: {model}", {model: active.textContent.trim()}));
 }
@@ -1403,7 +1407,14 @@ $('test-asr').onclick = async () => {
   }, {engine, test: true});
 };
 
+function updateAbout() {
+  const model = savedModel();
+  setText('about-model', [$('provider').selectedOptions[0]?.textContent, model].filter(Boolean).join(' · '));
+  setText('about-speech', [...asrEngine.options].find(option => option.value === activeAsrEngine)?.textContent || activeAsrEngine);
+}
+
 function renderModels() {
+  updateAbout();
   const select = $('model-choices');
   const query = $('model-filter').value.trim().toLowerCase();
   const current = savedModel();
@@ -1412,6 +1423,10 @@ function renderModels() {
   const visible = modelCatalog.filter(model => (model.name + ' ' + model.id).toLowerCase().includes(query));
   select.replaceChildren(new Option(tr("Select a model"), ''), ...visible.map(model =>
     new Option(model.name === model.id ? model.id : model.name + ' · ' + model.id, model.id)));
+  // Keep the saved provider/model visible during a reload or an outage.
+  if (current && !query && $('provider').value !== 'local' && !visible.some(model => model.id === current)) {
+    select.add(new Option(current, current));
+  }
   select.value = current;
   if (!select.value) select.selectedIndex = 0;
   select.disabled = !visible.length;
@@ -1582,9 +1597,11 @@ $('refresh-models').onclick = refreshModels;
 $('model-filter').oninput = renderModels;
 $('model-choices').onchange = () => {
   clearModelTest();
+  if (!$('model-choices').value) return renderModels();
   $('model').value = $('model-choices').value;
   localStorage.setItem('sinwa-model-' + $('provider').value, $('model').value);
   renderAutomaticSummaryModel();
+  renderModels();
   if (native && $('provider').value === 'local') void syncShortcutMode();
 };
 $('model').oninput = () => {
@@ -1739,7 +1756,8 @@ defaultTemplate.onchange = () => {
 
 function meetingSignal(windows) {
   meetingCandidates = typeof windows === 'string' ? (windows ? [{id: windows, app: windows}] : []) : windows;
-  const candidates = $('detect-meetings').checked ? meetingCandidates : [];
+  const candidates = $('detect-meetings').checked ? meetingCandidates.filter(item =>
+    !macos || item.confirmed || item.app === 'Zoom' || $('auto-title-hints').checked) : [];
   const eligible = candidates.filter(candidate => candidate.confirmed !== false || $('auto-title-hints').checked);
   if (capture?.manualTarget && !capture.stopping && $('detect-meetings').checked) {
     if (!eligible.some(candidate => candidate.id === capture.manualTarget)) {
@@ -1765,7 +1783,7 @@ function meetingSignal(windows) {
   }
   // A title hint may prompt the user even when it cannot authorize automatic recording.
   const candidate = candidates.length === 1 ? candidates[0] : undefined;
-  const seenCount = popupSeen.size;
+  const previousPrompts = popupSeen;
   popupSeen = new Set([...popupSeen].filter(id => candidates.some(item => item.id === id || item.replaces === id)));
   if (candidate?.replaces && popupSeen.has(candidate.replaces)) popupSeen.add(candidate.id);
   const busy = capture || requestingMic || job || textJob || nativeActive || importing || finishingMeetingAudio;
@@ -1778,7 +1796,7 @@ function meetingSignal(windows) {
     display?.confirmed ? "Joined a Google Meet call" : "Detected a {name} window";
   setText('meeting-detected-label', display ? tr(hint, {name: display.app}) : candidates.length > 1 ?
     tr("Several meeting windows were detected. Start recording manually.") : '');
-  if (seenCount !== popupSeen.size) rememberPrompt();
+  if (previousPrompts.size !== popupSeen.size || [...previousPrompts].some(id => !popupSeen.has(id))) rememberPrompt();
   const offer = candidate && !busy && (!canAutoRecord || needsSharedTab || blocked);
   const next = offer ? candidate.id : '';
   if (next !== popupCandidate) {
@@ -3124,6 +3142,11 @@ for (const [field, setting, fallback] of [
 async function pollDesktop() {
   const state = await desktopCommand('state');
   if (state) {
+    if (state.renderer && state.renderer !== $('about-runtime').dataset.renderer) {
+      $('about-runtime').dataset.renderer = state.renderer;
+      const runtime = (await session).runtime;
+      setText('about-runtime', [runtime, state.renderer === 'qt' ? 'Qt WebEngine' : 'WebView2'].filter(Boolean).join(' · '));
+    }
     const wasActive = nativeActive;
     const outputChanged = $('native-audio-setting').hidden === Boolean(state.loopbackAvailable);
     $('native-audio-setting').hidden = !state.loopbackAvailable;
@@ -3214,7 +3237,10 @@ async function pollMacMeetings() {
   setTimeout(pollMacMeetings, 1600);
 }
 
-session.then(({desktop, platform, speakerLabels, asrInstallation, meetingObserver}) => {
+session.then(({desktop, platform, speakerLabels, asrInstallation, meetingObserver, appVersion, runtime}) => {
+  setText('about-version', appVersion ? 'v' + appVersion : '—');
+  setText('about-runtime', [runtime, desktop ? 'Windows Desktop' : platform || 'Web'].filter(Boolean).join(' · '));
+  updateAbout();
   native = Boolean(desktop);
   macos = platform === 'macos';
   if (macos) {

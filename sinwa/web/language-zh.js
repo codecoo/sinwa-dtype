@@ -1,4 +1,13 @@
 export const simplifiedChinese = {
+  "System and runtime": "系统与运行环境",
+  "Last audio processing": "上次音频处理",
+  "The provider is temporarily unavailable. Retry with the same model later.": "服务暂时不可用，请稍后用同一模型重试。",
+  "The provider timed out. Retry with the same model later.": "服务响应超时，请稍后用同一模型重试。",
+  "The transcript exceeds the model context. Try a shorter selection.": "转录内容超出模型上下文限制，请缩短内容。",
+  "The model returned an invalid summary. Retry the summary with the current model.": "摘要格式无效，请用当前模型重试。",
+  "Windows checks for a leave button. Pair the Meet extension to detect calls in background tabs.": "Windows 检查离开通话按钮。配对 Meet 扩展以检测后台标签页中的通话。",
+  "Recording playback": "播放录音",
+  "1 speaker · skip diarization": "1 人 · 跳过说话人分离",
   "New": "新",
   "Finish the current recording first.": "请先结束当前录音。",
   "Summary": "摘要",

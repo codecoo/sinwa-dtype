@@ -30,8 +30,14 @@ REMOTE_ERRORS = {
     402: ("quota", "The provider reported insufficient credits. Check your balance or use another model."),
     403: ("access_denied", "The provider denied access. Check account and model permissions."),
     404: ("model_unavailable", "The requested resource is unavailable. Reload the model list."),
+    503: ("busy", "The provider is temporarily unavailable. Retry with the same model later."),
+    504: ("timeout", "The provider timed out. Retry with the same model later."),
     429: ("rate_limit", "The provider rate limit or quota was reached. Wait and retry or change models."),
 }
+
+
+class ContextLimit(ValueError):
+    """The provider explicitly rejected the prompt size before generation."""
 
 
 class ProviderError(ValueError):
@@ -175,6 +181,42 @@ def available_models(provider, key, ollama_url):
         raise ValueError("โหลดรายการโมเดลไม่สำเร็จ ตรวจเครือข่ายแล้วลองอีกครั้ง") from None
 
 
+def completion(provider, key, body):
+    try:
+        result = read_json(REMOTE[provider], body, secret=key)
+    except urllib.error.HTTPError as error:
+        status = error.code
+        with error:
+            detail = error.read(8192).decode("utf-8", errors="replace").lower()
+    else:
+        error = result.get("error") if isinstance(result, dict) else None
+        if not isinstance(error, dict):
+            return result
+        status = error.get("code")
+        status = status if type(status) is int else 502
+        detail = str(error.get("message", "")).lower()
+    if provider == "openrouter" and "response_format" in body:
+        if status == 413 or status in (400, 422) and any(term in detail for term in (
+            "context length", "context_length", "context window", "too many tokens", "input too long"
+        )):
+            raise ContextLimit("The transcript exceeds the model context. Try a shorter selection.")
+        # The free router can have no endpoint supporting JSON mode. Retry only
+        # rejected requests, keeping the same provider, model and schema prompt.
+        if status in (400, 404, 422) and any(term in detail for term in (
+            "response_format", "json mode", "support the requested parameters",
+        )):
+            plain = {k: v for k, v in body.items() if k not in ("provider", "response_format")}
+            try:
+                return completion(provider, key, plain)
+            except ProviderError as exc:
+                if exc.status == 404:
+                    raise ProviderError(503) from None
+                raise
+        if status == 404 and ("no endpoints" in detail or body["model"] == OPENROUTER_FREE):
+            raise ProviderError(503)
+    raise ProviderError(status)
+
+
 def remote_generate(provider, key, payload):
     if provider not in REMOTE or not valid_key(key):
         raise ValueError("กรุณาระบุคีย์ของผู้ให้บริการในหน้าตั้งค่า")
@@ -192,12 +234,14 @@ def remote_generate(provider, key, payload):
             " Return JSON matching this schema: " + json.dumps(payload["format"])
         )
     try:
-        result = read_json(REMOTE[provider], body, secret=key)
+        result = completion(provider, key, body)
         choice = result["choices"][0]
         finish = choice.get("finish_reason")
         content = choice["message"].get("content")
-    except urllib.error.HTTPError as error:
-        raise ProviderError(error.code) from None
+    except (ProviderError, ContextLimit):
+        raise
+    except TimeoutError:
+        raise ProviderError(504) from None
     except (OSError, ValueError, AttributeError, KeyError, TypeError, IndexError):
         raise ValueError("เรียกผู้ให้บริการโมเดลไม่สำเร็จ") from None
     if finish == "length":

@@ -48,7 +48,11 @@ Open **Meetings → New note** to record and write, or **Import file** to transc
 
 In **New note → Recording sources**, select one additional audio source at a time. Shared audio captures the chosen tab or screen when the picker supplies audio. Windows output captures **all apps** on the default output device. Screen video is independent. If the picker has no audio, choose Windows output explicitly or clear shared audio to use just the microphone. Screen sharing requires a manual start and a selection in the app window.
 
-The Windows and macOS desktop launchers can offer **Start recording** when they detect a Teams or Meet window. A window title is a hint that the app is open. Unattended recording and live captions each have their own setting. On macOS, browser titles can require Screen Recording permission. The paired Meet companion can confirm a joined call. Native call detection and audio capture on physical devices are part of pre-release validation.
+**Changes on the development branch after 0.1.21 Preview**
+
+- On Windows, a Teams or Meet title identifies a candidate window. The prompt requires a visible leave-call control. For background Meet tabs, pair the browser companion. On macOS, title-only hints for these apps require explicit opt-in. Live captions and unattended recording remain separate settings.
+- For a solo recording, choose **Speaker options → 1 speaker** to skip speaker inference. Automatic mode keeps timestamps and fills brief unmatched fragments only when the detected voice covers most of the transcript. Review labels before sharing.
+- **Settings → About** shows the runtime, speech engine, text model and most recent worker time. This time excludes upload, audio conversion and online summarization. Long OpenRouter summaries keep the selected model and credential across batches. Automatic summaries remain local.
 
 ## Supported models
 
