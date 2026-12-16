@@ -1,8 +1,14 @@
 name: Meeting controls only
 on:
   push:
-    branches: [codex/meeting-performance]
-    paths: ['.github/workflows/meeting-controls.yml']
+    paths:
+      - '.github/workflows/meeting-controls.yml'
+      - 'browser-runtime/meet-companion/**'
+      - 'sinwa/windows_calls.py'
+      - 'sinwa/meet_companion.py'
+      - 'sinwa/meeting_detection.py'
+      - 'tests/windows_call_controls.py'
+      - 'tests/meet_extension.cjs'
 permissions:
   contents: read
 jobs:
@@ -18,3 +24,25 @@ jobs:
       - run: python tests/windows_call_controls.py
       - run: python tests/windows_focus.py
         if: success() || failure()
+  companion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright && npx playwright install chromium
+      - name: Simulate three joins in one Meet tab
+        env:
+          SINWA_PORT: 8895
+          SINWA_URL: http://127.0.0.1:8895
+        run: |
+          python -m sinwa.server &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --silent --fail --retry 5 --retry-connrefused "$SINWA_URL/" -o /dev/null
+          node tests/meet_extension.cjs
