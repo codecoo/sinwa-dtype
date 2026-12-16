@@ -19,7 +19,7 @@
   <main class="shell guide" id="main">
     <header class="guide-heading">
       <h1 data-th="คู่มือใช้งาน Sinwa Dtype">Sinwa Dtype user guide</h1>
-      <p class="lead" data-th="คู่มือนี้อ้างอิงซอร์สปัจจุบัน โดยพฤติกรรมของตัวติดตั้ง Windows ที่เผยแพร่ก่อนหน้าอาจต่างจากภาพและขั้นตอนบางส่วน">This guide follows the current source. Earlier Windows installers may differ from some of the screenshots and steps.</p>
+      <p class="lead"><strong data-release-preview>0.1.20 Preview</strong> · <span data-th="คู่มือสำหรับชุดทดสอบล่าสุด รุ่น Windows ที่เผยแพร่สาธารณะคือ 0.1.17 และอาจต่างจากภาพและขั้นตอนในหน้านี้">This guide covers the current test build. The public Windows Preview is 0.1.17 and may differ from the steps and images here.</span></p>
     </header>
     <nav class="guide-nav" aria-label="On this page" data-th-aria="หัวข้อในหน้านี้">
       <a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#dictation" data-th="พิมพ์ด้วยเสียง">Dictation</a>
@@ -39,35 +39,37 @@
       <section id="macos">
         <h2 data-th="ติดตั้งบน Mac">Install on Mac</h2>
         <ol>
-          <li data-th="ใช้ macOS 14 ขึ้นไปและติดตั้ง Python 3.12 ที่ตรงกับชิปของเครื่อง">Use macOS 14 or later and install Python 3.12 for your Mac architecture.</li>
-          <li data-th="ดาวน์โหลดซอร์สจากสาขา Mac เปิด Terminal ในโฟลเดอร์ซอร์ส และรันคำสั่งติดตั้งด้านล่าง">Download the source from the Mac branch, open Terminal in the source folder, and run the installer below.</li>
+          <li data-th="ใช้ macOS 14 ขึ้นไป ติดตั้ง Python 3.12 ก่อนสำหรับ Apple Silicon สำหรับ Intel ตัวติดตั้งจะดาวน์โหลด Python 3.12 และ PyTorch 2.15.0">Use macOS 14 or later. Install Python 3.12 first on Apple Silicon. The Intel installer downloads Python 3.12 and PyTorch 2.15.0.</li>
+          <li data-th="เปิด Terminal และรันคำสั่งด้านล่างเพื่อดาวน์โหลดสาขาพรีวิวและติดตั้งแอป">Run these commands in Terminal to download the preview branch and install the app.</li>
         </ol>
-        <pre><code>git clone --depth 1 https://github.com/codecoo/sinwa-dtype.git
+        <pre><code>git clone --depth 1 --branch codex/0.1.20-preview https://github.com/codecoo/sinwa-dtype.git
 cd sinwa-dtype
 bash macos/install.sh</code></pre>
         <p data-th="เปิด Sinwa Dtype จากโฟลเดอร์ Applications ในโฮมของคุณ แล้วอนุญาตไมโครโฟน Apple Silicon และ Intel ใช้ Paxa ได้ ส่วนการแยกผู้พูดอัตโนมัติใช้ได้บน Apple Silicon">Open Sinwa Dtype from Applications in your home folder and grant microphone access. Apple Silicon and Intel both run Paxa. Automatic speaker identification is available on Apple Silicon.</p>
-        <p data-th="หากใช้พรีวิว Mac จากสาขานี้ คีย์ลัด Option + Shift + D ทำงานเมื่อหน้าต่างแอปอยู่ด้านหน้า โหมดอัดเสียงอาจต่างจากซอร์สล่าสุด">In the Mac preview from this branch, Option + Shift + D works when Sinwa has focus. Recording mode may differ from the current source.</p>
-        <a href="https://github.com/codecoo/sinwa-dtype/blob/main/macos/README.md" data-th="คู่มือติดตั้งและแก้ปัญหา Mac แบบละเอียด">Detailed Mac installation and troubleshooting</a>
+        <p data-th="คีย์ลัด Option + Shift + D ทำงานเมื่อหน้าต่างแอปอยู่ด้านหน้า">Option + Shift + D works while Sinwa has focus.</p>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.20-preview/macos/README.md" data-th="คู่มือติดตั้งและแก้ปัญหา Mac แบบละเอียด">Detailed Mac installation and troubleshooting</a>
       </section>
       <section id="dictation">
         <h2 data-th="พิมพ์ด้วยเสียง">Dictate and edit</h2>
+        <p data-th="แอปเปิดที่หน้า Dictation โดยแสดงคีย์ลัด วิธีอัดตามโหมดที่เลือก และจำนวนคำในข้อความปัจจุบัน ตัวนับอัปเดตเมื่อถอดเสียงหรือแก้ข้อความ">Sinwa opens to Dictation with your shortcut, instructions for the active recording mode, and a word count that updates when you transcribe or edit text.</p>
         <ol>
           <li data-th="ใน Dictation เลือก Hold to talk กดปุ่มไมค์ค้างไว้แล้วพูด ปล่อยปุ่มเมื่อพูดจบ หรือเลือก Start / Stop หากต้องการกดครั้งเดียวเพื่อเริ่มและอีกครั้งเพื่อหยุด">In Dictation, choose Hold to talk. Hold the microphone button while you speak and release it when finished. Choose Start / Stop if you prefer one press to start and another to stop.</li>
           <li data-th="Windows ใช้ Ctrl + Alt + D ข้ามแอปได้ โหมดกดค้างให้กดชุดคีย์ลัดค้างแล้วปล่อยเมื่อพูดจบ กด Ctrl + Alt + Esc เพื่อยกเลิก ตัวควบคุมแบบลอยรักษาโฟกัสช่องข้อความเดิม">On Windows, use Ctrl + Alt + D across apps. In hold mode, keep the shortcut held while speaking. Ctrl + Alt + Esc cancels. The floating controls preserve focus in the original text field.</li>
           <li data-th="ตรวจข้อความก่อนนำไปใช้ หากต้องการใช้บริการข้อความ ให้เลือก Polish หรือเลือกภาษาปลายทางแล้วกด Translate ใช้ปุ่มคัดลอกของผลลัพธ์ที่ต้องการ">Review the transcript, then choose Polish or pick a target language and select Translate. Each result has its own copy button.</li>
           <li data-th="โหมด Higher accuracy after Stop บน Windows สามารถข้ามคลิปที่ไม่พบคำพูดและตัดเสียงเงียบช่วงหัวท้ายและลดเสียงพื้นหลังในช่วงหยุดคิด โดยเก็บความยาวช่วงหยุดไว้ หากคำต้นหรือท้ายหาย ให้ปิด Filter non-speech before transcription แล้วลองใหม่">On Windows, Higher accuracy after Stop can skip clips without speech and trim the edges and soften the center of long pauses without shortening them. If the beginning or ending is clipped, turn off Filter non-speech before transcription and try again.</li>
         </ol>
-        <img src="assets/app-dictation.webp" alt="Dictation workspace" data-th-alt="พื้นที่ทำงานพิมพ์ด้วยเสียง" width="1300" height="900" loading="lazy">
+        <img src="assets/app-welcome.webp" alt="Dictation welcome screen" data-th-alt="หน้าเปิดแอปสำหรับพิมพ์ด้วยเสียง" width="1080" height="760" loading="lazy">
       </section>
       <section id="meetings">
         <h2 data-th="บันทึกและทบทวนประชุม">Record and review meetings</h2>
         <ol>
           <li data-th="เปิด Meetings แล้วเลือกแหล่งเสียง สำหรับ Teams, Zoom หรือ Google Meet บน Windows ให้เพิ่มเสียงออกจาก Windows หรือแชร์แท็บพร้อมเสียงก่อนกดอัด">In Meetings, choose an audio source. For Teams, Zoom, or Google Meet on Windows, add Windows output audio or share a tab with audio before recording.</li>
-          <li data-th="กดหยุดเพื่อรวมเสียง ถอดบท และแยกผู้พูดอัตโนมัติ ตรวจเวลา ชื่อผู้พูด และแก้คำผิด กดเวลาบนบทถอดเพื่อย้อนฟังเมื่อมีไฟล์เสียง">Stop to combine the audio, transcribe, and identify speakers. Review timestamps, names, and text. Select a timestamp to play back the recording when available.</li>
+          <li data-th="กดหยุดเพื่อรวมเสียง ถอดบท และแยกผู้พูดบนเครื่องที่รองรับ ตรวจเวลาและชื่อผู้พูด แล้วแก้ข้อความ กดเวลาบนบทถอดเพื่อย้อนฟังเมื่อมีไฟล์เสียง">Stop to combine the audio, transcribe, and identify speakers on supported systems. Review timestamps, names, and text. Select a timestamp to play back the recording when available.</li>
+          <li data-th="เมื่อรวมเสียง Windows สำเร็จ ให้ใช้ Save an individual track → Microphone และ Save Windows audio track เพื่อบันทึกเสียงแยก หากเสียงระบบเงียบ ให้ตรวจอุปกรณ์ส่งเสียงออกของโปรแกรมประชุม">After Sinwa combines the Windows tracks, use Save an individual track → Microphone and Save Windows audio track to export them separately. If the system track is silent, check the meeting app's output device.</li>
           <li data-th="เมื่อตั้งโมเดล Ollama บนเครื่องแล้ว แอปสรุปประเด็น มติ และงานอัตโนมัติ ค้นหาบทถอดและสรุปใน Meeting history หากต้องการเปิดเสียงจากประวัติ ให้เลือกเก็บไฟล์อัดไว้กับการประชุมแล้วบันทึก">With a local Ollama model configured, Sinwa automatically summarizes discussion, decisions, and action items. Find transcripts and notes in Meeting history. To play the recording later, choose to keep the recording with the meeting and save it.</li>
           <li data-th="ฟีเจอร์สดปิดเป็นค่าเริ่มต้น เปิดได้จาก Settings → Live meeting features ตัวเลือกตรวจจับประชุมและอัดอัตโนมัติอยู่ใน Settings → Meeting recording">Live features are off by default. Enable them under Settings → Live meeting features. Meeting detection and automatic recording are under Settings → Meeting recording.</li>
         </ol>
-        <h3 data-th="ขั้นตอนใหม่ในซอร์สเวอร์ชันพัฒนา">Development version workflows</h3>
+        <h3 data-th="นำเข้าไฟล์และตรวจทาน">Import and review</h3>
         <ul>
           <li data-th="ลากไฟล์เสียงหรือวิดีโอลงช่องนำเข้า เลือกหลายไฟล์แล้วกดถอดเสียง แอปจะแสดงสถานะแยกแต่ละไฟล์ และกด Retry เฉพาะไฟล์ที่ล้มเหลวได้">Drop or select audio and video files, then transcribe them. Status is shown per file and failed items can be retried individually.</li>
           <li data-th="สลับแท็บบทถอดและบันทึกประชุมได้ในหน้าตรวจทาน เลือกเทมเพลตทั่วไป สรุปย่อ งานที่ต้องทำ หรือกำหนดเองจาก Settings">In meeting review, switch between Transcript and Meeting notes. Use general notes, a brief, action items, or a custom emphasis configured in Settings.</li>
@@ -83,11 +85,11 @@ bash macos/install.sh</code></pre>
           <li data-th="เลือกภาษาไทยหรืออังกฤษ กด Check model files แล้วทดสอบคลิปสั้นด้วย Test transcription">Choose Thai or English, select Check model files, and run Test transcription on a short clip.</li>
           <li data-th="เลือก Use for file transcription เพื่อใช้กับไฟล์ที่นำเข้าและเสียงประชุมหลังหยุดอัด">Select Use for file transcription to apply the engine to imported files and meeting recordings after Stop.</li>
         </ol>
-        <a href="https://github.com/codecoo/sinwa-dtype/blob/main/docs/OPENTHAI_21.md" data-th="ดูไฟล์ที่ต้องใช้และสิทธิ์ของโมเดล">See the required files and model license</a>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.20-preview/docs/OPENTHAI_21.md" data-th="ดูไฟล์ที่ต้องใช้และสิทธิ์ของโมเดล">See the required files and model license</a>
       </section>
       <section id="mandarin">
         <h2 data-th="ถอดเสียงภาษาจีนกลาง">Transcribe Mandarin</h2>
-        <p data-th="ขั้นตอนนี้ใช้กับซอร์สเวอร์ชันพัฒนา เปิด Settings → Speech recognition เพื่อติดตั้ง Whisper Small แล้วลองถอดคลิปสั้นด้วย Test transcription">These steps apply to the development version. Install Whisper Small in Settings → Speech recognition, then run Test transcription with a short clip.</p>
+        <p data-th="เปิด Settings → Speech recognition เพื่อติดตั้ง Whisper Small แล้วลองถอดคลิปสั้นด้วย Test transcription">Install Whisper Small in Settings → Speech recognition, then run Test transcription with a short clip.</p>
         <ol>
           <li data-th="ใน Meetings เลือก Mandarin (Whisper Small) แล้วอัดหรือนำเข้าไฟล์ หากไฟล์มีหลายภาษา ให้ลอง Detect automatically (Whisper Small) แล้วตรวจทั้งสองภาษาจากเสียงต้นฉบับ">In Meetings, select Mandarin (Whisper Small) and record or import a file. For mixed-language recordings, try Detect automatically (Whisper Small) and verify both languages against the audio.</li>
           <li data-th="เลือกจีนตัวย่อ จีนตัวเต็ม ไทย หรืออังกฤษสำหรับคำแปลและสรุป ตรวจบทถอดและคำอ้างอิงก่อนบันทึกหรือส่งออก">Choose Simplified Chinese, Traditional Chinese, Thai, or English for translation and summary. Review the transcript and source quotes before saving or exporting.</li>
@@ -96,14 +98,14 @@ bash macos/install.sh</code></pre>
       </section>
       <section id="appearance">
         <h2 data-th="ธีมและสีหลัก">Theme and primary color</h2>
-        <p data-th="ในซอร์สเวอร์ชันพัฒนา เปิด Settings → Appearance เลือกตามระบบ มืด หรือสว่าง และเลือกสีหลักได้ เลือก Restore Sinwa green เพื่อกลับไปใช้สีเขียวเดิม">In the development version, open Settings → Appearance to choose System, Dark, or Light and set a primary color. Choose Restore Sinwa green to return to the original accent.</p>
+        <p data-th="เปิด Settings → Appearance เลือกตามระบบ มืด หรือสว่าง และเลือกสีหลักได้ เลือก Restore Sinwa green เพื่อกลับไปใช้สีเขียวเดิม">Open Settings → Appearance to choose System, Dark, or Light and set a primary color. Choose Restore Sinwa green to return to the original accent.</p>
       </section>
       <section id="text-models">
         <h2 data-th="ตั้งค่าเกลา แปล และสรุป">Set up text models</h2>
         <ol>
           <li data-th="สำหรับ Ollama ให้เปิด Ollama บนเครื่อง ดาวน์โหลดโมเดลสำหรับสร้างข้อความ แล้วไปที่ Settings → Text models เลือก Local Ollama กด Load models และเลือกโมเดล">For Ollama, start the local app and download a text generation model. Under Settings → Text models, choose Local Ollama, select Load models, then choose a model.</li>
           <li data-th="Test connection ใช้ตรวจว่าติดต่อผู้ให้บริการและพบโมเดล กด Test translation เพื่อทดสอบคำแปลตัวอย่างจริงก่อนใช้ข้อความของคุณ">Test connection checks service or model access. Test translation runs a sample request so you can verify that the model returns text.</li>
-          <li data-th="สำหรับ OpenAI หรือ OpenRouter ให้กรอก API key ของผู้ให้บริการ แล้วเลือกโมเดล กด Save for this app session เพื่อใช้คีย์ต่อเมื่อสลับผู้ให้บริการหรือเปิดหน้าต่างใหม่ในแอปรอบเดิม ถ้าระบบรองรับ ให้เลือกจำคีย์บนเครื่องเพื่อเก็บในที่เก็บข้อมูลรับรองของระบบ แอปจะขอให้ยืนยันก่อนส่งข้อความ">For OpenAI or OpenRouter, enter your API key and select a model. In the development version, use Save for this app session to keep the key while switching providers or reopening the window. Turn on Remember on this device to save the key in the system credential store when available. The app asks you to confirm before sending text.</li>
+          <li data-th="สำหรับ OpenAI หรือ OpenRouter ให้กรอก API key ของผู้ให้บริการ แล้วเลือกโมเดล กด Save for this app session เพื่อใช้คีย์ต่อเมื่อสลับผู้ให้บริการหรือเปิดหน้าต่างใหม่ในแอปรอบเดิม ถ้าระบบรองรับ ให้เลือกจำคีย์บนเครื่องเพื่อเก็บในที่เก็บข้อมูลรับรองของระบบ แอปจะขอให้ยืนยันก่อนส่งข้อความ">For OpenAI or OpenRouter, enter your API key and select a model. Use Save for this app session to keep the key while switching providers or reopening the window. Turn on Remember on this device to save the key in the system credential store when available. The app asks you to confirm before sending text.</li>
         </ol>
       </section>
       <section id="checks">

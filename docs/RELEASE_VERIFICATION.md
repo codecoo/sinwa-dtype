@@ -1,5 +1,11 @@
 # Release verification
 
+## 0.1.20 Preview
+
+The Windows x64 test installer built from `7dca6d5` passed clean installation, application startup, UTF-8 transcription, and SHA-256 comparison for all 446 inventoried FFmpeg and Qt binaries. The build ran 82 unit tests and 29 Chromium scenarios, including the welcome screen, recording modes, and the word count. The macOS source installer passed launch, offline Paxa transcription, and Keychain tests on Intel and Apple Silicon.
+
+The Preview is a GitHub release draft. Public Windows redistribution still needs complete corresponding source and third-party notices for the bundled FFmpeg and Qt/Chromium builds. [Windows CI](https://github.com/codecoo/sinwa-dtype/actions/runs/49698715748) · [macOS CI](https://github.com/codecoo/sinwa-dtype/actions/runs/49698715763) · [Draft assembly and checksum verification](https://github.com/codecoo/sinwa-dtype/actions/runs/49700924073)
+
 ## 0.1.19 Preview review
 
 The review follows the Windows and macOS startup paths, the loopback request boundary, file decoding and cancellation, cache lifetime, text-provider consent, and installers. The Windows Preview uses the signed-in GitHub Actions download. Public distribution remains subject to the outstanding source and license evidence below.

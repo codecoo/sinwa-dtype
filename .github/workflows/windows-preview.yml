@@ -19,6 +19,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check release documentation
+        run: python scripts/check_release_docs.py
       - name: Verify global shortcut and non-activating recording controls
         run: python tests/windows_focus.py
   windows:

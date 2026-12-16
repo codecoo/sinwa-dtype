@@ -1,4 +1,4 @@
-# Install Sinwa Dtype on Mac
+# Sinwa Dtype 0.1.20 · macOS Preview
 
 The desktop preview supports macOS 14 Sonoma or later. Both Apple Silicon and Intel use Paxa PoopeyASR int8 for dictation and file transcription. Apple Silicon also includes pyannote Community-1 for automatic speaker identification.
 
@@ -16,7 +16,7 @@ For optional file transcription engines, open **Settings → Speech recognition*
 
 ## Microphone and meetings
 
-Open **Sinwa Dtype** in Finder and allow microphone access when macOS asks. If access was denied, check **System Settings → Privacy & Security → Microphone** and reopen the app. Dictation and meetings can record from the selected microphone. The keyboard shortcut **Option + Shift + D** is active while Sinwa is focused. In the current source, use **Hold to talk** or **Start / Stop** in Dictation. Windows global hotkeys, the tray and Windows system-output capture are platform-specific.
+Open **Sinwa Dtype** in Finder and allow microphone access when macOS asks. If access was denied, check **System Settings → Privacy & Security → Microphone** and reopen the app. Dictation and meetings can record from the selected microphone. The welcome screen in **Dictation** shows **Option + Shift + D**, instructions for **Hold to talk** or **Start / Stop**, and the word count for the current transcript. The shortcut works while Sinwa is focused.
 
 On Intel, meeting transcription, manual speaker labels and summaries are available. Automatic speaker identification is currently included in the Apple Silicon installation.
 

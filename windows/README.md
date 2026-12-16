@@ -2,8 +2,12 @@
 
 Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Windows 11 แบบ 64-bit รุ่นนี้ติดตั้งเฉพาะแอปเดสก์ท็อป
 
+**0.1.20 Preview สำหรับทดสอบ** ดาวน์โหลด ZIP ของตัวติดตั้งและไฟล์หลักฐานแยกกัน แตกไฟล์ แล้วตรวจ SHA-256 ของ `SinwaDtype-0.1.20-windows-x64-offline-setup.exe` เทียบกับ `SHA256SUMS.txt` จากบิวด์เดียวกัน รุ่นเผยแพร่สาธารณะล่าสุดคือ 0.1.17 [ตัวติดตั้งทดสอบ](https://github.com/codecoo/sinwa-dtype/actions/runs/49698715748/artifacts/16954267920) · [ไฟล์หลักฐานและ SHA-256](https://github.com/codecoo/sinwa-dtype/actions/runs/49698715748/artifacts/16954332854) · [รีลีสสาธารณะ](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
+
 - **x64 Offline Setup** ลง Python 3.12 x64 พร้อม Tk, FFmpeg, PyTorch CPU, ไลบรารีเสียงและโมเดล Paxa กับ pyannote Community-1 ไว้ในแอป เปิด **Sinwa Dtype Preview → Start** จากเมนู Start หลังติดตั้ง หากต้องการตรวจว่า Python, FFmpeg และโมเดลทั้งสองโหลดได้ ให้เลือก **Check Setup**
 - ติดตั้งแล้วใช้ dictation และประชุมออฟไลน์ได้ทันที เลือกโมเดลแปลและสรุปใน Settings ได้ทั้ง Ollama ในเครื่องและผู้ให้บริการ API
+- เปิดแอปแล้วจะเข้าหน้า **Dictation** ซึ่งแสดงคีย์ลัด โหมด **Hold to talk** หรือ **Start / Stop** และจำนวนคำในข้อความปัจจุบัน
+- ใน **Meetings** เลือก **Include Windows output audio from all apps** เพื่ออัดเสียงระบบ เมื่อรวมแทร็กสำเร็จให้ใช้ **Save an individual track → Microphone** และ **Save Windows audio track** เพื่อเก็บเสียงแยก หากแอปแจ้งว่าเสียงระบบเงียบ ให้ตรวจว่าโปรแกรมประชุมส่งเสียงออกอุปกรณ์เริ่มต้นของ Windows
 
 
 ### ทดสอบบนเครื่องจริง

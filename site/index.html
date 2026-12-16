@@ -29,13 +29,13 @@
   <main id="main">
     <section class="hero shell" aria-labelledby="hero-title">
       <div>
-        <h1 id="hero-title"><span data-th="พูดเป็นข้อความ">Turn speech</span> <em data-th="ในเครื่องคุณ">into text.</em></h1>
+        <h1 id="hero-title"><span data-th="พูดอย่างที่คิด">Speak your mind.</span> <em data-th="เห็นเป็นข้อความ">See it take shape.</em></h1>
         <p class="lead" data-th="พิมพ์ด้วยเสียงไทยและอังกฤษ เกลาข้อความ แปลภาษา หรือถอดเสียงประชุมเป็นข้อความที่ย้อนฟังและแก้ไขได้">Dictate in Thai and English, polish or translate your words, and review timestamped meeting transcripts. Speech recognition runs on your device.</p>
         <div class="hero-actions">
           <a class="button" href="#download" data-th="เลือกตัวติดตั้ง">Choose your installer</a>
           <a class="button button-outline" href="guide.html" data-th="อ่านคู่มือใช้งาน">Read the guide</a>
         </div>
-        <p class="hero-detail" data-th="พรีวิวสำหรับ Windows x64 และ macOS 14+">Preview for Windows x64 and macOS 14+</p>
+        <p class="hero-detail"><strong data-release-preview>0.1.20 Preview</strong> · <span data-th="รุ่นสำหรับทดสอบบน Windows x64 และ macOS 14+">Test version for Windows x64 and macOS 14+</span></p>
       </div>
 
       <figure class="hero-visual" aria-label="Sinwa Dtype screens" data-th-aria="หน้าจอ Sinwa Dtype">
@@ -44,12 +44,12 @@
           <button type="button" id="tab-meeting" role="tab" aria-selected="false" aria-controls="demo-meeting" tabindex="-1" data-th="ประชุม">Meetings</button>
         </div>
         <div class="demo-panel" id="demo-dictation" role="tabpanel" aria-labelledby="tab-dictation">
-          <img src="assets/app-dictation.webp" alt="Dictation controls, transcript editor, and English translation in Sinwa Dtype" data-th-alt="หน้าพิมพ์ด้วยเสียงพร้อมบทถอดภาษาไทยและคำแปลภาษาอังกฤษ" width="1300" height="900">
+          <img src="assets/app-welcome.webp" alt="Dictation welcome screen with its shortcut, word count, and mic button" data-th-alt="หน้าเปิด Dictation พร้อมคีย์ลัด จำนวนคำ และปุ่มไมโครโฟน" width="1080" height="760">
         </div>
         <div class="demo-panel" id="demo-meeting" role="tabpanel" aria-labelledby="tab-meeting" hidden>
           <img src="assets/app-meetings.webp" alt="Meeting transcript with timestamps and editable speaker labels" data-th-alt="บทถอดประชุมพร้อมเวลาและช่องแก้ชื่อผู้พูด" width="1300" height="900" loading="lazy">
         </div>
-        <figcaption data-th="ภาพจากซอร์สปัจจุบัน ใช้เสียงและข้อความตัวอย่าง">Current source build shown with sample audio and text.</figcaption>
+        <figcaption data-th="หน้าเปิด Dictation และตัวอย่างหน้าทบทวนการประชุม">Dictation welcome screen and a sample meeting review.</figcaption>
       </figure>
     </section>
 
@@ -78,7 +78,10 @@
         <article>
           <h3>Windows x64</h3>
           <p data-th="Windows 10 รุ่น 1809 ขึ้นไป หรือ Windows 11 ตัวติดตั้งออฟไลน์รวม Python, FFmpeg และโมเดลถอดเสียง">Windows 10 1809 or later, or Windows 11. The offline installer includes Python, FFmpeg, and speech models.</p>
-          <a class="button" href="https://github.com/codecoo/sinwa-dtype/releases" data-th="ดาวน์โหลด Windows Preview">Download Windows Preview</a>
+          <a class="button" href="https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1" data-th="ดาวน์โหลด 0.1.17 รุ่นเผยแพร่สาธารณะ">Download public Preview 0.1.17</a>
+          <p><a href="https://github.com/codecoo/sinwa-dtype/actions/runs/49698715748/artifacts/16954267920" data-th="ดาวน์โหลดชุดทดสอบล่าสุดผ่าน GitHub Actions">Download the latest test build on GitHub Actions</a></p>
+          <p data-th="ลงชื่อเข้า GitHub เพื่อดาวน์โหลดชุดทดสอบ ตรวจไฟล์ด้วย SHA-256 จากบิวด์เดียวกัน">Sign in to GitHub for the test download. Verify it with the SHA-256 from the same build.</p>
+          <a href="https://github.com/codecoo/sinwa-dtype/actions/runs/49698715748/artifacts/16954332854" data-th="ไฟล์หลักฐานและ SHA-256 ของชุดทดสอบ">Test build evidence and SHA-256</a>
         </article>
         <article>
           <h3>macOS 14+</h3>
@@ -86,7 +89,7 @@
           <a class="button button-outline" href="guide.html#macos" data-th="ติดตั้งบน Mac">Install on Mac</a>
         </article>
       </div>
-      <p class="version-note" data-th="ตั้งแต่ 0.1.17 Preview เลือก OpenThai 2.1 Offline เพื่อถอดไฟล์และเสียงประชุมบนเครื่องได้">Starting with 0.1.17 Preview, you can use OpenThai 2.1 Offline to transcribe files and meeting recordings on your device.</p>
+      <p class="version-note" data-th="ชุดทดสอบล่าสุดเพิ่มหน้าเปิด Dictation พร้อมคีย์ลัด โหมดอัด และจำนวนคำในข้อความปัจจุบัน">The current test build opens to Dictation with the active shortcut, recording mode, and current transcript word count.</p>
       <a href="guide.html#speech-models" data-th="วิธีตั้งค่า OpenThai 2.1">Set up OpenThai 2.1</a>
     </section>
   </main>

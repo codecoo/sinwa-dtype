@@ -6,24 +6,22 @@
 
 [Product website](https://codecoo.github.io/sinwa-dtype/) · [Windows downloads](https://github.com/codecoo/sinwa-dtype/releases) · [macOS install](macos/README.md) · [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html) · [Report an issue](https://github.com/codecoo/sinwa-dtype/issues)
 
-![Sinwa Dtype Dictation with Thai transcript and English translation](site/assets/app-dictation.webp)
+![Sinwa Dtype Dictation welcome screen showing the shortcut and word count](site/assets/app-welcome.webp)
 
-*Current source with sample text. See the [meeting workspace](site/assets/app-meetings.webp) or the [confirmation before sending text](site/assets/app-consent.webp).*
+## 0.1.20 Preview
+
+**Speak your mind. See it take shape.** Sinwa opens to Dictation with your configured shortcut, instructions for the selected recording mode, and a word count for the current transcript. The welcome screen is available in English, Thai, and Simplified Chinese.
+
+On Windows, Meetings warns when the system track is silent and lets you save the microphone and system tracks separately after a successful mix. The Intel Mac source installer provisions Python 3.12 and PyTorch 2.15.0. [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html) · [Preview test results](docs/RELEASE_VERIFICATION.md)
+
+**Windows downloads.** The 0.1.20 x64 installer is a test build in GitHub Actions. The latest public Windows Preview is 0.1.17. Match the installer and SHA-256 file from the same build before installing. [0.1.20 test installer](https://github.com/codecoo/sinwa-dtype/actions/runs/49698715748/artifacts/16954267920) · [0.1.20 build checksum](https://github.com/codecoo/sinwa-dtype/actions/runs/49698715748/artifacts/16954332854) · [0.1.17 public release](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
 
 ## Get started
 
 | Platform | Installation | What to expect |
 |---|---|---|
 | Windows x64 | [Windows guide](windows/README.md) | Windows 10 1809 or later, or Windows 11. The offline setup includes Python, FFmpeg, Paxa int8, and pyannote. |
-| Mac | [macOS guide](macos/README.md) | macOS 14 or later with native Python 3.12. The source installer creates an app for Apple Silicon or Intel. Automatic speaker identification is available on Apple Silicon. |
-
-**0.1.17 Preview** adds optional OpenThai 2.1 Offline transcription for files and meetings. Find the Windows x64 installer and SHA-256 checksum under [GitHub Releases](https://github.com/codecoo/sinwa-dtype/releases). macOS installation uses the source installer.
-
-**0.1.18 Preview** adds optional Mandarin transcription with Whisper Small, a meeting import queue and editable notes with links to transcript excerpts, and settings for appearance and provider credentials. Speaker labels use the combined overlap of each speaker's turns. [Preview validation](docs/UI_RELEASE_VALIDATION.md)
-
-**0.1.19 Preview** updates upload cancellation, processing status, and transcript-cache controls. The media reader accepts local audio and video containers and limits decoded audio before starting speech recognition. [Release verification](docs/RELEASE_VERIFICATION.md)
-
-**0.1.20 Preview** opens with a Dictation welcome screen in English, Thai, and Simplified Chinese. It shows your configured shortcut, the active recording mode, and the word count for the current transcript.
+| Mac | [macOS guide](macos/README.md) | macOS 14 or later. Install Python 3.12 first on Apple Silicon. The Intel source installer provisions its own Python. Automatic speaker identification is available on Apple Silicon. |
 
 ## Everyday workflows
 
@@ -32,7 +30,7 @@
 - **Polish, translate, and summarize.** Pick Ollama or connect OpenAI or OpenRouter under **Settings → Text models**. **Test translation** checks sample output before you use your own text.
 - **Tune recognition.** Start with Paxa int8. Windows Dictation can trim non-speech at the edges and reduce background audio during long pauses while preserving the timing. For file transcription, test installed alternatives in **Settings → Speech recognition**.
 
-### Mandarin in 0.1.18 Preview
+### Mandarin transcription
 
 Install **Whisper Small** under **Settings → Speech recognition**. In **Meetings**, choose **Mandarin (Whisper Small)** or **Detect automatically (Whisper Small)**. In **Dictation**, choose **Mandarin (Whisper Small)** in the in-app speech selector and use the mic button. The transcript appears after recording stops. For other imported audio, select Whisper Small and Chinese under **Settings → Speech recognition**.
 
@@ -111,6 +109,8 @@ python tests/smoke.py
 ```
 
 The browser suite uses real FFmpeg with test speech providers. Set `CHROMIUM_PATH` to reuse a local Chromium installation. See [E2E results](docs/SPEAKLY_E2E_REPORT.md) for real-model checks and remaining Windows checks.
+
+Before building a release, update the versioned guides and release notes and run `python scripts/check_release_docs.py`. [Release checklist](RELEASE_READINESS.md#เอกสารก่อนบิวด์รีลีส)
 
 ## License
 
