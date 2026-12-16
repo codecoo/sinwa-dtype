@@ -167,7 +167,40 @@ label { display: block; font-weight: 650; margin-bottom: var(--space-1); }
 }
 .mic:hover:not(:disabled) { background: #dcf5ca; }
 .mic svg { width: 30px; height: 30px; }
-.dictation-header { align-items: end; }
+.dictation-welcome {
+  padding: clamp(22px, 4.5vw, 52px) clamp(20px, 5vw, 56px);
+  margin-bottom: var(--space-4);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.welcome-title {
+  font-size: clamp(2rem, 7.6vw, 5.5rem);
+  line-height: 1.07;
+  letter-spacing: -.055em;
+  overflow-wrap: anywhere;
+}
+.welcome-title span { display: block; }
+.welcome-title span + span { color: var(--primary); }
+:lang(th) .welcome-title, :lang(zh-Hans) .welcome-title {
+  font-size: clamp(2rem, 6.8vw, 4.65rem);
+  line-height: 1.28;
+  letter-spacing: 0;
+}
+.welcome-details {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: var(--space-4) clamp(24px, 5vw, 68px);
+  margin-top: clamp(18px, 3.2vw, 36px);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.welcome-label { margin: 0 0 var(--space-2); color: var(--muted); font-size: .82rem; font-weight: 650; }
+.welcome-details kbd { display: inline-block; }
+.welcome-hint { margin: var(--space-2) 0 0; color: var(--muted); font-size: .88rem; }
+.welcome-count { display: block; font-size: 1.65rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
 #dictation-capture {
   grid-template-columns: auto minmax(0, 1fr) minmax(64px, 120px) auto;
   min-height: 140px;

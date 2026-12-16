@@ -1,4 +1,10 @@
 export const simplifiedChinese = {
+  "Speak your mind.": "畅所欲言，",
+  "See it take shape.": "出口成文。",
+  "Dictation shortcut": "听写快捷键",
+  "Hold to speak. Release to transcribe.": "按住说话，松开转录。",
+  "Press to start. Press again to transcribe.": "按下开始，再按一次转录。",
+  "Words in this transcript": "当前转录的词数",
   "Float captions in app": "在应用内浮动显示字幕",
   "Caption display": "字幕显示",
   "Original and translation": "原文和译文",

@@ -23,6 +23,8 @@
 
 **0.1.19 Preview** updates upload cancellation, processing status, and transcript-cache controls. The media reader accepts local audio and video containers and limits decoded audio before starting speech recognition. [Release verification](docs/RELEASE_VERIFICATION.md)
 
+**0.1.20 Preview** opens with a Dictation welcome screen in English, Thai, and Simplified Chinese. It shows your configured shortcut, the active recording mode, and the word count for the current transcript.
+
 ## Everyday workflows
 
 - **Dictate.** Hold the mic button to talk, then release it to finish. Select **Start / Stop** if you prefer a toggle. The current Windows source also supports **Ctrl+Alt+D** across apps and **Ctrl+Alt+Esc** to cancel.

@@ -1,6 +1,12 @@
 import { simplifiedChinese } from './language-zh.js';
 
 const thai = {
+  "Speak your mind.": "พูดอย่างที่คิด",
+  "See it take shape.": "เห็นเป็นข้อความ",
+  "Dictation shortcut": "คีย์ลัดพิมพ์ด้วยเสียง",
+  "Hold to speak. Release to transcribe.": "กดค้างเพื่อพูด ปล่อยเพื่อถอดเป็นข้อความ",
+  "Press to start. Press again to transcribe.": "กดเพื่อเริ่มพูด กดอีกครั้งเพื่อถอดเป็นข้อความ",
+  "Words in this transcript": "จำนวนคำในข้อความนี้",
   "Float captions in app": "ลอยคำบรรยายในแอป",
   "Caption display": "รูปแบบคำบรรยาย",
   "Original and translation": "ต้นฉบับและคำแปล",

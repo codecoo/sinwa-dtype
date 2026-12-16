@@ -284,10 +284,27 @@ function clearDictationTranslation() {
 
 function clearDictationTransforms() {
   dictationRevision++;
+  updateDictationWordCount();
   clearDictationTranslation();
   $('polished').hidden = $('polished-label').hidden = true;
   $('polished').value = '';
   if (!textJob) $('dictation-text-status').hidden = true;
+}
+
+const dictationWords = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, {granularity: 'word'}) : null;
+let dictationWordCount = 0;
+
+function updateDictationWordCount() {
+  const text = $('dictated').value;
+  if (dictationWords) {
+    dictationWordCount = 0;
+    for (const part of dictationWords.segment(text)) {
+      if (part.isWordLike) dictationWordCount++;
+    }
+  } else {
+    dictationWordCount = text.match(/[\p{L}\p{N}\p{M}]+/gu)?.length ?? 0;
+  }
+  setText('dictation-word-count', dictationWordCount.toLocaleString(interfaceLanguage.value));
 }
 
 function showDictation(data) {
@@ -1789,6 +1806,8 @@ for (const view of ['dictation', 'meeting']) {
 
 function setDictationMode(mode) {
   dictationMode = mode === 'toggle' ? 'toggle' : 'hold';
+  $('welcome-hold').hidden = dictationMode !== 'hold';
+  $('welcome-toggle').hidden = dictationMode !== 'toggle';
   $('dictation-mode').value = $('shortcut-activation').value = dictationMode;
   setMicControl(nativeActive || Boolean(capture && !capture.meeting));
 }
@@ -3024,6 +3043,7 @@ $('cancel-text').onclick = async () => {
 
 interfaceLanguage.addEventListener('change', () => {
   localStorage.setItem('sinwa-interface-language', applyLanguage(interfaceLanguage.value));
+  setText('dictation-word-count', dictationWordCount.toLocaleString(interfaceLanguage.value));
   if (native) void desktopCommand('settings', {interface_language: interfaceLanguage.value});
   if (!$('clips').hidden) void renderClips();
   renderActivity();

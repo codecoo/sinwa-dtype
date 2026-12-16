@@ -53,7 +53,24 @@
     </div>
     <p id="status" role="status" aria-live="polite"></p>
     <section id="dictation" class="panel">
-      <header class="page-header dictation-header"><div><h1><span data-i18n="Dictation">Dictation</span></h1><p><span data-i18n="Record speech on your device.">Record speech on your device.</span></p></div><kbd id="shortcut">Alt + Shift + D</kbd></header>
+      <header class="dictation-welcome">
+        <h1 class="welcome-title">
+          <span data-i18n="Speak your mind.">Speak your mind.</span>
+          <span data-i18n="See it take shape.">See it take shape.</span>
+        </h1>
+        <div class="welcome-details">
+          <div>
+            <p class="welcome-label" data-i18n="Dictation shortcut">Dictation shortcut</p>
+            <kbd id="shortcut">Alt + Shift + D</kbd>
+            <p class="welcome-hint" id="welcome-hold" data-i18n="Hold to speak. Release to transcribe.">Hold to speak. Release to transcribe.</p>
+            <p class="welcome-hint" id="welcome-toggle" data-i18n="Press to start. Press again to transcribe." hidden>Press to start. Press again to transcribe.</p>
+          </div>
+          <div>
+            <p class="welcome-label" data-i18n="Words in this transcript">Words in this transcript</p>
+            <span class="welcome-count" id="dictation-word-count">0</span>
+          </div>
+        </div>
+      </header>
       <div class="capture" id="dictation-capture">
         <button id="mic" type="button" class="mic" aria-label="Hold to talk" data-i18n-aria-label="Hold to talk"><svg aria-hidden="true"><use href="#i-mic"/></svg></button>
         <div class="capture-copy">
