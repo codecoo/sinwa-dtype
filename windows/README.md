@@ -2,7 +2,7 @@
 
 Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Windows 11 แบบ 64-bit รุ่นนี้ติดตั้งเฉพาะแอปเดสก์ท็อป
 
-**0.1.21 Preview สำหรับทดสอบ** ดาวน์โหลด ZIP ของตัวติดตั้งและไฟล์หลักฐานแยกกัน แตกไฟล์ แล้วตรวจ SHA-256 ของ `SinwaDtype-0.1.21-windows-x64-offline-setup.exe` เทียบกับ `SHA256SUMS.txt` จากบิวด์เดียวกัน รุ่นเผยแพร่สาธารณะล่าสุดคือ 0.1.17 [ตัวติดตั้งทดสอบ](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.21-preview) · [ไฟล์หลักฐานและ SHA-256](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.21-preview) · [รีลีสสาธารณะ](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
+**0.1.21 Preview สำหรับทดสอบ** ดาวน์โหลด ZIP ของตัวติดตั้งและไฟล์หลักฐานแยกกัน แตกไฟล์ แล้วตรวจ SHA-256 ของ `SinwaDtype-0.1.21-windows-x64-offline-setup.exe` เทียบกับ `SHA256SUMS.txt` จากบิวด์เดียวกัน รุ่นเผยแพร่สาธารณะล่าสุดคือ 0.1.17 [ตัวติดตั้งทดสอบ](https://github.com/codecoo/sinwa-dtype/actions/runs/49812764745/artifacts/17009671118) · [ไฟล์หลักฐานและ SHA-256](https://github.com/codecoo/sinwa-dtype/actions/runs/49812764745/artifacts/17009626252) · [รีลีสสาธารณะ](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
 
 **บันทึกประชุมใน 0.1.21** เมื่อพบ Teams หรือ Google Meet ให้กดเริ่มบันทึกที่ป๊อปอัป หรือเลือก Meetings → New note เลือกเสียงแชร์หรือเสียง Windows จากทุกแอปเพิ่มจากไมค์ได้หนึ่งแหล่ง บันทึกภาพได้แยกต่างหาก เมื่อเลือกแชร์ให้ยืนยันในหน้าต่างแอป ถ้าไม่ได้เสียงจากหน้าจอ ให้เลือกเสียง Windows เอง ระวังเสียงจากแอปอื่นและขอความยินยอมก่อนอัด
 

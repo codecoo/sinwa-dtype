@@ -2,9 +2,13 @@
 
 ## 0.1.21 Preview
 
-The meeting library, prompt, source chooser and editable Notes and Transcript tabs are covered by 83 Python tests and 30 browser scenarios on Linux. The Qt WebEngine test exercises real pointer events, polling and share cancellation with simulated desktop state. A separate virtual display test received a video track. Actual two-party Teams and Meet calls, microphone and system loopback on physical Windows hardware, and macOS privacy prompts still need device-level testing.
+[Windows x64](https://github.com/codecoo/sinwa-dtype/actions/runs/49812764745) built from `ff63662` passed the Win32 focus and meeting prompt tests, the Qt WebEngine source chooser and cancellation test, the dependency advisory check, and a clean install with native binary verification and offline Thai transcription. [Installer ZIP](https://github.com/codecoo/sinwa-dtype/actions/runs/49812764745/artifacts/17009671118) · [Evidence and SHA-256](https://github.com/codecoo/sinwa-dtype/actions/runs/49812764745/artifacts/17009626252). Sign in to GitHub to download both. The Windows build is for testing while the source and notice requirements below are outstanding.
 
-The Windows test build remains a draft pending the source and notice requirements below. Use the installer and SHA-256 from a single successful [Windows run](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.21-preview).
+The macOS Intel job passed. The Apple Silicon job was cancelled. [macOS results](https://github.com/codecoo/sinwa-dtype/actions/runs/49812764954) · [Ollama text workflow](https://github.com/codecoo/sinwa-dtype/actions/runs/49812764869)
+
+The Linux test run covered 83 Python tests and 30 browser scenarios. The Qt test clicked recording sources and labels, waited for desktop state updates and cancelled the picker. A separate isolated display supplied a video track. The browser test covers missing shared audio, failed note recovery, retry, edits and reopening from the import queue. A 5.2-second synthetic Thai recording passed through Paxa int8 and pyannote offline. The single speaker label matched the sample, but the product name was mistranscribed. Actual two-party Teams and Meet calls, microphone and loopback on physical Windows hardware, macOS privacy prompts and overlapping speech still need device testing.
+
+[Thai video and English subtitles](https://codecoo.github.io/sinwa-dtype/#video) · 56 seconds, 1080 × 1920, 30 fps, H.264 and AAC. The instrumental track matches the previous music-only edit. The site checks covered Thai and English at 320, 390, 768 and 1280 pixels, playback, seeking, subtitle cues and the downloaded MP4.
 
 ## 0.1.20 Preview
 
