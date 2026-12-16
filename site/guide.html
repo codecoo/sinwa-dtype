@@ -67,7 +67,9 @@ bash macos/install.sh</code></pre>
         <details open><summary data-th="เริ่มจากป๊อปอัปหรือโน้ตใหม่">Start from the prompt or a new note</summary>
           <p data-th="ขอความยินยอมก่อนบันทึก การพบหน้าต่างอาจเกิดขึ้นก่อนเข้าร่วมสาย ปิดคำชวนได้โดยไม่เริ่มอัด">Get permission before recording. A visible meeting window can trigger a prompt before you join. Dismissing it does not start recording.</p>
           <p data-th="เมื่อพบหน้าต่าง Teams หรือ Meet ให้กดเริ่มบันทึกที่ป๊อปอัป หรือเปิด Meetings แล้วเลือกโน้ตใหม่หรือนำเข้าไฟล์ เมื่อเปิดบันทึกประวัติอัตโนมัติ การหยุดอัดจะสร้างโน้ตก่อนถอดเสียง เปิดโน้ตเพื่อแก้บทถอด ชื่อผู้พูด หรือบทสรุป กดลองใหม่ได้ถ้าไฟล์เสียงกู้คืนยังอยู่">Choose Start recording in the Teams or Meet prompt, or open Meetings and choose New note or Import file. With automatic history enabled, stopping creates a note before transcription. Open it to edit speaker names, the transcript or summary. Retry is available when the recording’s recovery audio is present.</p>
+          <img src="assets/meeting-prompt.jpg" alt="Meeting detected prompt with Start recording and Dismiss" data-th-alt="ป๊อปอัปเมื่อตรวจพบการประชุมพร้อมปุ่มเริ่มบันทึกและปิด" loading="lazy">
           <p data-th="ที่โน้ตใหม่ เลือกเสียงเสริมได้หนึ่งแหล่งระหว่างเสียงที่แชร์กับเสียงจากทุกแอปบน Windows เลือกบันทึกภาพหน้าจอแยกได้ กดเริ่มในแอปเพื่อเลือกหน้าจอ ถ้าตัวเลือกแชร์ไม่มีเสียง ให้เลือกเสียง Windows เอง หรือเอาเครื่องหมายถูกออกเพื่อใช้เฉพาะไมค์">In New note, choose shared audio or Windows output from all apps. Select screen video independently. Start in the app to choose a screen. If the picker provides no audio, select Windows output explicitly or deselect shared audio to use the microphone alone.</p>
+          <img src="assets/meeting-sources.png" alt="Shared audio and video selected, Windows output off" data-th-alt="เลือกเสียงแชร์และภาพหน้าจอ ปิดเสียง Windows จากทุกแอป" loading="lazy">
         </details>
         <ol>
           <li data-th="เปิด Meetings แล้วเลือกแหล่งเสียง สำหรับ Teams, Zoom หรือ Google Meet บน Windows ให้เพิ่มเสียงออกจาก Windows หรือแชร์แท็บพร้อมเสียงก่อนกดอัด">In Meetings, choose an audio source. For Teams, Zoom, or Google Meet on Windows, add Windows output audio or share a tab with audio before recording.</li>
@@ -79,6 +81,12 @@ bash macos/install.sh</code></pre>
         <h3 data-th="เปิดโน้ตย้อนหลัง">Find a saved meeting</h3>
         <p data-th="ค้นด้วยชื่อหรือแอปที่ใช้ประชุม ปักธงรายการสำคัญ เปิดแท็บบทถอดเพื่อแก้ชื่อและข้อความ หรือเปิดแท็บบันทึกเพื่อจดเพิ่ม ตรวจมติและงานจากต้นฉบับก่อนส่งออก">Search by title or meeting app and flag important notes. Edit speakers and text in Transcript. In Notes, add your own points and check decisions and tasks against the original before exporting.</p>
         <img src="assets/meeting-notes.webp" alt="Editable summary and personal notes" data-th-alt="บทสรุปที่แก้ไขได้และสิ่งที่จดเอง" loading="lazy">
+        <details>
+          <summary data-th="วิธีแก้ชื่อผู้พูดและข้อความ">Edit a speaker or a line of text</summary>
+          <p data-th="เลือกแท็บบทถอด พิมพ์ชื่อใหม่ในช่องผู้พูด ปิดการเปลี่ยนชื่อที่ตรงกันพร้อมกันถ้าต้องการแก้เฉพาะช่วงเดียว กดเวลาเพื่อฟังเสียงเมื่อมีไฟล์แนบ">In Transcript, type a name in the speaker field. Turn off grouped renaming to change one segment only. Choose a timestamp to listen when the recording is available.</p>
+          <img src="assets/meeting-transcript.webp" alt="Timestamped speaker turns with editable text" data-th-alt="แก้ผู้พูดและบทถอดทีละช่วงเวลา" loading="lazy">
+        </details>
+        <p data-th="ย้ายประวัติผ่าน ตัวเลือกคลัง → ส่งออกประวัติ หรือนำเข้าประวัติ ไฟล์ JSON เก็บข้อความและข้อมูลการประชุม ให้ดาวน์โหลดเสียงแยกต่างหาก">Use Library options to export or import meeting history as JSON. Save audio separately.</p>
         <h3 data-th="นำเข้าไฟล์และตรวจทาน">Import and review</h3>
         <ul>
           <li data-th="ลากไฟล์เสียงหรือวิดีโอลงช่องนำเข้า เลือกหลายไฟล์แล้วกดถอดเสียง แอปจะแสดงสถานะแยกแต่ละไฟล์ และกด Retry เฉพาะไฟล์ที่ล้มเหลวได้">Drop or select audio and video files, then transcribe them. Status is shown per file and failed items can be retried individually.</li>

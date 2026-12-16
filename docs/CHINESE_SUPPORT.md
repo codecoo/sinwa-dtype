@@ -1,9 +1,9 @@
 # Mandarin support
 
-This guide describes the development version.
+This guide covers the 0.1.21 Preview.
 
 1. Open **Settings → Speech recognition**, select **Whisper Small**, and follow the installation instructions. Check the files and use **Test transcription** on a short Mandarin clip.
-2. In **Meetings**, choose **Mandarin (Whisper Small)**, then record or import audio. **Detect automatically (Whisper Small)** detects the input language, but mixed-language recordings need careful review. Use **Dictation → In-app speech language** to dictate Mandarin with the mic button and receive text after Stop.
+2. In **Meetings → New note** or **Meetings → Import file**, choose **Mandarin (Whisper Small)**, then record or import audio. **Detect automatically (Whisper Small)** detects the input language, but mixed-language recordings need careful review. Use **Dictation → In-app speech language** to dictate Mandarin with the mic button and receive text after Stop.
 3. Edit the original transcript alongside its translation. Select Simplified Chinese, Traditional Chinese, Thai, or English for translation and summary. Check summary items against their timestamped source quotes before saving to history or exporting.
 4. Choose **简体中文** under **Interface language** to use the Simplified Chinese interface. Speech language and output script are independent of this setting.
 
@@ -11,7 +11,7 @@ Paxa int8 remains the bundled default for Thai and English. Mandarin uses an opt
 
 ## Validation
 
-The Python suite passed 66 tests. The Chromium E2E suite passed 23 scenarios, including missing Whisper guidance, post-stop Mandarin dictation, automatic language selection, translation, summary source links, history reload, and UTF-8 SRT export. Browser model responses are fixtures. The API tests verify text model request and response handling without contacting a live provider.
+During the original Mandarin rollout, the Python suite passed 66 tests. The Chromium E2E suite passed 23 scenarios, including missing Whisper guidance, post-stop Mandarin dictation, automatic language selection, translation, summary source links, history reload, and UTF-8 SRT export. Browser model responses are fixtures. The API tests verify text model request and response handling without contacting a live provider.
 
 The local HTTP test used real FFmpeg, Whisper Small int8, and pyannote Community-1. A 12-second WebM (AISHELL-1 test rows 0 and 5000) returned two timestamped speaker labels in 30.83 seconds. A 25-second WebM (rows 0, 3, 5000, and 5001) returned two labels in 55.59 seconds in an isolated retry after the concurrent run hit the test client's 180-second timeout. Identical requests reused the cached transcript with both labels and timestamps. This checks the pipeline with two voices. Accuracy and latency need larger meeting and hardware samples.
 

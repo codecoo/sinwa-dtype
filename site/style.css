@@ -139,3 +139,7 @@ figcaption { padding: .66rem 1rem; }
   .film video { max-width:310px; justify-self:center; }
   .film h2 { max-width:none; }
 }
+.guide-content details { margin-block: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--white); }
+.guide-content summary { cursor:pointer; font-weight:700; color:var(--green); padding-block:.55rem; }
+.guide-content img { max-width:100%; margin-block:1rem; }
+.guide-content h3 { margin-top:1.5rem; }

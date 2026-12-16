@@ -9,7 +9,7 @@ def release_errors(root):
     installer = (root / "windows/SinwaDtype.iss").read_text(encoding="utf-8-sig")
     match = re.search(r'^#define\s+AppVersion\s+"(\d+\.\d+\.\d+)"\s*$', installer, re.M)
     if not match:
-        return ['windows/SinwaDtype.iss must declare AppVersion as a quoted version such as "0.1.20".']
+        return ['windows/SinwaDtype.iss must declare AppVersion as a quoted version such as "0.1.21".']
     version = match[1]
     with (root / "macos/Info.plist").open("rb") as stream:
         mac_version = plistlib.load(stream).get("CFBundleShortVersionString")
@@ -39,6 +39,28 @@ def release_errors(root):
         if (content.count("<strong data-release-preview>") != 1
                 or not re.search(rf"<strong data-release-preview>{preview}</strong>", content)):
             errors.append(f"site/{name} must show {version} Preview in its single release version label.")
+
+    site = root / "site"
+    home = (site / "index.html").read_text(encoding="utf-8") if (site / "index.html").is_file() else ""
+    demo = f"assets/sinwa-{version}-th.mp4"
+    if f'src="{demo}"' not in home or f'href="{demo}"' not in home:
+        errors.append(f"Use {demo} for both playback and download on the home page.")
+    if f'poster="assets/reel-{version}.jpg"' not in home:
+        errors.append(f"Update the demo poster for {version}.")
+    for name in ("index.html", "guide.html", "about.html"):
+        path = site / name
+        if not path.is_file():
+            continue
+        content = path.read_text(encoding="utf-8")
+        for asset in set(re.findall(r'(?:src|href|poster)="(assets/[^"]+)"', content)):
+            if not (site / asset).is_file() or not (site / asset).stat().st_size:
+                errors.append(f"site/{name} refers to missing or empty {asset}.")
+        for branch in set(re.findall(r'codex/(\d+\.\d+\.\d+)-preview', content)):
+            if branch != version:
+                errors.append(f"site/{name} links to the {branch} preview branch, expected {version}.")
+    readme = root / "README.md"
+    if readme.is_file() and demo not in readme.read_text(encoding="utf-8"):
+        errors.append(f"Update the README video link to {demo}.")
     return errors
 
 
@@ -46,4 +68,4 @@ if __name__ == "__main__":
     problems = release_errors(Path(__file__).resolve().parents[1])
     if problems:
         raise SystemExit("\n".join(problems))
-    print("Installer, README, platform guides, release notes, and website versions match.")
+    print("Installer, README, platform guides, release notes, website versions, and demo assets match.")
