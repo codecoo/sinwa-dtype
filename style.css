@@ -123,3 +123,23 @@ figcaption { padding: .66rem 1rem; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.film { background: #10271c; color: #f8fff8; }
+.film-layout { display:grid; grid-template-columns:minmax(240px,340px) minmax(0,1fr); align-items:center; gap:clamp(2rem,7vw,7rem); padding:clamp(2rem,5vw,4.5rem) 5%; }
+.film video { width:100%; height:auto; aspect-ratio:9/16; border:1px solid #41634f; border-radius:20px; background:#142d20; }
+.film h2 { max-width:18ch; margin:1rem 0 1.25rem; }
+.film p { max-width:50ch; color:#d7e6da; }
+.film .film-time { color:#bde9a7; font-size:.83rem; font-weight:700; }
+.film .button { background:#bde9a7; color:#10271c; border-color:#bde9a7; }
+.film .button-outline { background:transparent; color:white; border-color:#7b9b85; }
+.film .button:hover { background:#def6cf; color:#10271c; }
+.film :focus-visible { outline-color:#bde9a7; }
+@media (max-width:720px) {
+  .film-layout { grid-template-columns:1fr; padding-inline:0; gap:1.25rem; }
+  .film video { max-width:310px; justify-self:center; }
+  .film h2 { max-width:none; }
+}
+.guide-content details { margin-block: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--white); }
+.guide-content summary { cursor:pointer; font-weight:700; color:var(--green); padding-block:.55rem; }
+.guide-content img { max-width:100%; margin-block:1rem; }
+.guide-content h3 { margin-top:1.5rem; }
