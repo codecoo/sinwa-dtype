@@ -21,7 +21,7 @@ async function run() {
       await page.evaluate(() => document.fonts.ready);
       await page.screenshot({path:path.join(evidence, name + '.jpg'), type:'jpeg', quality:82, fullPage:true});
     };
-    let windows = [], start = '', nativePrompt = false;
+    let windows = [], start = '', nativePrompt = false, renderer = 'qt';
     const prompted = [];
     const rows = [
       {speaker:'เมย์',start:0,end:5.4,text:'วันนี้เรามาตกลงวันทดสอบแอปกับทีมขายกันค่ะ'},
@@ -49,7 +49,7 @@ async function run() {
       const command = start; start = '';
       return route.fulfill({json:{meetingWindows:windows, meetingPopup:nativePrompt, startMeeting:command,
         hotkey:'D', active:false, devices:[['System default',null]], device:'System default', text:'', revision:0,
-        vocabulary:'', message:'Ready', loopbackAvailable:true, renderer:'webview2'}});
+        vocabulary:'', message:'Ready', loopbackAvailable:true, renderer}});
     });
     await page.route('**/api/desktop/settings', route => route.fulfill({json:{}}));
     await page.route('**/api/desktop/meeting-prompt', route => {
@@ -87,7 +87,44 @@ async function run() {
     assert.equal(await page.locator('#detect-meetings').isChecked(),true);
     assert.equal(await page.locator('#auto-meeting').isChecked(),false);
     await page.locator('[data-panel=meetings]').click();
-    await click('new-meeting'); await snap('02-sources'); await home();
+    await click('new-meeting'); await snap('02-sources');
+    const sources = () => page.locator('.capture-options input').evaluateAll(inputs => inputs.map(el=>el.checked));
+    for (const id of ['include-system', 'include-native-audio', 'include-video']) {
+      const input = page.locator('#' + id);
+      assert.equal(await input.isEnabled(), true);
+      assert.ok((await input.locator('..').boundingBox()).height >= 44);
+      await input.click();
+      assert.equal(await input.isChecked(), true);
+      await page.locator('#' + id + ' + span').click();
+      assert.equal(await input.isChecked(), false);
+      await input.focus();
+      await page.keyboard.press('Space');
+      assert.equal(await input.isChecked(), true);
+      await page.keyboard.press('Space');
+    }
+    await click('include-system'); await click('include-video');
+    await page.waitForTimeout(1750);
+    assert.deepEqual(await sources(), [true, false, true]);
+    await snap('22-shared');
+    await page.evaluate(() => {
+      navigator.mediaDevices.getDisplayMedia = async () => {
+        const stream = document.createElement('canvas').captureStream();
+        window.testVideoTrack = stream.getVideoTracks()[0];
+        return stream;
+      };
+    });
+    await click('record-meeting');
+    await page.waitForFunction(() => window.testVideoTrack?.readyState === 'ended');
+    assert.match(await page.locator('#meeting-capture-warning').innerText(), /ไม่ได้รับเสียงที่แชร์/);
+    assert.equal(await page.locator('#recording-bar').isVisible(), false);
+    await snap('23-no-audio');
+    await click('include-native-audio');
+    assert.deepEqual(await sources(), [false, true, true]);
+    await click('include-system');
+    assert.deepEqual(await sources(), [true, false, true]);
+    await click('include-system'); await click('include-video');
+    renderer = 'webview2';
+    await home();
     windows = [{id:'teams-one',app:'Microsoft Teams',confirmed:false}];
     await page.locator('#meeting-detected').waitFor();
     await snap('03-teams');
@@ -162,6 +199,12 @@ async function run() {
     await page.locator('#meeting-import-list li button').first().click();
     assert.equal(await page.locator('#history-rows .unread-note').count(),2);
     assert.equal(await page.locator('#meeting-title').inputValue(),'Team kickoff');
+    await click('transcript-tab');
+    await page.locator('#rows textarea').first().fill('แก้ไขบทถอดจากคิวนำเข้า');
+    await home(); await click('import-meeting');
+    await page.locator('#meeting-import-list li button').first().click();
+    await click('transcript-tab');
+    assert.equal(await page.locator('#rows textarea').first().inputValue(), 'แก้ไขบทถอดจากคิวนำเข้า');
     await home(); await page.locator('#meeting-search').clear();
     await page.locator('[data-panel=settings]').click();
     await page.locator('#theme-mode').selectOption('dark');
@@ -171,7 +214,14 @@ async function run() {
       .filter(el => el.getBoundingClientRect().right > innerWidth + 1)
       .map(el => el.id || el.tagName));
     assert.deepEqual(overflow, []);
+    await page.locator('#activity').waitFor({state:'hidden'});
     await snap('17-narrow');
+    await click('new-meeting'); await click('include-native-audio'); await click('include-video');
+    assert.deepEqual(await sources(), [false, true, true]);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.locator('#activity').waitFor({state:'hidden'});
+    await snap('25-dark-sources');
+    await click('include-native-audio'); await click('include-video'); await home();
     // A delayed native CTA for a closed window must never start capture.
     windows = []; nativePrompt = true; await page.waitForTimeout(1700);
     windows = [{id:'native-teams',app:'Microsoft Teams',confirmed:false}];
@@ -183,8 +233,15 @@ async function run() {
     await page.locator('#summary').waitFor();
     assert.equal(await page.locator('#meeting-title').inputValue(), rows[0].text);
     assert.equal(submissions,7);
+    await page.addInitScript(() => { navigator.mediaDevices.getDisplayMedia = undefined; });
+    await page.reload(); await page.locator('[data-panel=meetings]').click(); await click('new-meeting');
+    await page.locator('#screen-unavailable').waitFor();
+    assert.ok(await page.locator('#include-video').isDisabled());
+    assert.ok(await page.locator('#include-system').isDisabled());
+    await click('include-native-audio');
+    assert.deepEqual(await sources(), [false, true, false]);
     assert.deepEqual(errors,[]);
-    console.log('PASS meeting journey — prompt, suppression, stale CTA, pause, persistent failed note, retry, summary, edits, search, flag, delete cancellation, imports, themes and layout');
+    console.log('PASS meeting journey — source controls, missing audio, unavailable picker, prompt, suppression, stale CTA, pause, persistent failed note, retry, summary, edits, search, flag, delete cancellation, imports, themes and layout');
   } finally { await browser.close(); }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

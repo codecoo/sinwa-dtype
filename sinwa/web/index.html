@@ -173,6 +173,15 @@
           <option value="zh" data-i18n="Mandarin (Whisper Small)">Mandarin (Whisper Small)</option>
           <option value="auto" data-i18n="Detect automatically (Whisper Small)">Detect automatically (Whisper Small)</option>
         </select>
+        <details id="expected-speakers-setting">
+          <summary data-i18n="Speaker options">Speaker options</summary>
+          <label for="expected-speakers" data-i18n="Expected speakers">Expected speakers</label>
+          <select id="expected-speakers">
+            <option value="" data-i18n="Detect automatically">Detect automatically</option>
+            <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+            <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+          </select>
+        </details>
         <p id="meeting-input-help" class="muted" hidden data-i18n="Install Whisper Small in Settings. This selection transcribes after Stop.">Install Whisper Small in Settings. This selection transcribes after Stop.</p>
       </div>
       <div class="meeting-workbench">
@@ -181,17 +190,19 @@
         <label for="capture-notes"><span data-i18n="Your notes">Your notes</span></label><textarea id="capture-notes" rows="3" maxlength="20000" data-i18n-placeholder="Write down an idea while you record." placeholder="Write down an idea while you record."></textarea></div>
         <div class="meeting-controls">
         <fieldset class="capture-options"><legend data-i18n="Recording sources">Recording sources</legend>
-        <label class="check"><input id="include-system" type="checkbox"> <span data-i18n="Include audio from a shared tab or screen">Include audio from a shared tab or screen</span></label>
-        <label class="check" id="native-audio-setting" hidden><input id="include-native-audio" type="checkbox"> <span data-i18n="Include Windows output audio from all apps">Include Windows output audio from all apps</span></label>
+        <p class="source-hint" id="source-hint" data-i18n="The microphone is always on during recording. Choose one additional audio source.">The microphone is always on during recording. Choose one additional audio source.</p>
+        <label class="check"><input aria-describedby="source-hint" id="include-system" type="checkbox"> <span data-i18n="Include audio from a shared tab or screen">Include audio from a shared tab or screen</span></label>
+        <label class="check" id="native-audio-setting" hidden><input aria-describedby="source-hint" id="include-native-audio" type="checkbox"> <span data-i18n="Include Windows output audio from all apps">Include Windows output audio from all apps</span></label>
         <label class="check"><input id="include-video" type="checkbox"> <span data-i18n="Record the shared screen">Record the shared screen</span></label>
         </fieldset>
+        <p id="screen-unavailable" class="muted" hidden data-i18n="This window cannot share a screen. Open Sinwa in an updated Edge or Chrome window.">This window cannot share a screen. Open Sinwa in an updated Edge or Chrome window.</p>
         <p id="mac-screen-note" class="muted" data-i18n="This Mac window supports microphone recording. Screen sharing requires a compatible browser." hidden>This Mac window supports microphone recording. Screen sharing requires a compatible browser.</p>
         <p id="mac-speaker-note" class="muted" data-i18n="Automatic speaker identification requires Apple Silicon. You can label speakers manually." hidden>Automatic speaker identification requires Apple Silicon. You can label speakers manually.</p>
         <p id="meeting-audio-source" class="muted" role="status"></p>
         <p id="meeting-capture-warning" class="muted" role="status"></p>
-        <button id="meeting-settings-link" type="button" data-i18n="Meeting settings">Meeting settings</button>
         <div class="actions start-actions">
           <button id="record-meeting" class="primary" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg> <span data-i18n="Record meeting">Record meeting</span></button>
+          <button id="meeting-settings-link" type="button" data-i18n="Meeting settings">Meeting settings</button>
           <select id="save-tracks" aria-label="Save an individual track" data-i18n-aria-label="Save an individual track" hidden>
             <option value="" data-i18n="Save an individual track">Save an individual track</option><option value="1" data-i18n="Microphone">Microphone</option><option value="2" data-i18n="Shared audio">Shared audio</option>
           </select>
@@ -218,15 +229,6 @@
         <p id="meeting-import-status" class="muted" role="status" hidden></p>
         <ul id="meeting-import-list" class="meeting-import-list" hidden></ul>
         <p class="muted" data-i18n="Speakers are identified automatically with pyannote.">Speakers are identified automatically with pyannote.</p>
-        <details id="expected-speakers-setting">
-          <summary data-i18n="Speaker options">Speaker options</summary>
-          <label for="expected-speakers" data-i18n="Expected speakers">Expected speakers</label>
-          <select id="expected-speakers">
-            <option value="" data-i18n="Detect automatically">Detect automatically</option>
-            <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
-            <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
-          </select>
-        </details>
         <div class="actions start-actions"><button id="process-meeting" type="button" class="primary"><svg aria-hidden="true"><use href="#i-notes"/></svg> <span data-i18n="Transcribe files">Transcribe files</span></button></div>
         </div>
       </section>

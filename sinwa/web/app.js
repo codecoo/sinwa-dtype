@@ -27,7 +27,6 @@ let dictationMode = localStorage.getItem('sinwa-dictation-mode') === 'toggle' ? 
 let heldDictation;
 let releasingHold = false;
 let nativeActive = false;
-let nativeRenderer = '';
 let nativePhase = 'idle';
 let nativeConfigured = false;
 let lastNativeMessage = '';
@@ -641,6 +640,7 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
     return;
   }
   if (meeting) {
+    setText('meeting-capture-warning', '');
     $('recording-protection').hidden = true;
     if (detectedMeeting) autoAttempted = true;
   }
@@ -667,8 +667,9 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
     if (shareAudio || recordVideo) {
       if (!navigator.mediaDevices.getDisplayMedia) throw new Error(tr("This window does not support screen sharing."));
       shared = await navigator.mediaDevices.getDisplayMedia({video: true, audio: shareAudio});
-      if (shareAudio && !shared.getAudioTracks().length && !recordVideo) {
-        throw new Error(tr("Select a tab or screen with audio sharing enabled."));
+      if (shareAudio && !shared.getAudioTracks().length) {
+        throw new Error($('native-audio-setting').hidden ? tr("Select a tab or screen with audio sharing enabled.") :
+          tr("No shared audio. Enable audio in the picker or select Windows output from all apps."));
       }
       if (recordVideo && !shared.getVideoTracks().length) throw new Error(tr("Select a screen or window to record."));
     }
@@ -919,6 +920,13 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
     if (outputSession) void api('/api/desktop/loopback-stop', JSON.stringify({id: outputSession, discard: true})).catch(() => {});
     for (const source of [stream, shared]) source?.getTracks().forEach(track => track.stop());
     if (mixer) void mixer.close();
+    if ((shareAudio || recordVideo) && !stream) {
+      const message = !shared && error.name === 'NotAllowedError' ?
+        tr("Sharing cancelled or denied. Try again or deselect the shared sources.") : error.message;
+      setText('meeting-capture-warning', message);
+      $('meeting-capture-warning').scrollIntoView({block:'nearest'});
+      return;
+    }
     status(macos && error.name === 'NotAllowedError' && !stream && !shareAudio && !recordVideo
       ? tr("Allow microphone access in macOS System Settings → Privacy & Security → Microphone, then try again.")
       : error.message, true);
@@ -948,14 +956,21 @@ function releaseMic(entry) {
   setMicControl(false);
 }
 
+function syncCaptureOptions(active = false) {
+  const supported = typeof navigator.mediaDevices?.getDisplayMedia === 'function';
+  $('include-system').disabled = $('include-video').disabled = active || !supported;
+  $('include-native-audio').disabled = active;
+  $('screen-unavailable').hidden = supported || macos;
+  $('mac-screen-note').hidden = supported || !macos;
+  $('expected-speakers').disabled = active;
+}
+
 function setMeetingControl(active) {
   const label = active ? 'Stop meeting recording' : 'Record meeting';
   const button = $('record-meeting');
   $('include-live-caption').disabled = active;
   syncLiveMeetingSettings(active);
-  const shareUnavailable = nativeRenderer === 'qt' || !navigator.mediaDevices?.getDisplayMedia;
-  $('include-system').disabled = $('include-video').disabled = active || shareUnavailable;
-  $('include-native-audio').disabled = active;
+  syncCaptureOptions(active);
   $('meeting-input').disabled = active;
   $('meeting-recorder').dataset.recording = String(active);
   button.querySelector('use').setAttribute('href', active ? '#i-stop' : '#i-mic');
@@ -1638,6 +1653,10 @@ function syncLiveMeetingSettings(active = Boolean(capture?.meeting)) {
   options.disabled = options.hidden || active;
 }
 
+document.querySelector('.capture-options').addEventListener('change', () => {
+  setText('meeting-capture-warning', '');
+});
+
 function renderMeetingSource(source = !$('native-audio-setting').hidden && $('include-native-audio').checked ?
   'windows' : !$('include-system').disabled && $('include-system').checked ? 'shared' : 'mic') {
   setText('meeting-audio-source', tr({
@@ -1648,6 +1667,7 @@ function renderMeetingSource(source = !$('native-audio-setting').hidden && $('in
 }
 
 syncLiveMeetingSettings();
+syncCaptureOptions();
 renderMeetingSource();
 $('pair-meet').onclick = async () => {
   try {
@@ -2402,7 +2422,7 @@ function renderMeetingImports() {
         if (saved?.unread) {
           try { writeMeetingHistory({...saved, unread:false}); } catch (error) { status(error.message, true); }
         }
-        showMeeting(entry.result.data, entry.result.media, saved);
+        showMeeting(saved ? {...entry.result.data, rows: saved.rows} : entry.result.data, entry.result.media, saved);
       });
       view.disabled = importing;
       item.append(view);
@@ -3105,18 +3125,11 @@ async function pollDesktop() {
   const state = await desktopCommand('state');
   if (state) {
     const wasActive = nativeActive;
-    nativeRenderer = state.renderer;
     const outputChanged = $('native-audio-setting').hidden === Boolean(state.loopbackAvailable);
     $('native-audio-setting').hidden = !state.loopbackAvailable;
-    if (!nativeConfigured && state.loopbackAvailable && localStorage.getItem('sinwa-include-native-audio') === null) {
+    if (!nativeConfigured && state.loopbackAvailable && !$('include-system').checked &&
+        localStorage.getItem('sinwa-include-native-audio') === null) {
       $('include-native-audio').checked = true;
-    }
-    if (state.renderer === 'qt' && !$('include-system').disabled) {
-      $('include-system').checked = false;
-      $('include-system').disabled = true;
-      $('include-video').checked = false;
-      $('include-video').disabled = true;
-      $('include-system').title = tr("The backup renderer supports microphone recording and file transcription.");
     }
     if (!capture && outputChanged) renderMeetingSource();
     nativeActive = state.active;
@@ -3222,13 +3235,7 @@ session.then(({desktop, platform, speakerLabels, asrInstallation, meetingObserve
     if (!$('settings').hidden) void showAsrSettings();
     else showActiveAsr();
     setText('shortcut', 'Option + Shift + D');
-    if (!navigator.mediaDevices?.getDisplayMedia) {
-      for (const field of ['include-system', 'include-video']) {
-        $(field).checked = false;
-        $(field).disabled = true;
-      }
-      $('mac-screen-note').hidden = false;
-    }
+    syncCaptureOptions(Boolean(capture?.meeting));
     if (speakerLabels === false) {
       $('include-live-speakers').checked = false;
       $('include-live-speakers').disabled = true;
@@ -3363,9 +3370,6 @@ interfaceLanguage.addEventListener('change', () => {
   }
   if (capture) setText('mic-state', tr('Recording audio'));
   else setText('mic-state', localizeMessage(lastNativeMessage) || tr('Ready to record'));
-  if ($('include-system').disabled) {
-    $('include-system').title = tr('The backup renderer supports microphone recording and file transcription.');
-  }
   const defaultDevice = [...$('device').options].find(option => option.value === (native ? 'System default' : ''));
   if (defaultDevice) defaultDevice.textContent = tr(native ? 'System default' : 'System default microphone');
 });

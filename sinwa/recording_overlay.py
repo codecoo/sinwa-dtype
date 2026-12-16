@@ -186,6 +186,37 @@ class RecordingOverlay:
                          activeforeground="#15271e" if primary else "#ffffff",
                          relief="flat", borderwidth=0, highlightthickness=0, padx=15, pady=7, font=("Segoe UI", 10, "bold"))
 
+    def _style_meeting_button(self, button, primary):
+        # A Win32 region on a withdrawn child can be sized before Tk lays it out.
+        # Draw the rounded surface at the final font size and keep native button events.
+        from tkinter.font import Font
+        from PIL import Image, ImageDraw, ImageTk
+
+        font = Font(root=button, font=button["font"])
+        scale = button.winfo_fpixels("1i") / 96
+        key = (button["text"], scale)
+        if getattr(button, "surface_key", None) == key:
+            button.configure(image=button.normal_surface)
+            return
+        width = font.measure(button["text"]) + round(32 * scale)
+        height = max(round(42 * scale), font.metrics("linespace") + round(14 * scale))
+
+        def surface(color):
+            image = Image.new("RGB", (width * 3, height * 3), "#15271e")
+            ImageDraw.Draw(image).rounded_rectangle((0, 0, width * 3 - 1, height * 3 - 1),
+                                                   round(33 * scale), fill=color)
+            return ImageTk.PhotoImage(image.resize((width, height), Image.Resampling.LANCZOS), master=button)
+
+        normal = surface("#c2ed9e" if primary else "#294334")
+        hover = surface("#d4f6b8" if primary else "#375642")
+        button.configure(compound="center", image=normal, bg="#15271e", activebackground="#15271e",
+                         padx=0, pady=0)
+        if not hasattr(button, "surface_key"):
+            button.bind("<Enter>", lambda event: button.configure(image=button.hover_surface))
+            button.bind("<Leave>", lambda event: button.configure(image=button.normal_surface))
+        button.surface_key = key
+        button.normal_surface, button.hover_surface = normal, hover
+
     def _round_window(self, handle, width, height, radius):
         diameter = round(radius * 2 * self.window.winfo_fpixels("1i") / 96)
         region = self.gdi.CreateRoundRectRgn(0, 0, width + 1, height + 1, diameter, diameter)
@@ -210,6 +241,8 @@ class RecordingOverlay:
         for name, label in self.buttons.items():
             button = getattr(self, name)
             button.configure(text=self.translate(label))
+            if self.meeting:
+                self._style_meeting_button(button, name == "start")
             button.grid_remove()
         for column, name in enumerate(actions):
             if self.meeting:
@@ -232,9 +265,10 @@ class RecordingOverlay:
             self.controls.SetWindowSubclass(handle, self.activation_filter, 1, 0)
         width, height = self.window.winfo_reqwidth(), self.window.winfo_reqheight()
         self._round_window(self.handle, width, height, 16)
-        for name in actions:
-            button = getattr(self, name)
-            self._round_window(button.winfo_id(), button.winfo_width(), button.winfo_height(), 7)
+        if not self.meeting:
+            for name in actions:
+                button = getattr(self, name)
+                self._round_window(button.winfo_id(), button.winfo_width(), button.winfo_height(), 7)
         monitor = self.user.MonitorFromWindow(self.monitor_target, 2)  # MONITOR_DEFAULTTONEAREST
         info = MonitorInfo(size=ctypes.sizeof(MonitorInfo))
         if monitor and self.user.GetMonitorInfoW(monitor, ctypes.byref(info)):

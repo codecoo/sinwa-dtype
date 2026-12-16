@@ -21,6 +21,7 @@ user.CreateWindowExW.argtypes = [
     wintypes.HWND, wintypes.HMENU, wintypes.HINSTANCE, wintypes.LPVOID,
 ]
 user.CreateWindowExW.restype = wintypes.HWND
+user.IsWindowVisible.argtypes = [wintypes.HWND]
 user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 for name in ("DestroyWindow", "SetFocus", "SetForegroundWindow"):
     getattr(user, name).argtypes = [wintypes.HWND]
@@ -110,6 +111,17 @@ try:
     assert clicked == ["stop", "cancel"], clicked
     assert foreground() == origin, ("Cancel moved focus", origin, foreground(), overlay.handle)
     overlay.hide()
+    prompt = RecordingOverlay(root, tk, None, None, None, meeting=lambda: clicked.append("meeting"))
+    for language, app in (("th", "Microsoft Teams"), ("en", "Google Meet")):
+        prompt.language = language
+        prompt.show("Meeting detected", app, actions=("start", "dismiss"), target=first)
+        root.update()
+        assert prompt.start["image"] and prompt.dismiss["image"]
+        click(prompt.start, root)
+        click(prompt.dismiss, root)
+        assert foreground() == origin, "Meeting controls moved focus"
+        assert not user.IsWindowVisible(prompt.handle)
+    assert clicked == ["stop", "cancel", "meeting", "meeting"]
     for code in (0x11, 0x12, 0x1B):
         key(code, True)
     for code in (0x1B, 0x12, 0x11):

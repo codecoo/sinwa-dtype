@@ -44,6 +44,8 @@ Sinwa uses separate models for speech recognition, speaker identification, and t
 
 Open **Meetings → New note** to record and write, or **Import file** to transcribe audio or video. With automatic history enabled, stopping a recording creates its note before transcription starts. A failed recording job can be retried from history when its recovery audio is available. Open a note to edit the transcript, rename speakers or revise the summary. Search and flag notes from the library.
 
+In **New note → Recording sources**, select one additional audio source at a time. Shared audio captures the chosen tab or screen when the picker supplies audio. Windows output captures **all apps** on the default output device. Screen video is independent. If the picker has no audio, choose Windows output explicitly or clear shared audio to use just the microphone. Screen sharing requires a manual start and a selection in the app window.
+
 The Windows and macOS desktop launchers can offer **Start recording** when they detect a Teams or Meet window. A window title is a hint that the app is open. Unattended recording and live captions each have their own setting. On macOS, browser titles can require Screen Recording permission. The paired Meet companion can confirm a joined call. Native call detection and audio capture on physical devices are part of pre-release validation.
 
 ### On-device speech and speaker models

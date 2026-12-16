@@ -21,6 +21,8 @@ jobs:
           python-version: '3.12'
       - name: Check release documentation
         run: python scripts/check_release_docs.py
+      - name: Install the meeting prompt drawing dependency
+        run: python -m pip install (Select-String '^Pillow==' requirements-windows.txt).Line
       - name: Verify global shortcut and non-activating recording controls
         run: python tests/windows_focus.py
   windows:
@@ -58,6 +60,8 @@ jobs:
         run: |
           $TestPython = "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe"
           & $TestPython -m unittest discover -s tests -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $TestPython tests/qt_meeting_controls.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm install --no-save --no-package-lock playwright
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
