@@ -29,6 +29,8 @@ jobs:
         with:
           python-version: '3.12'
           architecture: ${{ matrix.arch == 'arm64' && 'arm64' || 'x64' }}
+      - name: Check release documentation
+        run: python scripts/check_release_docs.py
       - name: Install FFmpeg and Sinwa
         shell: bash
         run: |

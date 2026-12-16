@@ -1,4 +1,4 @@
-# Install Sinwa Dtype on Mac
+# Sinwa Dtype 0.1.17 · macOS Preview
 
 The desktop preview supports macOS 14 Sonoma or later. Both Apple Silicon and Intel use Paxa PoopeyASR int8 for dictation and file transcription. Apple Silicon also includes pyannote Community-1 for automatic speaker identification.
 

@@ -10,14 +10,18 @@
 
 *Current source with sample text. See the [meeting workspace](site/assets/app-meetings.webp) or the [confirmation before sending text](site/assets/app-consent.webp).*
 
+## 0.1.17 Preview
+
+This release adds optional OpenThai 2.1 Offline transcription for files and meetings. Find the Windows x64 installer and SHA-256 checksum under [GitHub Releases](https://github.com/codecoo/sinwa-dtype/releases). macOS installation uses the source installer.
+
+**0.1.20 Preview is available for testing.** See the Dictation welcome screen, updated guides, and links to the verified x64 test installer. [0.1.20 Preview README](https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.20-preview#0120-preview) · [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html)
+
 ## Get started
 
 | Platform | Installation | What to expect |
 |---|---|---|
 | Windows x64 | [Windows guide](windows/README.md) | Windows 10 1809 or later, or Windows 11. The offline setup includes Python, FFmpeg, Paxa int8, and pyannote. |
 | Mac | [macOS guide](macos/README.md) | macOS 14 or later with native Python 3.12. The source installer creates an app for Apple Silicon or Intel. Automatic speaker identification is available on Apple Silicon. |
-
-**0.1.17 Preview** adds optional OpenThai 2.1 Offline transcription for files and meetings. Find the Windows x64 installer and SHA-256 checksum under [GitHub Releases](https://github.com/codecoo/sinwa-dtype/releases). macOS installation uses the source installer.
 
 ## Everyday workflows
 
