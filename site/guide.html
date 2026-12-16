@@ -19,7 +19,7 @@
   <main class="shell guide" id="main">
     <header class="guide-heading">
       <h1 data-th="คู่มือใช้งาน Sinwa Dtype">Sinwa Dtype user guide</h1>
-      <p class="lead"><strong data-release-preview>0.1.20 Preview</strong> · <span data-th="คู่มือสำหรับชุดทดสอบล่าสุด รุ่น Windows ที่เผยแพร่สาธารณะคือ 0.1.17 และอาจต่างจากภาพและขั้นตอนในหน้านี้">This guide covers the current test build. The public Windows Preview is 0.1.17 and may differ from the steps and images here.</span></p>
+      <p class="lead"><strong data-release-preview>0.1.21 Preview</strong> · <span data-th="คู่มือสำหรับชุดทดสอบล่าสุด รุ่น Windows ที่เผยแพร่สาธารณะคือ 0.1.17 และอาจต่างจากภาพและขั้นตอนในหน้านี้">This guide covers the current test build. The public Windows Preview is 0.1.17 and may differ from the steps and images here.</span></p>
     </header>
     <nav class="guide-nav" aria-label="On this page" data-th-aria="หัวข้อในหน้านี้">
       <a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#dictation" data-th="พิมพ์ด้วยเสียง">Dictation</a>
@@ -42,12 +42,12 @@
           <li data-th="ใช้ macOS 14 ขึ้นไป ติดตั้ง Python 3.12 ก่อนสำหรับ Apple Silicon สำหรับ Intel ตัวติดตั้งจะดาวน์โหลด Python 3.12 และ PyTorch 2.15.0">Use macOS 14 or later. Install Python 3.12 first on Apple Silicon. The Intel installer downloads Python 3.12 and PyTorch 2.15.0.</li>
           <li data-th="เปิด Terminal และรันคำสั่งด้านล่างเพื่อดาวน์โหลดสาขาพรีวิวและติดตั้งแอป">Run these commands in Terminal to download the preview branch and install the app.</li>
         </ol>
-        <pre><code>git clone --depth 1 --branch codex/0.1.20-preview https://github.com/codecoo/sinwa-dtype.git
+        <pre><code>git clone --depth 1 --branch codex/0.1.21-preview https://github.com/codecoo/sinwa-dtype.git
 cd sinwa-dtype
 bash macos/install.sh</code></pre>
         <p data-th="เปิด Sinwa Dtype จากโฟลเดอร์ Applications ในโฮมของคุณ แล้วอนุญาตไมโครโฟน Apple Silicon และ Intel ใช้ Paxa ได้ ส่วนการแยกผู้พูดอัตโนมัติใช้ได้บน Apple Silicon">Open Sinwa Dtype from Applications in your home folder and grant microphone access. Apple Silicon and Intel both run Paxa. Automatic speaker identification is available on Apple Silicon.</p>
         <p data-th="คีย์ลัด Option + Shift + D ทำงานเมื่อหน้าต่างแอปอยู่ด้านหน้า">Option + Shift + D works while Sinwa has focus.</p>
-        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.20-preview/macos/README.md" data-th="คู่มือติดตั้งและแก้ปัญหา Mac แบบละเอียด">Detailed Mac installation and troubleshooting</a>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.21-preview/macos/README.md" data-th="คู่มือติดตั้งและแก้ปัญหา Mac แบบละเอียด">Detailed Mac installation and troubleshooting</a>
       </section>
       <section id="dictation">
         <h2 data-th="พิมพ์ด้วยเสียง">Dictate and edit</h2>
@@ -62,7 +62,10 @@ bash macos/install.sh</code></pre>
       </section>
       <section id="meetings">
         <h2 data-th="บันทึกและทบทวนประชุม">Record and review meetings</h2>
-        <details><summary data-th="ขั้นตอนใหม่ในซอร์สเวอร์ชันพัฒนา">Meeting workflow in the development checkout</summary>
+        <p><a href="index.html#video" data-th="ชมคลิปแนะนำ 56 วินาที">Watch the 56-second walkthrough</a></p>
+        <img src="assets/app-meetings.webp" alt="Meetings library with new note, import and history" data-th-alt="สร้างโน้ต นำเข้าไฟล์ และค้นประวัติประชุม" width="1240" height="920" loading="lazy">
+        <details open><summary data-th="เริ่มจากป๊อปอัปหรือโน้ตใหม่">Start from the prompt or a new note</summary>
+          <p data-th="ขอความยินยอมก่อนบันทึก การพบหน้าต่างอาจเกิดขึ้นก่อนเข้าร่วมสาย ปิดคำชวนได้โดยไม่เริ่มอัด">Get permission before recording. A visible meeting window can trigger a prompt before you join. Dismissing it does not start recording.</p>
           <p data-th="เมื่อพบหน้าต่าง Teams หรือ Meet ให้กดเริ่มบันทึกที่ป๊อปอัป หรือเปิด Meetings แล้วเลือกโน้ตใหม่หรือนำเข้าไฟล์ เมื่อเปิดบันทึกประวัติอัตโนมัติ การหยุดอัดจะสร้างโน้ตก่อนถอดเสียง เปิดโน้ตเพื่อแก้บทถอด ชื่อผู้พูด หรือบทสรุป กดลองใหม่ได้ถ้าไฟล์เสียงกู้คืนยังอยู่">Choose Start recording in the Teams or Meet prompt, or open Meetings and choose New note or Import file. With automatic history enabled, stopping creates a note before transcription. Open it to edit speaker names, the transcript or summary. Retry is available when the recording’s recovery audio is present.</p>
           <p data-th="ที่โน้ตใหม่ เลือกเสียงเสริมได้หนึ่งแหล่งระหว่างเสียงที่แชร์กับเสียงจากทุกแอปบน Windows เลือกบันทึกภาพหน้าจอแยกได้ กดเริ่มในแอปเพื่อเลือกหน้าจอ ถ้าตัวเลือกแชร์ไม่มีเสียง ให้เลือกเสียง Windows เอง หรือเอาเครื่องหมายถูกออกเพื่อใช้เฉพาะไมค์">In New note, choose shared audio or Windows output from all apps. Select screen video independently. Start in the app to choose a screen. If the picker provides no audio, select Windows output explicitly or deselect shared audio to use the microphone alone.</p>
         </details>
@@ -73,6 +76,9 @@ bash macos/install.sh</code></pre>
           <li data-th="เมื่อตั้งโมเดล Ollama บนเครื่องแล้ว แอปสรุปประเด็น มติ และงานอัตโนมัติ ค้นหาบทถอดและสรุปใน Meeting history หากต้องการเปิดเสียงจากประวัติ ให้เลือกเก็บไฟล์อัดไว้กับการประชุมแล้วบันทึก">With a local Ollama model configured, Sinwa automatically summarizes discussion, decisions, and action items. Find transcripts and notes in Meeting history. To play the recording later, choose to keep the recording with the meeting and save it.</li>
           <li data-th="ฟีเจอร์สดปิดเป็นค่าเริ่มต้น เปิดได้จาก Settings → Live meeting features ตัวเลือกตรวจจับประชุมและอัดอัตโนมัติอยู่ใน Settings → Meeting recording">Live features are off by default. Enable them under Settings → Live meeting features. Meeting detection and automatic recording are under Settings → Meeting recording.</li>
         </ol>
+        <h3 data-th="เปิดโน้ตย้อนหลัง">Find a saved meeting</h3>
+        <p data-th="ค้นด้วยชื่อหรือแอปที่ใช้ประชุม ปักธงรายการสำคัญ เปิดแท็บบทถอดเพื่อแก้ชื่อและข้อความ หรือเปิดแท็บบันทึกเพื่อจดเพิ่ม ตรวจมติและงานจากต้นฉบับก่อนส่งออก">Search by title or meeting app and flag important notes. Edit speakers and text in Transcript. In Notes, add your own points and check decisions and tasks against the original before exporting.</p>
+        <img src="assets/meeting-notes.webp" alt="Editable summary and personal notes" data-th-alt="บทสรุปที่แก้ไขได้และสิ่งที่จดเอง" loading="lazy">
         <h3 data-th="นำเข้าไฟล์และตรวจทาน">Import and review</h3>
         <ul>
           <li data-th="ลากไฟล์เสียงหรือวิดีโอลงช่องนำเข้า เลือกหลายไฟล์แล้วกดถอดเสียง แอปจะแสดงสถานะแยกแต่ละไฟล์ และกด Retry เฉพาะไฟล์ที่ล้มเหลวได้">Drop or select audio and video files, then transcribe them. Status is shown per file and failed items can be retried individually.</li>
@@ -89,7 +95,7 @@ bash macos/install.sh</code></pre>
           <li data-th="เลือกภาษาไทยหรืออังกฤษ กด Check model files แล้วทดสอบคลิปสั้นด้วย Test transcription">Choose Thai or English, select Check model files, and run Test transcription on a short clip.</li>
           <li data-th="เลือก Use for file transcription เพื่อใช้กับไฟล์ที่นำเข้าและเสียงประชุมหลังหยุดอัด">Select Use for file transcription to apply the engine to imported files and meeting recordings after Stop.</li>
         </ol>
-        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.20-preview/docs/OPENTHAI_21.md" data-th="ดูไฟล์ที่ต้องใช้และสิทธิ์ของโมเดล">See the required files and model license</a>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.21-preview/docs/OPENTHAI_21.md" data-th="ดูไฟล์ที่ต้องใช้และสิทธิ์ของโมเดล">See the required files and model license</a>
       </section>
       <section id="mandarin">
         <h2 data-th="ถอดเสียงภาษาจีนกลาง">Transcribe Mandarin</h2>

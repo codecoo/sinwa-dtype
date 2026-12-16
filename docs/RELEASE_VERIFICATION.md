@@ -1,5 +1,11 @@
 # Release verification
 
+## 0.1.21 Preview
+
+The meeting library, prompt, source chooser and editable Notes and Transcript tabs are covered by 83 Python tests and 30 browser scenarios on Linux. The Qt WebEngine test exercises real pointer events, polling and share cancellation with simulated desktop state. A separate virtual display test received a video track. Actual two-party Teams and Meet calls, microphone and system loopback on physical Windows hardware, and macOS privacy prompts still need device-level testing.
+
+The Windows test build remains a draft pending the source and notice requirements below. Use the installer and SHA-256 from a single successful [Windows run](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.21-preview).
+
 ## 0.1.20 Preview
 
 The Windows x64 test installer built from `7dca6d5` passed clean installation, application startup, UTF-8 transcription, and SHA-256 comparison for all 446 inventoried FFmpeg and Qt binaries. The build ran 82 unit tests and 29 Chromium scenarios, including the welcome screen, recording modes, and the word count. The macOS source installer passed launch, offline Paxa transcription, and Keychain tests on Intel and Apple Silicon.

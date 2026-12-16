@@ -1,8 +1,12 @@
-# Sinwa Dtype 0.1.20 · Windows Preview
+# Sinwa Dtype 0.1.21 · Windows Preview
 
 Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Windows 11 แบบ 64-bit รุ่นนี้ติดตั้งเฉพาะแอปเดสก์ท็อป
 
-**0.1.20 Preview สำหรับทดสอบ** ดาวน์โหลด ZIP ของตัวติดตั้งและไฟล์หลักฐานแยกกัน แตกไฟล์ แล้วตรวจ SHA-256 ของ `SinwaDtype-0.1.20-windows-x64-offline-setup.exe` เทียบกับ `SHA256SUMS.txt` จากบิวด์เดียวกัน รุ่นเผยแพร่สาธารณะล่าสุดคือ 0.1.17 [ตัวติดตั้งทดสอบ](https://github.com/codecoo/sinwa-dtype/actions/runs/49698715748/artifacts/16954267920) · [ไฟล์หลักฐานและ SHA-256](https://github.com/codecoo/sinwa-dtype/actions/runs/49698715748/artifacts/16954332854) · [รีลีสสาธารณะ](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
+**0.1.21 Preview สำหรับทดสอบ** ดาวน์โหลด ZIP ของตัวติดตั้งและไฟล์หลักฐานแยกกัน แตกไฟล์ แล้วตรวจ SHA-256 ของ `SinwaDtype-0.1.21-windows-x64-offline-setup.exe` เทียบกับ `SHA256SUMS.txt` จากบิวด์เดียวกัน รุ่นเผยแพร่สาธารณะล่าสุดคือ 0.1.17 [ตัวติดตั้งทดสอบ](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.21-preview) · [ไฟล์หลักฐานและ SHA-256](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.21-preview) · [รีลีสสาธารณะ](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
+
+**บันทึกประชุมใน 0.1.21** เมื่อพบ Teams หรือ Google Meet ให้กดเริ่มบันทึกที่ป๊อปอัป หรือเลือก Meetings → New note เลือกเสียงแชร์หรือเสียง Windows จากทุกแอปเพิ่มจากไมค์ได้หนึ่งแหล่ง บันทึกภาพได้แยกต่างหาก เมื่อเลือกแชร์ให้ยืนยันในหน้าต่างแอป ถ้าไม่ได้เสียงจากหน้าจอ ให้เลือกเสียง Windows เอง ระวังเสียงจากแอปอื่นและขอความยินยอมก่อนอัด
+
+เมื่อเปิดบันทึกประวัติอัตโนมัติ กดหยุดแล้วกลับมาเปิดโน้ตในประวัติได้ เลือกแท็บบทถอดเพื่อแก้ผู้พูดและข้อความ หรือเปิดบันทึกการประชุมเพื่อตรวจสรุป ถ้างานล้มเหลว ให้ลองซ้ำขณะที่ยังมีไฟล์กู้คืนอยู่ [ดูคลิป 56 วินาที](https://codecoo.github.io/sinwa-dtype/#video) · [คู่มือ](https://codecoo.github.io/sinwa-dtype/guide.html#meetings)
 
 - **x64 Offline Setup** ลง Python 3.12 x64 พร้อม Tk, FFmpeg, PyTorch CPU, ไลบรารีเสียงและโมเดล Paxa กับ pyannote Community-1 ไว้ในแอป เปิด **Sinwa Dtype Preview → Start** จากเมนู Start หลังติดตั้ง หากต้องการตรวจว่า Python, FFmpeg และโมเดลทั้งสองโหลดได้ ให้เลือก **Check Setup**
 - ติดตั้งแล้วใช้ dictation และประชุมออฟไลน์ได้ทันที เลือกโมเดลแปลและสรุปใน Settings ได้ทั้ง Ollama ในเครื่องและผู้ให้บริการ API

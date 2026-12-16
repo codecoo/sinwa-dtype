@@ -8,13 +8,19 @@
 
 ![Sinwa Dtype Dictation welcome screen showing the shortcut and word count](site/assets/app-welcome.webp)
 
-## 0.1.20 Preview
+## 0.1.21 Preview
+
+**From meeting to searchable notes.** Start from a Teams or Google Meet prompt, record a new note, or import audio and video. Choose a recording source, check who said what, and edit a summary alongside your own notes. With automatic history on, a note appears when recording stops, even if transcription later needs a retry.
+
+[Watch the 56-second Thai demo](https://codecoo.github.io/sinwa-dtype/#video) · [Meeting guide](https://codecoo.github.io/sinwa-dtype/guide.html#meetings) · [Download the Reel](https://codecoo.github.io/sinwa-dtype/assets/sinwa-0.1.21-th.mp4)
+
+![Sinwa meeting library with New note, Import file and searchable history](site/assets/app-meetings.webp)
 
 **Speak your mind. See it take shape.** Sinwa opens to Dictation with your configured shortcut, instructions for the selected recording mode, and a word count for the current transcript. The welcome screen is available in English, Thai, and Simplified Chinese.
 
 On Windows, Meetings warns when the system track is silent and lets you save the microphone and system tracks separately after a successful mix. The Intel Mac source installer provisions Python 3.12 and PyTorch 2.15.0. [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html) · [Preview test results](docs/RELEASE_VERIFICATION.md)
 
-**Windows downloads.** The 0.1.20 x64 installer is a test build in GitHub Actions. The latest public Windows Preview is 0.1.17. Match the installer and SHA-256 file from the same build before installing. [0.1.20 test installer](https://github.com/codecoo/sinwa-dtype/actions/runs/49698715748/artifacts/16954267920) · [0.1.20 build checksum](https://github.com/codecoo/sinwa-dtype/actions/runs/49698715748/artifacts/16954332854) · [0.1.17 public release](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
+**Windows downloads.** The 0.1.21 x64 installer is a test build in GitHub Actions. The latest public Windows Preview is 0.1.17. Match the installer and SHA-256 file from the same build before installing. [0.1.21 test installer](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.21-preview) · [0.1.21 build checksum](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.21-preview) · [0.1.17 public release](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
 
 ## Get started
 
@@ -36,17 +42,17 @@ Install **Whisper Small** under **Settings → Speech recognition**. In **Meetin
 
 Meeting translation and summaries support **简体中文 (Simplified)** and **繁體中文 (Traditional)**, as well as Thai and English. The original transcript, timestamps, and speaker labels stay available for review. The app interface also offers **简体中文**. [Mandarin setup and validation](docs/CHINESE_SUPPORT.md)
 
-## Supported models
-
-Sinwa uses separate models for speech recognition, speaker identification, and text tasks. The bundled speech models run on your device after installation. Each downloadable model has its own terms. [Third-party notices](THIRD_PARTY_NOTICES.md) · [About and licenses](https://codecoo.github.io/sinwa-dtype/about.html#licenses)
-
-### Meeting notes in the development checkout
+## Meeting notes
 
 Open **Meetings → New note** to record and write, or **Import file** to transcribe audio or video. With automatic history enabled, stopping a recording creates its note before transcription starts. A failed recording job can be retried from history when its recovery audio is available. Open a note to edit the transcript, rename speakers or revise the summary. Search and flag notes from the library.
 
 In **New note → Recording sources**, select one additional audio source at a time. Shared audio captures the chosen tab or screen when the picker supplies audio. Windows output captures **all apps** on the default output device. Screen video is independent. If the picker has no audio, choose Windows output explicitly or clear shared audio to use just the microphone. Screen sharing requires a manual start and a selection in the app window.
 
 The Windows and macOS desktop launchers can offer **Start recording** when they detect a Teams or Meet window. A window title is a hint that the app is open. Unattended recording and live captions each have their own setting. On macOS, browser titles can require Screen Recording permission. The paired Meet companion can confirm a joined call. Native call detection and audio capture on physical devices are part of pre-release validation.
+
+## Supported models
+
+Sinwa uses separate models for speech recognition, speaker identification, and text tasks. The bundled speech models run on your device after installation. Each downloadable model has its own terms. [Third-party notices](THIRD_PARTY_NOTICES.md) · [About and licenses](https://codecoo.github.io/sinwa-dtype/about.html#licenses)
 
 ### On-device speech and speaker models
 

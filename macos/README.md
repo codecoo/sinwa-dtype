@@ -1,4 +1,4 @@
-# Sinwa Dtype 0.1.20 · macOS Preview
+# Sinwa Dtype 0.1.21 · macOS Preview
 
 The desktop preview supports macOS 14 Sonoma or later. Both Apple Silicon and Intel use Paxa PoopeyASR int8 for dictation and file transcription. Apple Silicon also includes pyannote Community-1 for automatic speaker identification.
 
@@ -15,6 +15,8 @@ Run the installer from the Sinwa Dtype source folder. It installs **Sinwa Dtype.
 For optional file transcription engines, open **Settings → Speech recognition**, choose an engine, and follow the Terminal commands and model download instructions. Test a short clip before selecting **Use for file transcription**. OpenThai 2.1 Offline is available from 0.1.17 Preview. The Gemma LiteRT add-on requires Apple Silicon. [OpenThai setup](../docs/OPENTHAI_21.md)
 
 ## Microphone and meetings
+
+In Meetings, start a new note or import audio or video. Teams and Google Meet window hints can offer a recording prompt. macOS may require Screen Recording permission to read browser window titles. Ask participants before recording. With automatic history enabled, the note is saved at Stop. Use Notes and Transcript to edit the summary, speaker labels, and transcript. Windows output capture is specific to Windows. [Watch the demo](https://codecoo.github.io/sinwa-dtype/#video) · [Meeting guide](https://codecoo.github.io/sinwa-dtype/guide.html#meetings)
 
 Open **Sinwa Dtype** in Finder and allow microphone access when macOS asks. If access was denied, check **System Settings → Privacy & Security → Microphone** and reopen the app. Dictation and meetings can record from the selected microphone. The welcome screen in **Dictation** shows **Option + Shift + D**, instructions for **Hold to talk** or **Start / Stop**, and the word count for the current transcript. The shortcut works while Sinwa is focused.
 
