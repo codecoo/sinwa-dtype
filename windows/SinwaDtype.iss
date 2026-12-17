@@ -68,7 +68,7 @@ begin
     Result := 'Choose a separate program folder outside the SinwaDtype data directory.';
 end;
 
-; Only retire known 0.1.21 build artifacts. Leave locally modified files alone.
+// Only retire known 0.1.21 build artifacts. Leave locally modified files alone.
 procedure RetireArtifact(FileName, Expected: String);
 begin
   if FileExists(FileName) then
