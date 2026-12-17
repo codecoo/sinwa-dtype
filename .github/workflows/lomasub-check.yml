@@ -17,6 +17,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: 88e335451e01eada669e23e7a9322e81ea593cbc
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -42,7 +43,9 @@ jobs:
           print('Verified SHA-256', asr_addons.LOMASUB_SHA256, platform.machine())
           soundfile.write('tone.wav', 0.2*np.sin(np.arange(32000)*2*np.pi*220/16000), 16000)
           t = time.monotonic()
-          result = asr_addons.transcribe_file('lomasub', 'tone.wav', [], print)
+          turns = [(0, 0.3, 'A'), (0.45, 0.85, 'A'), (1.15, 1.9, 'B')]
+          assert list(asr_addons._speaker_changes(turns)) == [1]
+          result = asr_addons.transcribe_file('lomasub', 'tone.wav', turns, print)
           assert result['language'] == 'th' and isinstance(result['text'], str)
           print('CPU inference completed in', round(time.monotonic()-t, 3), 'seconds')
           PY
