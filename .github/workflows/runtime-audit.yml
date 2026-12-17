@@ -45,7 +45,10 @@ jobs:
         shell: pwsh
         run: |
           $tests = Resolve-Path tests
-          foreach ($label in 'baseline', 'candidate') {
+          # Alternate the order to expose cold OS cache effects on the first launch.
+          $round = 0
+          foreach ($label in 'candidate', 'baseline', 'baseline', 'candidate', 'baseline', 'candidate') {
+            $round++
             Write-Host "Testing $label"
             $app = Join-Path $env:RUNNER_TEMP "Sinwa $label"
             $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "data-$label"
@@ -54,6 +57,7 @@ jobs:
             $env:HF_HUB_OFFLINE = '1'
             $env:PYTHAINLP_DATA = "$env:LOCALAPPDATA/pythainlp"
             $env:PYTHONUTF8 = '0'
+            Remove-Item Env:PYTHONPYCACHEPREFIX -ErrorAction SilentlyContinue
             if ($label -eq 'candidate') { $env:PYTHONPYCACHEPREFIX = "$app/windows/sinwa-bytecode" }
             $prior = $env:PATH
             $env:PATH = "$app/windows/ffmpeg-x64/bin;$prior"
@@ -61,7 +65,7 @@ jobs:
             try {
               & "$env:PYTHONHOME/python.exe" -X utf8 "$tests/windows_launcher.py"
               if ($LASTEXITCODE) { exit $LASTEXITCODE }
-              if ($label -eq 'candidate') {
+              if ($round -eq 6) {
                 & "$env:PYTHONHOME/python.exe" -X utf8 -m sinwa.check_setup
                 if ($LASTEXITCODE) { exit $LASTEXITCODE }
                 & "$env:PYTHONHOME/python.exe" -X utf8 "$tests/windows_webview_recovery.py"
