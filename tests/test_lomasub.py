@@ -21,6 +21,22 @@ class LomasubTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 asr.transcribe_file("lomasub", "missing.wav", [], lambda _: None)
 
+    def test_only_changes_of_voice_split_short_clips(self):
+        import numpy as np
+        import soundfile
+
+        turns = [(1, 2, "A"), (4, 5, "A"), (7, 8, "B"), (9, 10, "B")]
+        with tempfile.TemporaryDirectory() as base:
+            wav = Path(base) / "meeting.wav"
+            soundfile.write(wav, np.full(12 * 16000, 0.1), 16000)
+            model = Mock()
+            model.transcribe.return_value = [Mock(text="ทดสอบ")]
+            rows = list(asr.segment_transcript("lomasub", model, wav, turns))
+            self.assertEqual([(row["start"], row["end"]) for row in rows], [(0, 6), (6, 12)])
+            self.assertEqual(model.transcribe.call_count, 2)
+            rows = list(asr.segment_transcript("lomasub", model, wav, turns[:2]))
+            self.assertEqual(len(rows), 1)
+
     def test_thai_cpu_decode_uses_window_boundaries(self):
         import numpy as np
         import soundfile

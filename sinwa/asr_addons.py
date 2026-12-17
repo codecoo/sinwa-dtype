@@ -124,10 +124,11 @@ def decoder(root, engine):
         sys.path.remove(packages)
 
 
-def audio_windows(read, limit, rate, turns):
+def audio_windows(read, limit, rate, turns, *, changes_only=False):
     """Split on speaker changes when available and keep other audio for ASR."""
-    edges = sorted({0, limit, *(max(0, min(limit, round(bound * rate)))
-                               for start, end, _ in turns for bound in (start, end))})
+    bounds = (_speaker_changes(turns) if changes_only else
+              (bound for start, end, _ in turns for bound in (start, end)))
+    edges = sorted({0, limit, *(max(0, min(limit, round(bound * rate))) for bound in bounds)})
     boundaries = [0]
     for edge in edges[1:-1]:
         if edge - boundaries[-1] >= rate // 4 and limit - edge >= rate // 4:
@@ -151,6 +152,14 @@ def audio_windows(read, limit, rate, turns):
             left = end
 
 
+def _speaker_changes(turns):
+    """Split at a change of voice, keeping pauses with the surrounding speech."""
+    for (_, end, speaker), (start, _, following) in zip(turns, turns[1:]):
+        if speaker != following:
+            # The diarizer gives exclusive turns. Share the gap between voices.
+            yield (end + start) / 2
+
+
 def segment_transcript(engine, model, source, turns, language=None):
     import soundfile
 
@@ -161,7 +170,9 @@ def segment_transcript(engine, model, source, turns, language=None):
             waveform.seek(start)
             return waveform.read(count, dtype="float32")
 
-        for start, end in audio_windows(read, waveform.frames, rate, turns):
+        # Each whisper.cpp call incurs a full encoder pass, even on a short
+        # gap. Keep the 20 s limit but avoid decoding pauses in isolation.
+        for start, end in audio_windows(read, waveform.frames, rate, turns, changes_only=engine == "lomasub"):
             audio = read(start, end - start)
             if not audio.size or abs(audio).max() < 0.0001:
                 continue

@@ -4,6 +4,8 @@
 
 Transcribe **Thai files and meeting recordings** on CPU, offline after setup. Choose Windows x64 or Apple Silicon with Python 3.12. The optional model weighs 102,627,514 bytes (about 103 MB) plus runtime packages. Paxa remains the default, including for the microphone shortcut and live captions. Summaries use the separately selected text model. Speaker labels come from the existing speaker pipeline. Time links jump to **audio segments**, not individual words.
 
+Sinwa breaks up long audio into windows of up to 20 seconds. In meetings, a speaker change also starts a new window. Pauses within one speaker’s turn do not require separate model calls.
+
 1. Open **Settings → Speech recognition → File transcription engine** and select **Lomasub-open · Thai Q4**. Expand the installation instructions. Use the command generated for your paths. On Windows, install Python 3.12 x64 with the Python launcher first. On Mac use the app environment shown. The command installs the prebuilt `pywhispercpp==1.5.1` wheel and dependencies into the add-on's `packages` folder.
 2. Save [ggml-lomasub-open-q4_0.bin](https://huggingface.co/lomasub/lomasub-open/resolve/a72b343410d960b3cc9698b517345ccd0eefc13c/ggml-lomasub-open-q4_0.bin) in the displayed `lomasub/model` directory. Keep the filename unchanged. Wait for the download to finish.
 3. Click **Check model files**, select a short Thai audio sample and click **Test transcription**. Review the result, then select **Use for file transcription**. Check the active engine label. Import a recording or start a new meeting. Choose **1 speaker** only for a solo recording.
@@ -17,6 +19,8 @@ Transcribe **Thai files and meeting recordings** on CPU, offline after setup. Ch
 ## ตั้งค่าโมเดลภาษาไทย
 
 ใช้กับไฟล์เสียง วิดีโอ และเสียงประชุมบน Windows x64 หรือ Mac ชิป Apple Silicon เมื่อติดตั้งเสร็จแล้วถอดเสียงบน CPU แบบออฟไลน์ได้ เวลาที่แสดงเป็นช่วงเสียง การแยกผู้พูดและการสรุปใช้โมเดลแยกกัน ปุ่มลัดไมค์และคำบรรยายสดยังใช้ Paxa
+
+แอปแบ่งเสียงเป็นช่วงละไม่เกิน 20 วินาที และแยกช่วงเมื่อเปลี่ยนผู้พูด เพื่อลดการประมวลผลซ้ำตอนหยุดพูด
 
 1. เปิด **ตั้งค่า → การถอดเสียง** เลือก **Lomasub-open · Thai Q4** ขยายวิธีติดตั้งแล้วรันคำสั่งที่แอปแสดงใน PowerShell หรือ Terminal บน Windows ต้องติดตั้ง Python 3.12 x64 พร้อมตัวเรียก py ก่อน
 2. กดลิงก์ไฟล์โมเดล บันทึก `ggml-lomasub-open-q4_0.bin` ขนาดประมาณ 103 MB ลงในโฟลเดอร์ `lomasub/model` ตามตำแหน่งที่แอปแสดง ห้ามเปลี่ยนชื่อไฟล์
