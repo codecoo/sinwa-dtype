@@ -27,3 +27,19 @@ jobs:
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
           python tests/installer_lifecycle.py
+      - name: Check read-only reporting with and without an install
+        shell: powershell
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'sample profile'
+          $env:LOCALAPPDATA = $dir
+          $exe = Join-Path $dir 'Programs\Sinwa Dtype Preview\windows\runtime-x64'
+          $profileDir = Join-Path $dir 'SinwaDtype\webview\IndexedDB'
+          New-Item -ItemType Directory -Path $profileDir -Force | Out-Null
+          Set-Content (Join-Path $profileDir 'keep.txt') 'example'
+          $before = & ./windows/Measure-Storage.ps1
+          if ($before[0].Files -ne 0 -or $before[5].Files -ne 1) { throw 'Incorrect data-only count' }
+          New-Item -ItemType Directory -Path $exe -Force | Out-Null
+          Set-Content (Join-Path $exe 'sample.txt') 'example'
+          $after = & ./windows/Measure-Storage.ps1 -Installer (Join-Path $exe 'sample.txt')
+          if ($after[0].Files -ne 1 -or $after[1].Files -ne 1 -or $after[5].Files -ne 1) { throw 'Incorrect group count' }
+          if ((Get-Content (Join-Path $profileDir 'keep.txt')) -ne 'example') { throw 'Personal data modified' }
