@@ -50,8 +50,8 @@ In **New note → Recording sources**, select one additional audio source at a t
 
 **Changes on the development branch after 0.1.21 Preview**
 
-- On Windows, a Teams or Meet title identifies a candidate window. The prompt requires a visible leave-call control. For background Meet tabs, pair the browser companion. On macOS, title-only hints for these apps require explicit opt-in. Live captions and unattended recording remain separate settings.
-- For a solo recording, choose **Speaker options → 1 speaker** to skip speaker inference. Automatic mode keeps timestamps and fills brief unmatched fragments only when the detected voice covers most of the transcript. Review labels before sharing.
+- On Windows, a Teams or Meet title identifies a candidate window. The prompt requires a visible leave-call control. For background Meet tabs, pair the browser companion. Returning to the lobby or leaving through the paired tab resets the prompt for the next call, even if you dismissed the previous one. On macOS, title-only hints for these apps require explicit opt-in. Live captions and unattended recording remain separate settings.
+- For a solo recording, choose **Speaker options → 1 speaker** to skip speaker inference. Automatic mode keeps timestamps and fills brief unmatched fragments only when the detected voice covers most of the transcript. When background noise reduces the difference between quiet and loud passages, CPU processing uses more overlapping windows. This takes extra time to help distinguish voices. Review labels before sharing.
 - **Settings → About** shows the runtime, speech engine, text model and most recent worker time. This time excludes upload, audio conversion and online summarization. Long OpenRouter summaries keep the selected model and credential across batches. Automatic summaries remain local.
 
 ## Supported models
