@@ -23,6 +23,7 @@ Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\sinwa\*"; DestDir: "{app}\sinwa"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "__pycache__,*.pyc,\web\paxa\*"
 Source: "..\models\paxa\*"; DestDir: "{app}\models\paxa"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "Launch.pyw"; DestDir: "{app}\windows"; Flags: ignoreversion
+Source: "Measure-Storage.ps1"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "README.md"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "qt-wheels.txt"; DestDir: "{app}\windows"; Flags: ignoreversion
 Source: "licenses\*.txt"; DestDir: "{app}\windows\licenses"; Flags: ignoreversion

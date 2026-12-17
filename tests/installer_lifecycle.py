@@ -15,7 +15,7 @@ def exercise(compiler, work):
     windows = work / "windows"
     for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "models/paxa/model", "models/community-1/model",
                  "windows/runtime-x64/pythonw.exe", "windows/ffmpeg-x64/bin/ffmpeg.exe", "windows/Launch.pyw",
-                 "windows/README.md", "windows/qt-wheels.txt", "windows/licenses/test.txt",
+                 "windows/Measure-Storage.ps1", "windows/README.md", "windows/qt-wheels.txt", "windows/licenses/test.txt",
                  "windows/Start-Sinwa.cmd", "windows/Check-Setup.cmd"):
         path = work / name
         path.parent.mkdir(parents=True, exist_ok=True)
