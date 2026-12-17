@@ -1,0 +1,48 @@
+name: Verify Lomasub Q4 native CPU inference
+on:
+  push:
+    branches: [automation/verify-lomasub-0.1.22]
+    paths: [.github/workflows/lomasub-check.yml]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the optional runtime using the documented folder layout
+        run: |
+          python -m pip install --only-binary=:all: numpy soundfile
+          python -m pip install --only-binary=:all: --target asr/lomasub/packages pywhispercpp==1.5.1
+      - name: Verify the pinned model and run inference on a synthetic signal
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p asr/lomasub/model
+          curl -fsSL --retry 3 --max-time 160 'https://huggingface.co/lomasub/lomasub-open/resolve/a72b343410d960b3cc9698b517345ccd0eefc13c/ggml-lomasub-open-q4_0.bin' -o asr/lomasub/model/ggml-lomasub-open-q4_0.bin
+          python - <<'PY'
+          import os, platform, time
+          from pathlib import Path
+          import numpy as np
+          import soundfile
+          from sinwa import asr_addons
+          os.environ['SINWA_ASR_DIR'] = str(Path('asr').resolve())
+          report = asr_addons.status('lomasub')
+          assert report['ready'], report
+          print('Verified SHA-256', asr_addons.LOMASUB_SHA256, platform.machine())
+          soundfile.write('tone.wav', 0.2*np.sin(np.arange(32000)*2*np.pi*220/16000), 16000)
+          t = time.monotonic()
+          result = asr_addons.transcribe_file('lomasub', 'tone.wav', [], print)
+          assert result['language'] == 'th' and isinstance(result['text'], str)
+          print('CPU inference completed in', round(time.monotonic()-t, 3), 'seconds')
+          PY
