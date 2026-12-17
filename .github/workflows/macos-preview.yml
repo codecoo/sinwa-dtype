@@ -40,7 +40,7 @@ jobs:
           export SINWA_MAC_APPLICATIONS="$RUNNER_TEMP/Sinwa Test Apps"
           printf 'SINWA_MAC_SUPPORT=%s\nSINWA_MAC_APPLICATIONS=%s\n' \
             "$SINWA_MAC_SUPPORT" "$SINWA_MAC_APPLICATIONS" >> "$GITHUB_ENV"
-          bash macos/install.sh
+          bash "macos/Install Sinwa.command"
       - name: Verify desktop launch, installed models, and transcription
         shell: bash
         run: |
@@ -75,6 +75,11 @@ jobs:
           PY
           token="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$RUNNER_TEMP/sinwa-session.json")"
           say -o "$RUNNER_TEMP/sinwa-speech.aiff" "Hello. This is the Sinwa Dtype audio test. The meeting starts on Friday."
+          if [[ "$EXPECTED_ARCH" == arm64 ]]; then
+            resources="$SINWA_MAC_APPLICATIONS/Sinwa Dtype.app/Contents/Resources"
+            "$(cat "$resources/ffmpeg-path")/ffmpeg" -hide_banner -loglevel error -i "$RUNNER_TEMP/sinwa-speech.aiff" -ac 1 -ar 16000 "$RUNNER_TEMP/sinwa-speech.wav"
+            (cd "$resources"; "$(cat python-path)" -c 'import sys; from sinwa.worker import speaker_turns; assert speaker_turns(sys.argv[1], None, print)' "$RUNNER_TEMP/sinwa-speech.wav")
+          fi
           curl --fail-with-body -sS --max-time 180 -X POST http://127.0.0.1:8765/api/transcribe \
             -H "X-Sinwa-Token: $token" -H "X-Job: $(uuidgen)" -H 'X-Meeting: 1' \
             --data-binary "@$RUNNER_TEMP/sinwa-speech.aiff" > "$RUNNER_TEMP/sinwa-transcript.json"
