@@ -23,3 +23,24 @@ class TranscriptTests(unittest.TestCase):
         ]
         self.assertEqual([row["text"] for row in make_rows(words, [])], ["One", "Two"])
         self.assertEqual(make_rows([], []), [])
+
+    def test_combines_disjoint_turns_from_the_same_speaker(self):
+        words = [{"start": 0.0, "end": 1.0, "text": "Hello"}]
+        turns = [(0.0, 0.3, "A"), (0.3, 0.7, "B"), (0.7, 1.0, "A")]
+        self.assertEqual(make_rows(words, turns)[0]["speaker"], "A")
+
+    def test_zero_length_words_use_the_turn_at_the_boundary(self):
+        words = [
+            {"start": 0.0, "end": 0.5, "text": "First"},
+            {"start": 0.5, "end": 0.5, "text": "Second"},
+            {"start": 1.0, "end": 1.0, "text": "Unknown"},
+        ]
+        turns = [(0.0, 0.5, "A"), (0.5, 1.0, "B")]
+        self.assertEqual([row["speaker"] for row in make_rows(words, turns)], ["A", "B", "ไม่ระบุ"])
+
+    def test_zero_length_word_does_not_shorten_the_transcript_row(self):
+        words = [
+            {"start": 0.0, "end": 0.8, "text": "Hello"},
+            {"start": 0.7, "end": 0.7, "text": "."},
+        ]
+        self.assertEqual(make_rows(words, [(0.0, 1.0, "A")])[0]["end"], 0.8)
