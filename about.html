@@ -21,11 +21,11 @@
   <main class="shell guide" id="main">
     <header class="guide-heading">
       <h1 data-th="เกี่ยวกับ Sinwa Dtype">About Sinwa Dtype</h1>
-      <p><strong data-release-preview>0.1.21 Preview</strong> · <a href="index.html#download" data-th="สถานะและดาวน์โหลด">Release status and downloads</a></p>
+      <p><strong data-release-preview>0.1.22 Preview</strong> · <a href="index.html#download" data-th="สถานะและดาวน์โหลด">Release status and downloads</a></p>
       <p class="lead" data-th="แอปใช้ฟรีและเปิดซอร์สสำหรับพิมพ์ด้วยเสียงและทบทวนการประชุม ถอดเสียงบนเครื่อง แล้วแก้ไข ตรวจผู้พูด และย้อนฟังตามเวลาได้">A free, open-source app for dictation and meeting review. Transcribe on your device, edit what was said, and jump to the audio at any timestamp.</p>
       <p data-th="โค้ดและเอกสารที่โครงการเขียนเองใช้ MIT ส่วนโมเดลและซอฟต์แวร์จากภายนอกใช้เงื่อนไขของแต่ละรายการ ผู้ให้บริการ AI ออนไลน์อาจคิดค่าบริการหรือกำหนดโควตา">Sinwa's original code and documentation use the MIT license. Third-party software and models retain their own terms. Optional online AI services may charge or apply usage limits.</p>
       <p><a href="index.html#video" data-th="ดูคลิปแนะนำและฟีเจอร์ประชุมใหม่">See the walkthrough and new meeting features</a></p>
-      <div class="hero-actions"><a href="https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.21-preview" data-th="ดูซอร์สโค้ด">View source code</a><a href="assets/LICENSE.txt" data-th="อ่านไลเซนส์ MIT">Read the MIT license</a><a href="index.html#privacy" data-th="ความเป็นส่วนตัว">Privacy</a></div>
+      <div class="hero-actions"><a href="https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.22-preview" data-th="ดูซอร์สโค้ด">View source code</a><a href="assets/LICENSE.txt" data-th="อ่านไลเซนส์ MIT">Read the MIT license</a><a href="index.html#privacy" data-th="ความเป็นส่วนตัว">Privacy</a></div>
     </header>
     <nav class="guide-nav" aria-label="On this page" data-th-aria="หัวข้อในหน้านี้"><a href="#licenses" data-th="ส่วนประกอบและไลเซนส์">Components and licenses</a><a href="#optional" data-th="โมเดลและบริการเสริม">Optional models and services</a><a href="#distribution" data-th="ผลตรวจการแจกจ่าย">Distribution review</a></nav>
     <div class="guide-content">
@@ -46,6 +46,7 @@
         <h2 data-th="โมเดลและบริการเสริม">Optional models and services</h2>
         <dl>
           <dt>Whisper Small / Faster-Whisper / CTranslate2</dt><dd data-th="ถอดเสียงหลายภาษา รวมถึงจีนกลาง ดาวน์โหลดแยก รุ่น Small ที่ระบุใช้ MIT พร้อมเงื่อนไขของไลบรารีที่ติดตั้ง">Optional multilingual recognition, including Mandarin. The converted Small checkpoint uses MIT. The separately installed runtime has its own terms.</dd>
+          <dt>Lomasub-open Q4</dt><dd data-th="ถอดเสียงไทยบน CPU โมเดลใช้ Apache-2.0 ส่วน pywhispercpp และ whisper.cpp ใช้ MIT ติดตั้งแยกทั้งหมด">Thai CPU transcription. Apache-2.0 weights and MIT-licensed pywhispercpp and whisper.cpp are installed separately.</dd>
           <dt>OpenThai 2.0 / OpenThai 2.1 Offline</dt><dd data-th="เพิ่มทางเลือกสำหรับเสียงไทย น้ำหนัก 2.0 ใช้ OpenMDW 1.1 และ 2.1 ใช้ OpenThai Community License 1.1 ให้ตรวจเงื่อนไขเชิงพาณิชย์ ตัวรัน Python ภายนอกของ 2.0 ยังไม่มีการยืนยันสิทธิ์แจกจ่าย">Thai recognition add-ons. The 2.0 weights use OpenMDW 1.1. The 2.1 weights use OpenThai Community License 1.1, including its commercial-use conditions. The external 2.0 runner has no verified redistribution grant.</dd>
           <dt>Gemma 4 E2B LiteRT</dt><dd data-th="ตัวเลือกเสริมสำหรับงานเสียง รุ่นและ runtime ที่โครงการอ้างอิงใช้ Apache-2.0 ตามประกาศต้นทางของอาร์ติแฟกต์นั้น">Optional audio model. The specific LiteRT artifact and runtime referenced by Sinwa declare Apache-2.0.</dd>
           <dt>Ollama, OpenAI, OpenRouter, Hugging Face</dt><dd data-th="Ollama รันโมเดลข้อความบนเครื่อง OpenAI และ OpenRouter เป็นบริการออนไลน์สำหรับเกลา แปล และสรุป Hugging Face ใช้เข้าถึงไฟล์โมเดล เงื่อนไขของบริการและโมเดลใช้ตามที่เจ้าของกำหนด">Ollama runs local text models. OpenAI and OpenRouter offer optional cloud text processing. Hugging Face provides model access. Each service and model retains its own terms.</dd>
@@ -55,7 +56,7 @@
         <h2 data-th="ผลตรวจการแจกจ่าย">Distribution review</h2>
         <p data-th="การเปิดซอร์สของ Sinwa ภายใต้ MIT สอดคล้องกับการแยกประกาศไลเซนส์ของส่วนประกอบที่ตรวจในซอร์ส ชุดติดตั้งระบุให้เก็บประกาศของโมเดล Paxa และ pyannote พร้อมไฟล์น้ำหนัก และแยกโมเดลเสริมให้ผู้ใช้ดาวน์โหลดตามเงื่อนไขของแต่ละรุ่น">The source review found the project MIT license and the separate model and font notices. The packaging recipe carries the Paxa and pyannote notices with their weights. Add-on models are user-installed under their respective terms.</p>
         <p data-th="ตรวจ SHA-256 ของ FFmpeg และ Qt ที่ติดตั้งจากชุดทดสอบ Windows แล้ว บันทึกซอร์สอ้างอิงและประกาศไว้ ก่อนเผยแพร่ชุดทดสอบต่อสาธารณะยังต้องยืนยันซอร์สที่ตรงกับไบนารีทั้งหมดและเงื่อนไขการเปลี่ยนไลบรารีตาม LGPL">The Windows test build verifies the installed FFmpeg and Qt file hashes. Its notices include upstream source references. Public distribution still needs complete corresponding source and confirmation of the LGPL library replacement terms.</p>
-        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.21-preview/THIRD_PARTY_NOTICES.md" data-th="ดูประกาศฉบับเต็มและแหล่งที่มา">Full third-party notices and upstream sources</a>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/THIRD_PARTY_NOTICES.md" data-th="ดูประกาศฉบับเต็มและแหล่งที่มา">Full third-party notices and upstream sources</a>
       </section>
     </div>
   </main>

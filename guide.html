@@ -19,11 +19,11 @@
   <main class="shell guide" id="main">
     <header class="guide-heading">
       <h1 data-th="คู่มือใช้งาน Sinwa Dtype">Sinwa Dtype user guide</h1>
-      <p class="lead"><strong data-release-preview>0.1.21 Preview</strong> · <span data-th="คู่มือสำหรับชุดทดสอบล่าสุด รุ่น Windows ที่เผยแพร่สาธารณะคือ 0.1.17 และอาจต่างจากภาพและขั้นตอนในหน้านี้">This guide covers the current test build. The public Windows Preview is 0.1.17 and may differ from the steps and images here.</span></p>
+      <p class="lead"><strong data-release-preview>0.1.22 Preview</strong> · <span data-th="คู่มือสำหรับชุดทดสอบล่าสุด รุ่น Windows ที่เผยแพร่สาธารณะคือ 0.1.17 และอาจต่างจากภาพและขั้นตอนในหน้านี้">This guide covers the current test build. The public Windows Preview is 0.1.17 and may differ from the steps and images here.</span></p>
     </header>
     <nav class="guide-nav" aria-label="On this page" data-th-aria="หัวข้อในหน้านี้">
       <a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#dictation" data-th="พิมพ์ด้วยเสียง">Dictation</a>
-      <a href="#meetings" data-th="ประชุม">Meetings</a><a href="#speech-models" data-th="โมเดลถอดเสียง">Speech models</a><a href="#mandarin" data-th="ภาษาจีนกลาง">Mandarin</a><a href="#text-models" data-th="โมเดลข้อความ">Text models</a>
+      <a href="#meetings" data-th="ประชุม">Meetings</a><a href="#lomasub">Lomasub-open</a><a href="#speech-models" data-th="โมเดลถอดเสียง">Speech models</a><a href="#mandarin" data-th="ภาษาจีนกลาง">Mandarin</a><a href="#text-models" data-th="โมเดลข้อความ">Text models</a>
       <a href="#checks" data-th="แก้ปัญหา">Troubleshooting</a>
     </nav>
     <div class="guide-content">
@@ -42,12 +42,12 @@
           <li data-th="ใช้ macOS 14 ขึ้นไป ติดตั้ง Python 3.12 ก่อนสำหรับ Apple Silicon สำหรับ Intel ตัวติดตั้งจะดาวน์โหลด Python 3.12 และ PyTorch 2.15.0">Use macOS 14 or later. Install Python 3.12 first on Apple Silicon. The Intel installer downloads Python 3.12 and PyTorch 2.15.0.</li>
           <li data-th="เปิด Terminal และรันคำสั่งด้านล่างเพื่อดาวน์โหลดสาขาพรีวิวและติดตั้งแอป">Run these commands in Terminal to download the preview branch and install the app.</li>
         </ol>
-        <pre><code>git clone --depth 1 --branch codex/0.1.21-preview https://github.com/codecoo/sinwa-dtype.git
+        <pre><code>git clone --depth 1 --branch codex/0.1.22-preview https://github.com/codecoo/sinwa-dtype.git
 cd sinwa-dtype
 bash macos/install.sh</code></pre>
         <p data-th="เปิด Sinwa Dtype จากโฟลเดอร์ Applications ในโฮมของคุณ แล้วอนุญาตไมโครโฟน Apple Silicon และ Intel ใช้ Paxa ได้ ส่วนการแยกผู้พูดอัตโนมัติใช้ได้บน Apple Silicon">Open Sinwa Dtype from Applications in your home folder and grant microphone access. Apple Silicon and Intel both run Paxa. Automatic speaker identification is available on Apple Silicon.</p>
         <p data-th="คีย์ลัด Option + Shift + D ทำงานเมื่อหน้าต่างแอปอยู่ด้านหน้า">Option + Shift + D works while Sinwa has focus.</p>
-        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.21-preview/macos/README.md" data-th="คู่มือติดตั้งและแก้ปัญหา Mac แบบละเอียด">Detailed Mac installation and troubleshooting</a>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/macos/README.md" data-th="คู่มือติดตั้งและแก้ปัญหา Mac แบบละเอียด">Detailed Mac installation and troubleshooting</a>
       </section>
       <section id="dictation">
         <h2 data-th="พิมพ์ด้วยเสียง">Dictate and edit</h2>
@@ -95,6 +95,17 @@ bash macos/install.sh</code></pre>
           <li data-th="เมื่อเปิดคำบรรยายสด สามารถลอยแผงคำบรรยายในหน้าต่างแอปได้ เลือกแสดงต้นฉบับ คำแปลเมื่อพร้อม หรือทั้งคู่ใน Settings">When live captions are on, the captions panel can float inside the app window. Choose original, preferred translation, or both in Settings.</li>
         </ul>
       </section>
+      <section id="lomasub">
+        <h2 data-th="ถอดเสียงไทยด้วย Lomasub-open Q4">Set up Lomasub-open Q4 for Thai</h2>
+        <p data-th="ใช้กับไฟล์และการประชุมบน Windows x64 หรือ Mac ชิป Apple Silicon เวลาแสดงเป็นช่วงเสียง ปุ่มลัดไมค์และคำบรรยายสดยังใช้ Paxa">Transcribe Thai files and meetings on Windows x64 or Apple Silicon. Times refer to audio segments. The microphone shortcut and live captions still use Paxa.</p>
+        <ol>
+          <li data-th="เปิดตั้งค่า → การถอดเสียง เลือก Lomasub-open · Thai Q4 แล้วรันคำสั่งที่แสดงใน PowerShell หรือ Terminal บน Windows ต้องมี Python 3.12 x64">In Settings → Speech recognition, choose Lomasub-open · Thai Q4. Run the displayed command in PowerShell or Terminal. Windows requires Python 3.12 x64.</li>
+          <li data-th="กดลิงก์ไฟล์โมเดล บันทึก ggml-lomasub-open-q4_0.bin (103 MB) ลงในโฟลเดอร์ model ที่ระบุ แล้วกดตรวจไฟล์โมเดล หาก SHA-256 ไม่ตรงให้ดาวน์โหลดใหม่">Follow Model files and save ggml-lomasub-open-q4_0.bin (103 MB) in the displayed model folder. Click Check model files. Download again if SHA-256 verification fails.</li>
+          <li data-th="เลือกไฟล์ภาษาไทยสั้น ๆ ทดสอบถอดเสียง แล้วกดใช้ถอดเสียงไฟล์ ตรวจชื่อโมเดลที่ใช้อยู่ก่อนเริ่มประชุม">Test a short Thai clip. Select Use for file transcription and confirm the active model before starting a meeting.</li>
+        </ol>
+        <img src="assets/lomasub-en.webp" data-th-src="assets/lomasub-th.webp" width="1503" height="897" loading="lazy" alt="Lomasub-open active in Speech recognition" data-th-alt="หน้าตั้งค่าเลือก Lomasub-open เป็นโมเดลสำหรับถอดเสียงไฟล์">
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/docs/LOMASUB.md" data-th="ไฟล์โมเดล วิธีตรวจสอบ และการถอนส่วนเสริม">Model download, verification and removal</a>
+      </section>
       <section id="speech-models">
         <h2 data-th="ใช้ OpenThai 2.1 ถอดไฟล์และเสียงประชุม">Transcribe files and meetings with OpenThai 2.1</h2>
         <p data-th="ตั้งแต่ 0.1.17 Preview สามารถเลือก OpenThai 2.1 ASR Offline สำหรับถอดไฟล์และเสียงประชุมได้ Paxa เป็นค่าเริ่มต้นและยังใช้กับคีย์ลัดและคำบรรยายสด">Starting with 0.1.17 Preview, OpenThai 2.1 ASR Offline is available for files and meeting recordings. Paxa remains the default and handles dictation shortcuts and live captions.</p>
@@ -103,7 +114,7 @@ bash macos/install.sh</code></pre>
           <li data-th="เลือกภาษาไทยหรืออังกฤษ กด Check model files แล้วทดสอบคลิปสั้นด้วย Test transcription">Choose Thai or English, select Check model files, and run Test transcription on a short clip.</li>
           <li data-th="เลือก Use for file transcription เพื่อใช้กับไฟล์ที่นำเข้าและเสียงประชุมหลังหยุดอัด">Select Use for file transcription to apply the engine to imported files and meeting recordings after Stop.</li>
         </ol>
-        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.21-preview/docs/OPENTHAI_21.md" data-th="ดูไฟล์ที่ต้องใช้และสิทธิ์ของโมเดล">See the required files and model license</a>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/docs/OPENTHAI_21.md" data-th="ดูไฟล์ที่ต้องใช้และสิทธิ์ของโมเดล">See the required files and model license</a>
       </section>
       <section id="mandarin">
         <h2 data-th="ถอดเสียงภาษาจีนกลาง">Transcribe Mandarin</h2>

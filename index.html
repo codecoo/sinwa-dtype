@@ -36,7 +36,7 @@
           <a class="button button-outline" href="#video" data-th="ดูคลิป 56 วินาที">Watch 56s demo</a>
           <a class="button button-outline" href="guide.html" data-th="อ่านคู่มือใช้งาน">Read the guide</a>
         </div>
-        <p class="hero-detail"><strong data-release-preview>0.1.21 Preview</strong> · <span data-th="รุ่นสำหรับทดสอบบน Windows x64 และ macOS 14+">Test version for Windows x64 and macOS 14+</span></p>
+        <p class="hero-detail"><strong data-release-preview>0.1.22 Preview</strong> · <span data-th="รุ่นสำหรับทดสอบบน Windows x64 และ macOS 14+">Test version for Windows x64 and macOS 14+</span></p>
       </div>
 
       <figure class="hero-visual" aria-label="Sinwa Dtype screens" data-th-aria="หน้าจอ Sinwa Dtype">
@@ -56,8 +56,8 @@
 
     <section id="video" class="film" aria-labelledby="film-title">
       <div class="shell film-layout">
-        <video controls playsinline preload="none" width="1080" height="1920" poster="assets/reel-0.1.21.jpg" aria-label="Sinwa Dtype Thai walkthrough" data-th-aria="คลิปแนะนำ Sinwa Dtype ภาษาไทย">
-          <source src="assets/sinwa-0.1.21-th.mp4" type="video/mp4">
+        <video controls playsinline preload="none" width="1080" height="1920" poster="assets/reel-0.1.22.jpg" aria-label="Sinwa Dtype Thai walkthrough" data-th-aria="คลิปแนะนำ Sinwa Dtype ภาษาไทย">
+          <source src="assets/sinwa-0.1.22-th.mp4" type="video/mp4">
           <track kind="subtitles" label="English" srclang="en" src="assets/reel-en.vtt">
         </video>
         <div>
@@ -66,7 +66,7 @@
           <p data-th="ดูวิธีเริ่มอัดเมื่อพบ Teams หรือ Google Meet เลือกแหล่งเสียง แล้วกลับมาแก้ชื่อผู้พูดและตรวจงานที่ต้องทำในโน้ตเดียวกัน">See the Teams and Google Meet prompt, choose your audio source and check the speakers and action items in one note.</p>
           <div class="hero-actions">
             <a class="button" href="guide.html#meetings" data-th="วิธีจดประชุม">Meeting guide</a>
-            <a class="button button-outline" download href="assets/sinwa-0.1.21-th.mp4" data-th="ดาวน์โหลดคลิป MP4">Download MP4</a>
+            <a class="button button-outline" download href="assets/sinwa-0.1.22-th.mp4" data-th="ดาวน์โหลดคลิป MP4">Download MP4</a>
           </div>
         </div>
       </div>
@@ -81,6 +81,15 @@
           <article><h3 data-th="เกลา แปล และสรุป">Polish, translate, and summarize</h3><p data-th="เลือก Ollama บนเครื่อง หรือใช้ OpenAI หรือ OpenRouter สำหรับงานข้อความเมื่อคุณยืนยัน">Choose Ollama on your computer, or use OpenAI or OpenRouter for text tasks after you confirm.</p><a href="guide.html#text-models" data-th="คู่มือตั้งค่าโมเดล">Text model guide</a></article>
         </div>
       </div>
+    </section>
+
+    <section class="shell privacy" id="lomasub">
+      <div>
+        <h2 data-th="ถอดเสียงไทยด้วย Lomasub-open">Thai transcription with Lomasub-open</h2>
+        <p data-th="เพิ่มโมเดล Q4 ขนาด 103 MB เพื่อถอดไฟล์และเสียงประชุมบน CPU แบบออฟไลน์ ใช้ได้กับ Windows x64 และ Mac ชิป Apple Silicon โดย Paxa ยังเป็นค่าเริ่มต้น">Add the 103 MB Q4 model to transcribe Thai files and meetings offline on CPU. Available on Windows x64 and Apple Silicon. Paxa remains the default.</p>
+        <a href="guide.html#lomasub" data-th="วิธีติดตั้งและทดสอบ">Install and test Lomasub-open</a>
+      </div>
+      <img src="assets/lomasub-en.webp" data-th-src="assets/lomasub-th.webp" width="1503" height="897" loading="lazy" alt="Lomasub-open active in Speech recognition" data-th-alt="หน้าตั้งค่าเลือก Lomasub-open เป็นโมเดลสำหรับถอดเสียงไฟล์">
     </section>
 
     <section class="shell privacy" id="privacy">
@@ -98,9 +107,9 @@
           <h3>Windows x64</h3>
           <p data-th="Windows 10 รุ่น 1809 ขึ้นไป หรือ Windows 11 ตัวติดตั้งออฟไลน์รวม Python, FFmpeg และโมเดลถอดเสียง">Windows 10 1809 or later, or Windows 11. The offline installer includes Python, FFmpeg, and speech models.</p>
           <a class="button" href="https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1" data-th="ดาวน์โหลด 0.1.17 รุ่นเผยแพร่สาธารณะ">Download public Preview 0.1.17</a>
-          <p><a href="https://github.com/codecoo/sinwa-dtype/actions/runs/49812764745/artifacts/17009671118" data-th="ดาวน์โหลดชุดทดสอบล่าสุดผ่าน GitHub Actions">Download the latest test build on GitHub Actions</a></p>
+          <p><a href="https://github.com/codecoo/sinwa-dtype/actions/runs/50016163844/artifacts/17099740958" data-th="ดาวน์โหลดชุดทดสอบล่าสุดผ่าน GitHub Actions">Download the latest test build on GitHub Actions</a></p>
           <p data-th="ลงชื่อเข้า GitHub เพื่อดาวน์โหลดชุดทดสอบ ตรวจไฟล์ด้วย SHA-256 จากบิวด์เดียวกัน">Sign in to GitHub for the test download. Verify it with the SHA-256 from the same build.</p>
-          <a href="https://github.com/codecoo/sinwa-dtype/actions/runs/49812764745/artifacts/17009626252" data-th="ไฟล์หลักฐานและ SHA-256 ของชุดทดสอบ">Test build evidence and SHA-256</a>
+          <a href="https://github.com/codecoo/sinwa-dtype/actions/runs/50016163844/artifacts/17097864833" data-th="ไฟล์หลักฐานและ SHA-256 ของชุดทดสอบ">Test build evidence and SHA-256</a>
         </article>
         <article>
           <h3>macOS 14+</h3>
@@ -108,7 +117,7 @@
           <a class="button button-outline" href="guide.html#macos" data-th="ติดตั้งบน Mac">Install on Mac</a>
         </article>
       </div>
-      <p class="version-note" data-th="รุ่นทดสอบ 0.1.21 เพิ่มป๊อปอัปประชุม การเลือกแหล่งบันทึก และประวัติโน้ตที่แก้ไขได้">Preview 0.1.21 adds meeting prompts, recording source selection and an editable notes library.</p>
+      <p class="version-note" data-th="รุ่นทดสอบ 0.1.22 เพิ่ม Lomasub-open ลดไฟล์ติดตั้งที่ไม่จำเป็น และปรับการตรวจจับสายประชุมบน Windows">Preview 0.1.22 adds optional Lomasub-open, removes redundant Windows runtime files and refines meeting detection.</p>
       <a href="guide.html#speech-models" data-th="วิธีตั้งค่า OpenThai 2.1">Set up OpenThai 2.1</a>
     </section>
   </main>
@@ -116,7 +125,7 @@
   <footer class="site-footer"><div class="shell footer-inner">
     <a class="wordmark" href="index.html">Sinwa Dtype</a>
     <nav aria-label="Project links" data-th-aria="ลิงก์โครงการ">
-      <a href="https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.21-preview" data-th="ซอร์สโค้ด">Source</a>
+      <a href="https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.22-preview" data-th="ซอร์สโค้ด">Source</a>
       <a href="https://github.com/codecoo/sinwa-dtype/issues" data-th="แจ้งปัญหา">Issues</a>
       <a href="about.html#licenses" data-th="เกี่ยวกับแอปและไลเซนส์">About and licenses</a>
       <a href="assets/LICENSE.txt" data-th="ไลเซนส์ MIT">MIT License</a>
