@@ -8,12 +8,21 @@ from urllib.error import HTTPError
 
 from sinwa import server, worker
 from sinwa.meet_companion import MeetCompanion
-from sinwa.meeting_detection import MeetingWindows
+from sinwa.meeting_detection import MeetingWindows, app_window
 from sinwa.providers import ProviderError, remote_generate
 from sinwa.windows_calls import leave_button
 
 
 class MeetingRegressionTests(unittest.TestCase):
+    def test_dense_windows_only_for_low_contrast_audio(self):
+        import numpy as np
+        quiet = np.zeros(16000, dtype=np.float32)
+        speech = np.ones_like(quiet) * 0.1
+        self.assertEqual(worker.segmentation_stride(np.r_[quiet, speech], 16000), 0.3)
+        self.assertEqual(worker.segmentation_stride(np.r_[quiet + 0.02, speech], 16000), 0.2)
+        self.assertEqual(worker.segmentation_stride(quiet, 16000), 0.3)
+        self.assertEqual(worker.segmentation_stride(speech[:300], 16000), 0.3)
+
     def test_known_single_speaker_skips_diarization_for_all_engines(self):
         speech = {"text": "hello", "words": [{"text": "hello", "start": 0, "end": 2}]}
         with patch.object(worker, "speaker_turns") as turns, patch.object(worker, "asr_model") as asr, \
@@ -51,6 +60,34 @@ class MeetingRegressionTests(unittest.TestCase):
             self.assertEqual(first, windows.update({}))
             self.assertFalse(windows.update({}))
         self.assertEqual(len(keys), 4)
+
+    def test_room_name_needs_call_control_and_lobby_expires_window_immediately(self):
+        title = "Meet - Daily standup - Google Chrome"
+        self.assertFalse(app_window("chrome.exe", title))
+        self.assertEqual(app_window("chrome.exe", title, check_controls=True), "Google Meet")
+        self.assertFalse(app_window("notepad.exe", title, check_controls=True))
+        tracker = MeetingWindows(session_ids=True, leave_after=2)
+        window = {"11:0": "Microsoft Teams"}
+        tracker.update(window)
+        original = tracker.update(window)
+        self.assertEqual(tracker.update({}), original)
+        tracker.update(window)
+        self.assertEqual(tracker.update({}, ended={"11:0"}), [])
+        tracker.update(window)
+        self.assertNotEqual(tracker.update(window)[0]["id"], original[0]["id"])
+
+    def test_companion_rejoin_does_not_inherit_dismissal_from_previous_call(self):
+        tracker = MeetingWindows(session_ids=True)
+        window = [{"id": "window", "app": "Google Meet"}]
+        first = {"app": "Google Meet", "confirmed": True, "id": "call-one"}
+        second = {**first, "id": "call-two"}
+        self.assertEqual(tracker.candidates(window, [first])[0]["replaces"], "window")
+        self.assertEqual(tracker.candidates(window, [first])[0]["replaces"], "window")
+        self.assertEqual(tracker.candidates(window, [second]), [second])
+        self.assertEqual(tracker.candidates(window, []), [])
+        self.assertEqual(tracker.candidates([], []), [])
+        self.assertEqual(tracker.candidates(window, [second])[0]["replaces"], "window")
+        self.assertNotIn("replaces", first)
 
     def test_heartbeat_stays_stable_but_rejoin_before_poll_gets_a_fresh_id(self):
         companion = MeetCompanion()

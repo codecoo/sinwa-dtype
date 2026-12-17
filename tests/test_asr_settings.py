@@ -64,7 +64,7 @@ class ASRSettingsTests(unittest.TestCase):
         model = Mock()
         model.transcribe.return_value = {"text": "สวัสดี", "words": [{"text": "สวัสดี", "start": 0, "end": 1}]}
         with patch("sinwa.worker.asr_model", return_value=model), patch(
-            "sinwa.worker.speaker_model", side_effect=RuntimeError,
+            "sinwa.worker.file_speaker_model", side_effect=RuntimeError,
         ):
             result = transcribe("meet.wav", [], True)
         self.assertEqual(result["rows"][0]["text"], "สวัสดี")

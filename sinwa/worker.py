@@ -21,8 +21,7 @@ def asr_model():
     return poopeyasr.load(str(local), weights="int8") if local else poopeyasr.load(weights="int8")
 
 
-@functools.cache
-def speaker_model(*, file_mode=False):
+def _load_speaker_model():
     os.environ.setdefault("PYANNOTE_METRICS_ENABLED", "0")
     from pyannote.audio import Pipeline
 
@@ -38,6 +37,11 @@ def speaker_model(*, file_mode=False):
         if isinstance(error, GatedRepoError):
             raise RuntimeError(access_help(PYANNOTE_REPO)) from error
         raise
+
+
+@functools.cache
+def speaker_model():
+    return _load_speaker_model()
 
 
 def load_waveform(source):
@@ -74,16 +78,31 @@ class ActiveEmbeddings:
 
 @functools.cache
 def file_speaker_model():
-    pipeline = speaker_model(file_mode=True)
+    pipeline = _load_speaker_model()
     # Community-1 normally reprocesses 90% of every ten-second window.
     # Keep overlap for turn boundaries and restrict this tuning to file workers.
     if getattr(getattr(pipeline, "device", None), "type", "cpu") == "cpu":
-        segmentation = getattr(pipeline, "_segmentation", None)
-        if segmentation is not None and getattr(segmentation, "duration", None):
-            segmentation.step = segmentation.duration * 0.3
         if hasattr(pipeline, "_embedding"):
             pipeline._embedding = ActiveEmbeddings(pipeline._embedding)
     return pipeline
+
+
+def segmentation_stride(samples, rate):
+    """Use more overlapping windows for speech with little level contrast."""
+    import numpy as np
+
+    # Compare quiet and loud 100 ms frames. Limit the scan to about 2,000
+    # evenly spaced frames, including on long recordings.
+    width = max(1, rate // 10)
+    count = len(samples) // width
+    if count < 10:
+        return 0.3
+    frames = samples[:count * width].reshape(count, width)[::(count + 1999) // 2000]
+    power = np.mean(np.square(frames), axis=1)
+    quiet, loud = np.percentile(power, [10, 90])
+    # A floor above -60 dBFS and less than 20 dB of contrast can indicate
+    # noise or continuous speech. Preserve the original waveform for ASR.
+    return 0.2 if quiet > 1e-6 and quiet * 100 >= loud else 0.3
 
 
 def speaker_turns(source, expected_speakers, progress):
@@ -91,7 +110,15 @@ def speaker_turns(source, expected_speakers, progress):
     pipeline = file_speaker_model()
     progress("diarizing")
     options = {"num_speakers": expected_speakers} if expected_speakers is not None else {}
-    output = pipeline(load_waveform(source), **options)
+    audio = load_waveform(source)
+    segmentation = getattr(pipeline, "_segmentation", None)
+    # The file worker serializes jobs. Set the stride for every file so a
+    # noisy meeting cannot slow down the next quiet one on the warm pipeline.
+    if getattr(segmentation, "duration", None) and getattr(getattr(pipeline, "device", None), "type", "cpu") == "cpu":
+        segmentation.step = segmentation.duration * segmentation_stride(
+            audio["waveform"][0].numpy(), audio["sample_rate"]
+        )
+    output = pipeline(audio, **options)
     return [(segment.start, segment.end, speaker)
             for segment, speaker in output.exclusive_speaker_diarization]
 

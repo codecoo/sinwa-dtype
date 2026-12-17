@@ -39,6 +39,41 @@ class TextTests(unittest.TestCase):
         self.addCleanup(http.shutdown)
         return f"http://127.0.0.1:{http.server_port}"
 
+    def test_openrouter_long_meetings_keep_authorization_and_row_references(self):
+        requests = []
+
+        class Completion(BaseHTTPRequestHandler):
+            def do_POST(self):
+                payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                batch = json.loads(payload["messages"][1]["content"])["transcript"]
+                numbers = [item["row"] for item in batch]
+                requests.append((self.headers.get("Authorization"), payload["model"], numbers))
+                note = {"kind": "action", "row": numbers[0], "text": f"Task {numbers[0]}", "quote": "ทบทวนสินค้า"}
+                content = json.dumps({"items": [note]}, ensure_ascii=False)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
+
+        app = self.start_server(server.Handler)
+        endpoint = self.start_server(Completion) + "/api/v1/chat/completions"
+        with patch.dict("sinwa.providers.REMOTE", {"openrouter": endpoint}):
+            for minutes in (5, 10):
+                with self.subTest(minutes=minutes):
+                    requests.clear()
+                    rows = [{"start": i * 6, "text": "ทบทวนสินค้าประจำสัปดาห์ " * 6} for i in range(minutes * 10)]
+                    data = {"task": "summary", "rows": rows, "model": "openrouter/free", "language": "th",
+                            "provider": "openrouter", "allowRemote": True, "apiKey": "fixture-key"}
+                    request = urllib.request.Request(app + "/api/text", data=json.dumps(data).encode(),
+                                                     headers={"X-Sinwa-Token": server.TOKEN})
+                    with urllib.request.urlopen(request, timeout=10) as response:
+                        notes = json.load(response)
+                    self.assertGreater(len(requests), 1)
+                    self.assertEqual({(auth, model) for auth, model, _ in requests},
+                                     {("Bearer fixture-key", "openrouter/free")})
+                    self.assertEqual([n for _, _, batch in requests for n in batch], list(range(1, len(rows) + 1)))
+                    self.assertEqual([item["row"] for item in notes["items"]], [batch[0] for _, _, batch in requests])
+                    self.assertEqual(notes["rejected"], 0)
+
     def test_summary_templates_keep_evidence_and_custom_text_separate(self):
         app = self.start_server(server.Handler)
         def post(**options):
