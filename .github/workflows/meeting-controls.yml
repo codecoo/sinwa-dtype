@@ -24,6 +24,14 @@ jobs:
       - run: python tests/windows_call_controls.py
       - run: python tests/windows_focus.py
         if: success() || failure()
+        env:
+          SINWA_CARD_EVIDENCE: test-cards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sinwa-Windows-call-cards
+          path: test-cards/*.png
+          if-no-files-found: error
+          retention-days: 7
   companion:
     runs-on: ubuntu-latest
     timeout-minutes: 6
