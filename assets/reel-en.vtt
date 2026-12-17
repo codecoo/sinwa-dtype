@@ -1,12 +1,11 @@
 WEBVTT
 
 00:00:00.000 --> 00:00:04.000
-Speak Thai and see your words in text.
-PAXA comes with Sinwa DType.
+Don’t Type. Just speak.
 
 00:00:04.000 --> 00:00:09.000
-PAXA PoopeyASR 50M int8 transcribes Thai
-and English offline without an API key.
+Speak to capture an idea or a meeting.
+Transcribe on your computer.
 
 00:00:09.000 --> 00:00:12.600
 Hold the mic, speak, then release.
@@ -38,17 +37,21 @@ Or confirm before sending text
 to OpenAI or OpenRouter.
 
 00:00:38.000 --> 00:00:42.000
+PAXA PoopeyASR 50M int8 comes built in.
+Transcribe Thai and English offline.
+
+00:00:42.000 --> 00:00:45.000
 For Thai files and meetings, install
 Lomasub-open or OpenThai separately.
 
-00:00:42.000 --> 00:00:46.000
+00:00:45.000 --> 00:00:48.000
 Whisper Small and Gemma 4 E2B LiteRT
-also install separately.
+are also available as add-ons.
 
-00:00:46.000 --> 00:00:51.000
+00:00:48.000 --> 00:00:52.000
 Review a lecture, follow up on a meeting
 or dictate your next script.
 
-00:00:51.000 --> 00:00:56.000
-Free and open source, with PAXA built in.
+00:00:52.000 --> 00:00:56.000
+Free and open source.
 Download at codecoo.github.io/sinwa-dtype
