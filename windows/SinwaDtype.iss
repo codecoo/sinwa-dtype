@@ -67,3 +67,34 @@ begin
      (Pos(Lowercase(Destination), Lowercase(DataRoot)) = 1) then
     Result := 'Choose a separate program folder outside the SinwaDtype data directory.';
 end;
+
+; Only retire known 0.1.21 build artifacts. Leave locally modified files alone.
+procedure RetireArtifact(FileName, Expected: String);
+begin
+  if FileExists(FileName) then
+  begin
+    try
+      if CompareText(GetSHA256OfFile(FileName), Expected) = 0 then
+        if not DeleteFile(FileName) then Log('Old runtime artifact still in use.');
+    except
+      Log('Could not verify old runtime artifact. Keeping it.');
+    end;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Runtime, Qt: String;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    Runtime := ExpandConstant('{app}\windows\runtime-x64\');
+    Qt := Runtime + 'Lib\site-packages\PySide6\resources\';
+    RetireArtifact(Runtime + 'python-3.12.10-amd64.exe', '67b5635e80ea51072b87941312d00ec8927c4db9ba18938f7ad2d27b328b95fb');
+    RetireArtifact(Qt + 'qtwebengine_devtools_resources.debug.pak', 'ff8f4dafe34609a7a718b6a0a5a85d5276d972f48a7ccda796a26e315d190e50');
+    RetireArtifact(Qt + 'qtwebengine_resources.debug.pak', 'f022ba3422e90551b5a08a8b610c770bad611f2e9e887878097c5f5b1dc3da0a');
+    RetireArtifact(Qt + 'qtwebengine_resources_100p.debug.pak', '92ce86175f403820f3d8c7aedd0e875ea16de44c1407aa1c4fd05c0d8ac2767f');
+    RetireArtifact(Qt + 'qtwebengine_resources_200p.debug.pak', '8ea74bd87e90b76a3645e947c79a00e1c4b1aba5d11878c5be82c944b67224e7');
+    RetireArtifact(Qt + 'v8_context_snapshot.debug.bin', '92474c45cc87f9fd125650ee412273ecdfb09c25f47ca4dc2ae4a0c0735472ce');
+  end;
+end;
