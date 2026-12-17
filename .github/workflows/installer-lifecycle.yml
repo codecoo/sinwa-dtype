@@ -1,0 +1,29 @@
+name: Installer ownership test
+on:
+  push:
+    paths:
+      - '.github/workflows/installer-lifecycle.yml'
+      - 'windows/SinwaDtype.iss'
+      - 'tests/installer_lifecycle.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exercise setup rules with inert files in a temporary directory
+        shell: pwsh
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          python tests/installer_lifecycle.py
