@@ -825,6 +825,8 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
                 try {
                   await replaceDraftAudio(entry.draftId, mixed, entry.started);
                 } catch {
+                  // The committed draft still contains only the microphone.
+                  if (securedDraftId === entry.draftId) securedDraftId = undefined;
                   setText('meeting-capture-warning', tr("The mixed audio is ready. Save it to keep a full copy."));
                 }
               } catch {
@@ -1769,7 +1771,11 @@ function meetingSignal(windows) {
   meetingCandidates = typeof windows === 'string' ? (windows ? [{id: windows, app: windows}] : []) : windows;
   const candidates = $('detect-meetings').checked ? meetingCandidates.filter(item =>
     !macos || item.confirmed || item.app === 'Zoom' || $('auto-title-hints').checked) : [];
-  const eligible = candidates.filter(candidate => candidate.confirmed !== false || $('auto-title-hints').checked);
+  const eligible = candidates.filter(candidate => {
+    // A macOS Teams title can offer a prompt, never authorize capture by itself.
+    if (macos && candidate.app === 'Microsoft Teams') return candidate.confirmed === true;
+    return candidate.confirmed !== false || $('auto-title-hints').checked;
+  });
   if (capture?.manualTarget && !capture.stopping && $('detect-meetings').checked) {
     if (!eligible.some(candidate => candidate.id === capture.manualTarget)) {
       capture.manualTarget = undefined;
@@ -2354,7 +2360,16 @@ async function processMeeting(file, automaticSummary = false, recognition = meet
   const recorded = file === recordingFile;
   const queued = meetingImports.find(entry => entry.id === importedId);
   const batch = importing && meetingImports.length > 1;
-  const existing = savedMeetings().find(item => item.id === importedId || (recorded && item.draftId && item.draftId === recordingDraftId));
+  flushNoteEdits();
+  const sourceId = importedId || (recorded ? recordingInfo?.id : undefined);
+  const existing = savedMeetings().find(item => item.id === sourceId || (recorded && item.draftId && item.draftId === recordingDraftId));
+  if (existing?.rows.length) {
+    const replace = await confirmAction(tr("Replace the saved transcript?"),
+      tr("This replaces the transcript and speaker edits in “{name}” and clears its summary and translation. Your personal notes will stay.", {name: existing.name}),
+      {accept: "Replace transcript", danger: true});
+    if (!replace) return null;
+    if (job || busyMeetingId || capture || requestingMic || finishingMeetingAudio || (recorded && file !== recordingFile)) return false;
+  }
   const id = existing?.id || (recorded ? recordingInfo?.id : importedId) || crypto.randomUUID();
   const originPage = meetingPage;
   busyMeetingId = id;
@@ -2490,10 +2505,11 @@ async function runMeetingImports(entries) {
   const multi = meetingImports.length > 1;
   try {
     for (const entry of available) {
+      const previousState = entry.state;
       entry.state = 'working';
       renderMeetingImports();
       const done = await processMeeting(entry.file, false, recognition, entry.id);
-      entry.state = stopImports ? 'cancelled' : done ? 'done' : 'failed';
+      entry.state = stopImports ? 'cancelled' : done === null ? previousState : done ? 'done' : 'failed';
       if (stopImports) break;
     }
   } finally {
@@ -3263,6 +3279,7 @@ session.then(({desktop, platform, speakerLabels, asrInstallation, meetingObserve
   native = Boolean(desktop);
   macos = platform === 'macos';
   if (macos) {
+    $('mac-teams-hint').hidden = false;
     if (meetingObserver) {
       nativePopup = true;
       $('meeting-automation').hidden = false;

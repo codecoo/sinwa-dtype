@@ -45,7 +45,7 @@ async function deleteFirstMeeting(page) {
     page.on('pageerror', error => errors.push(error.message));
     const waitStatus = (value) => page.waitForFunction(text => document.querySelector('#status').textContent.includes(text), value);
     await page.goto(baseUrl);
-    assert.equal(await page.getByRole('heading', {name: 'Speak your mind. See it take shape.'}).isVisible(), true);
+    assert.equal(await page.getByRole('heading', {name: 'Don’t Type. Just speak.'}).isVisible(), true);
     assert.equal(await page.locator('#dictation-word-count').textContent(), '0');
     assert.equal(await page.locator('#shortcut').textContent(), 'Alt + Shift + D');
     assert.equal(await page.locator('#welcome-hold').isVisible(), true);
@@ -242,8 +242,9 @@ async function deleteFirstMeeting(page) {
     await page.locator('[data-panel=dictation]').click();
     console.log('PASS text consent, empty response feedback, polish and translation results');
     await page.locator('#interface-language').selectOption('th');
+    assert.equal(await page.locator('.welcome-title span').first().getAttribute('lang'), 'en');
     assert.equal(await page.locator('html').getAttribute('lang'), 'th');
-    assert.equal(await page.getByRole('heading', {name: 'พูดอย่างที่คิด เห็นเป็นข้อความ'}).isVisible(), true);
+    assert.equal(await page.getByRole('heading', {name: 'Don’t Type. แค่พูดก็พอ'}).isVisible(), true);
     assert.equal(await page.locator('#dictated').inputValue(), 'สวัสดีครับ Hello');
     assert.equal(await page.evaluate(() => localStorage.getItem('sinwa-interface-language')), 'th');
     await page.locator('#copy').click();
@@ -822,6 +823,50 @@ async function deleteFirstMeeting(page) {
     await desktopPage.locator('#discard').click();
     await desktopPage.waitForFunction(() => document.querySelector('#dictated').value === '');
     assert.equal(await desktopPage.locator('#dictation-capture').getAttribute('data-state'), 'idle');
+    await desktopPage.locator('[data-panel=meetings]').click();
+    await meetingPage(desktopPage, 'record');
+    const beforeRetry = await desktopPage.evaluate(() => localStorage.getItem('sinwa-meetings'));
+    await desktopPage.locator('#transcribe-recording').click();
+    await desktopPage.locator('#confirm-cancel').click();
+    assert.equal(await desktopPage.evaluate(() => localStorage.getItem('sinwa-meetings')), beforeRetry);
+    await desktopPage.locator('#transcribe-recording').click();
+    await desktopPage.locator('#confirm-accept').click();
+    await desktopPage.locator('#review').waitFor();
+    const replaced = await desktopPage.evaluate(() => JSON.parse(localStorage.getItem('sinwa-meetings'))[0]);
+    assert.equal(replaced.id, JSON.parse(beforeRetry)[0].id);
+    assert.equal(replaced.notes.summary, '');
+    assert.equal(replaced.notes.translation, '');
+    assert.equal(replaced.notes.personal, JSON.parse(beforeRetry)[0].notes.personal);
+    await desktopPage.locator('[data-panel=settings]').click();
+    await desktopPage.locator('#auto-meeting').uncheck();
+    await desktopPage.locator('#auto-transcribe').uncheck();
+    await desktopPage.locator('[data-panel=meetings]').click();
+    await meetingPage(desktopPage, 'record');
+    // Abort only the replacement transaction, after the microphone draft was committed.
+    await desktopPage.evaluate(() => {
+      const original = IDBObjectStore.prototype.delete;
+      IDBObjectStore.prototype.delete = function(key) {
+        const request = original.call(this, key);
+        if (this.name === 'drafts') {
+          IDBObjectStore.prototype.delete = original;
+          request.onsuccess = () => { window.mixAborted = true; this.transaction.abort(); };
+        }
+        return request;
+      };
+    });
+    await desktopPage.locator('#record-meeting').click();
+    await desktopPage.locator('#stop').waitFor();
+    await desktopPage.waitForTimeout(600);
+    await desktopPage.locator('#stop').click();
+    await desktopPage.waitForFunction(() => window.mixAborted && !document.querySelector('#save-recording').disabled);
+    await desktopPage.locator('#record-meeting').click();
+    await desktopPage.locator('#recording-protection').waitFor();
+    assert.equal(await desktopPage.locator('#recording-bar').isVisible(), false);
+    const [preserved] = await Promise.all([
+      desktopPage.waitForEvent('download'), desktopPage.locator('#save-recording').click(),
+    ]);
+    assert.deepEqual(await fs.readFile(await preserved.path()), await fs.readFile(path.join(fixtures, 'meeting.webm')));
+    console.log('PASS recording retry cancellation and recovery after failed Windows mixed draft write');
     await desktopPage.close();
     console.log('PASS meeting detection, provider list/filter, per-provider selection, shortcut fallback and responsive settings');
     const featurePage = await context.newPage();
@@ -1094,6 +1139,9 @@ async function deleteFirstMeeting(page) {
     macPage.on('pageerror', error => errors.push(error.message));
     await macPage.addInitScript(() => {
       localStorage.setItem('sinwa-asr-engine', 'gemma');
+      localStorage.setItem('sinwa-auto-meeting', '1');
+      localStorage.setItem('sinwa-auto-title-hints', '1');
+      localStorage.setItem('sinwa-detect-meetings', '1');
       localStorage.setItem('sinwa-auto-transcribe', '0');
       window.MediaRecorder = class extends window.MediaRecorder {
         constructor(stream, options) { super(stream, {...options, mimeType:'audio/mp4'}); }
@@ -1102,13 +1150,25 @@ async function deleteFirstMeeting(page) {
     });
     await macPage.route('**/api/session', async route => {
       const response = await route.fetch();
-      return route.fulfill({json:{...await response.json(), platform:'macos', speakerLabels:false,
+      return route.fulfill({json:{...await response.json(), platform:'macos', speakerLabels:false, meetingObserver:true,
         asrInstallation:{python:'/Users/Test User/Sinwa/bin/python', unavailable:['gemma']}}});
     });
     await macPage.route('**/api/asr/addons', route => route.fulfill({json:{
       whisper:{folder:"/Users/Test User/O'Brian/asr/whisper", ready:false, missing:['model/model.bin']},
     }}));
-    await macPage.goto(baseUrl);
+    let macPrompts = 0;
+    await macPage.route('**/api/meet/observe', route => route.fulfill({json:{
+      meetingWindows:[{id:'teams-title', app:'Microsoft Teams', confirmed:false}],
+    }}));
+    await macPage.route('**/api/meet/prompt', route => {
+      if (route.request().postDataJSON().id === 'teams-title') macPrompts++;
+      return route.fulfill({json:{}});
+    });
+    await Promise.all([macPage.waitForResponse('**/api/meet/prompt'), macPage.goto(baseUrl)]);
+    await macPage.waitForResponse('**/api/meet/observe');
+    assert.equal(macPrompts, 1);
+    assert.equal(await macPage.locator('#recording-bar').isVisible(), false);
+    console.log('PASS macOS Teams title alone only prompts despite automatic recording preferences');
     await macPage.locator('[data-panel=settings]').click();
     await macPage.locator('#asr-engine option[value=gemma]').waitFor({state:'detached'});
     assert.equal(await macPage.locator('#asr-engine option[value=gemma]').count(), 0);
@@ -1169,7 +1229,7 @@ async function deleteFirstMeeting(page) {
     });
     await chinesePage.goto(baseUrl);
     await chinesePage.locator('#interface-language').selectOption('zh-Hans');
-    assert.equal(await chinesePage.getByRole('heading', {name: '畅所欲言， 出口成文。'}).isVisible(), true);
+    assert.equal(await chinesePage.getByRole('heading', {name: 'Don’t Type. 开口就好。'}).isVisible(), true);
     await chinesePage.locator('#dictation-mode').selectOption('toggle');
     await chinesePage.locator('#dictation-input').selectOption('zh');
     await chinesePage.locator('#mic').click();
@@ -1207,7 +1267,19 @@ async function deleteFirstMeeting(page) {
     await chinesePage.locator('#summarize').click();
     await chinesePage.locator('#summary').waitFor();
     assert.match(await chinesePage.locator('#summary-sources').textContent(), /张伟确认周五交付/);
+    await chinesePage.locator('#personal-notes').fill('私密笔记');
     await chinesePage.locator('#save').click();
+    await chinesePage.locator('[data-panel=settings]').click();
+    await chinesePage.locator('#auto-save-meeting').uncheck();
+    await chinesePage.locator('[data-panel=meetings]').click();
+    await meetingPage(chinesePage, 'import');
+    const originalHistory = await chinesePage.evaluate(() => localStorage.getItem('sinwa-meetings'));
+    await chinesePage.locator('#process-meeting').click();
+    await chinesePage.locator('#confirm-cancel').click();
+    await chinesePage.locator('#meeting-import-list button').waitFor();
+    assert.equal(recognitionHeaders.length, 2);
+    assert.equal(await chinesePage.evaluate(() => localStorage.getItem('sinwa-meetings')), originalHistory);
+    console.log('PASS cancelling a repeat import preserves the saved summary and translation with history off');
     await meetingPage(chinesePage, 'home');
     await chinesePage.locator('#saved-card').waitFor();
     await chinesePage.reload();

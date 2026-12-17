@@ -12,19 +12,19 @@
 <body class="guide-page" data-english-title="Sinwa Dtype — User guide" data-thai-title="Sinwa Dtype — คู่มือใช้งาน">
   <a class="skip-link" href="#main" data-th="ข้ามไปยังเนื้อหา">Skip to content</a>
   <header class="site-header"><div class="shell header-inner">
-    <a class="wordmark" href="index.html"><img src="assets/logo.png" alt="" width="38" height="38"><strong>Sinwa Dtype</strong></a>
+    <a class="wordmark" href="index.html"><img src="assets/logo.png" alt="" width="38" height="38"><strong>Sinwa DType</strong></a>
     <nav aria-label="Main navigation" data-th-aria="เมนูหลัก"><a href="index.html" data-th="หน้าแรก">Home</a><a href="index.html#download" data-th="ติดตั้ง">Install</a></nav>
     <button id="language-toggle" class="language-toggle" type="button" hidden lang="th" aria-label="เปลี่ยนเป็นภาษาไทย">ไทย</button>
   </div></header>
   <main class="shell guide" id="main">
     <header class="guide-heading">
       <h1 data-th="คู่มือใช้งาน Sinwa Dtype">Sinwa Dtype user guide</h1>
-      <p class="lead"><strong data-release-preview>0.1.22 Preview</strong> · <span data-th="คู่มือสำหรับชุดทดสอบล่าสุด รุ่น Windows ที่เผยแพร่สาธารณะคือ 0.1.17 และอาจต่างจากภาพและขั้นตอนในหน้านี้">This guide covers the current test build. The public Windows Preview is 0.1.17 and may differ from the steps and images here.</span></p>
+      <p class="lead"><strong data-release-preview>0.1.23 Preview</strong></p>
     </header>
     <nav class="guide-nav" aria-label="On this page" data-th-aria="หัวข้อในหน้านี้">
       <a href="#windows">Windows</a><a href="#macos">macOS</a><a href="#dictation" data-th="พิมพ์ด้วยเสียง">Dictation</a>
       <a href="#meetings" data-th="ประชุม">Meetings</a><a href="#lomasub">Lomasub-open</a><a href="#speech-models" data-th="โมเดลถอดเสียง">Speech models</a><a href="#mandarin" data-th="ภาษาจีนกลาง">Mandarin</a><a href="#text-models" data-th="โมเดลข้อความ">Text models</a>
-      <a href="#checks" data-th="แก้ปัญหา">Troubleshooting</a>
+      <a href="#appearance" data-th="ตั้งค่าหน้าตา">Appearance</a><a href="#checks" data-th="แก้ปัญหา">Troubleshooting</a>
     </nav>
     <div class="guide-content">
       <section id="windows">
@@ -40,14 +40,12 @@
         <h2 data-th="ติดตั้งบน Mac">Install on Mac</h2>
         <ol>
           <li data-th="ใช้ macOS 14 ขึ้นไป ติดตั้ง Python 3.12 ก่อนสำหรับ Apple Silicon สำหรับ Intel ตัวติดตั้งจะดาวน์โหลด Python 3.12 และ PyTorch 2.15.0">Use macOS 14 or later. Install Python 3.12 first on Apple Silicon. The Intel installer downloads Python 3.12 and PyTorch 2.15.0.</li>
-          <li data-th="เปิด Terminal และรันคำสั่งด้านล่างเพื่อดาวน์โหลดสาขาพรีวิวและติดตั้งแอป">Run these commands in Terminal to download the preview branch and install the app.</li>
+          <li><a href="https://github.com/codecoo/sinwa-dtype/releases/download/v0.1.23-preview.1/SinwaDtype-0.1.23-macOS.zip" data-th="ดาวน์โหลด ZIP สำหรับ Mac">Download the Mac installer ZIP</a></li>
+          <li data-th="แตก ZIP เปิดโฟลเดอร์ macos แล้วดับเบิลคลิก Install Sinwa.command เชื่อมต่ออินเทอร์เน็ตตลอดการติดตั้ง">Extract the ZIP, open the macos folder and double-click Install Sinwa.command. Stay online while dependencies and models download.</li>
         </ol>
-        <pre><code>git clone --depth 1 --branch codex/0.1.22-preview https://github.com/codecoo/sinwa-dtype.git
-cd sinwa-dtype
-bash macos/install.sh</code></pre>
         <p data-th="เปิด Sinwa Dtype จากโฟลเดอร์ Applications ในโฮมของคุณ แล้วอนุญาตไมโครโฟน Apple Silicon และ Intel ใช้ Paxa ได้ ส่วนการแยกผู้พูดอัตโนมัติใช้ได้บน Apple Silicon">Open Sinwa Dtype from Applications in your home folder and grant microphone access. Apple Silicon and Intel both run Paxa. Automatic speaker identification is available on Apple Silicon.</p>
         <p data-th="คีย์ลัด Option + Shift + D ทำงานเมื่อหน้าต่างแอปอยู่ด้านหน้า">Option + Shift + D works while Sinwa has focus.</p>
-        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/macos/README.md" data-th="คู่มือติดตั้งและแก้ปัญหา Mac แบบละเอียด">Detailed Mac installation and troubleshooting</a>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.23-preview/macos/README.md" data-th="คู่มือติดตั้งและแก้ปัญหา Mac แบบละเอียด">Detailed Mac installation and troubleshooting</a>
       </section>
       <section id="dictation">
         <h2 data-th="พิมพ์ด้วยเสียง">Dictate and edit</h2>
@@ -104,17 +102,18 @@ bash macos/install.sh</code></pre>
           <li data-th="เลือกไฟล์ภาษาไทยสั้น ๆ ทดสอบถอดเสียง แล้วกดใช้ถอดเสียงไฟล์ ตรวจชื่อโมเดลที่ใช้อยู่ก่อนเริ่มประชุม">Test a short Thai clip. Select Use for file transcription and confirm the active model before starting a meeting.</li>
         </ol>
         <img src="assets/lomasub-en.webp" data-th-src="assets/lomasub-th.webp" width="1503" height="897" loading="lazy" alt="Lomasub-open active in Speech recognition" data-th-alt="หน้าตั้งค่าเลือก Lomasub-open เป็นโมเดลสำหรับถอดเสียงไฟล์">
-        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/docs/LOMASUB.md" data-th="ไฟล์โมเดล วิธีตรวจสอบ และการถอนส่วนเสริม">Model download, verification and removal</a>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.23-preview/docs/LOMASUB.md" data-th="ไฟล์โมเดล วิธีตรวจสอบ และการถอนส่วนเสริม">Model download, verification and removal</a>
       </section>
       <section id="speech-models">
         <h2 data-th="ใช้ OpenThai 2.1 ถอดไฟล์และเสียงประชุม">Transcribe files and meetings with OpenThai 2.1</h2>
+        <figure><img style="max-width:100%;height:auto" loading="lazy" src="assets/lomasub-en.webp" alt="Choose the speech model for files and meetings" data-th-alt="เลือกโมเดลถอดเสียงสำหรับไฟล์และการประชุม"><figcaption data-th="เลือกโมเดลถอดเสียงสำหรับไฟล์และการประชุม">Choose the speech model for files and meetings</figcaption></figure>
         <p data-th="ตั้งแต่ 0.1.17 Preview สามารถเลือก OpenThai 2.1 ASR Offline สำหรับถอดไฟล์และเสียงประชุมได้ Paxa เป็นค่าเริ่มต้นและยังใช้กับคีย์ลัดและคำบรรยายสด">Starting with 0.1.17 Preview, OpenThai 2.1 ASR Offline is available for files and meeting recordings. Paxa remains the default and handles dictation shortcuts and live captions.</p>
         <ol>
           <li data-th="เปิด Settings → Speech recognition แล้วเลือก OpenThai 2.1 ASR Offline ทำตามคำสั่งติดตั้งและดาวน์โหลดไฟล์โมเดลประมาณ 3.24 GB แยกจากตัวติดตั้ง">Open Settings → Speech recognition, select OpenThai 2.1 ASR Offline, and follow the setup commands. Download the 3.24 GB model weights separately.</li>
           <li data-th="เลือกภาษาไทยหรืออังกฤษ กด Check model files แล้วทดสอบคลิปสั้นด้วย Test transcription">Choose Thai or English, select Check model files, and run Test transcription on a short clip.</li>
           <li data-th="เลือก Use for file transcription เพื่อใช้กับไฟล์ที่นำเข้าและเสียงประชุมหลังหยุดอัด">Select Use for file transcription to apply the engine to imported files and meeting recordings after Stop.</li>
         </ol>
-        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/docs/OPENTHAI_21.md" data-th="ดูไฟล์ที่ต้องใช้และสิทธิ์ของโมเดล">See the required files and model license</a>
+        <a href="https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.23-preview/docs/OPENTHAI_21.md" data-th="ดูไฟล์ที่ต้องใช้และสิทธิ์ของโมเดล">See the required files and model license</a>
       </section>
       <section id="mandarin">
         <h2 data-th="ถอดเสียงภาษาจีนกลาง">Transcribe Mandarin</h2>
@@ -127,10 +126,12 @@ bash macos/install.sh</code></pre>
       </section>
       <section id="appearance">
         <h2 data-th="ธีมและสีหลัก">Theme and primary color</h2>
+        <figure><img style="max-width:100%;height:auto" loading="lazy" src="assets/settings-overview.webp" alt="Open Settings to choose your theme and accent colour" data-th-alt="เปิดการตั้งค่าแล้วเลือกธีมและสีหลัก"><figcaption data-th="เปิดการตั้งค่าแล้วเลือกธีมและสีหลัก">Open Settings to choose your theme and accent colour</figcaption></figure>
         <p data-th="เปิด Settings → Appearance เลือกตามระบบ มืด หรือสว่าง และเลือกสีหลักได้ เลือก Restore Sinwa green เพื่อกลับไปใช้สีเขียวเดิม">Open Settings → Appearance to choose System, Dark, or Light and set a primary color. Choose Restore Sinwa green to return to the original accent.</p>
       </section>
       <section id="text-models">
         <h2 data-th="ตั้งค่าเกลา แปล และสรุป">Set up text models</h2>
+        <figure><img style="max-width:100%;height:auto" loading="lazy" src="assets/app-consent.webp" alt="Review the provider before confirming a cloud request" data-th-alt="ตรวจผู้ให้บริการก่อนยืนยันส่งข้อความ"><figcaption data-th="ตรวจผู้ให้บริการก่อนยืนยันส่งข้อความ">Review the provider before confirming a cloud request</figcaption></figure>
         <ol>
           <li data-th="สำหรับ Ollama ให้เปิด Ollama บนเครื่อง ดาวน์โหลดโมเดลสำหรับสร้างข้อความ แล้วไปที่ Settings → Text models เลือก Local Ollama กด Load models และเลือกโมเดล">For Ollama, start the local app and download a text generation model. Under Settings → Text models, choose Local Ollama, select Load models, then choose a model.</li>
           <li data-th="Test connection ใช้ตรวจว่าติดต่อผู้ให้บริการและพบโมเดล กด Test translation เพื่อทดสอบคำแปลตัวอย่างจริงก่อนใช้ข้อความของคุณ">Test connection checks service or model access. Test translation runs a sample request so you can verify that the model returns text.</li>
@@ -147,6 +148,6 @@ bash macos/install.sh</code></pre>
       </section>
     </div>
   </main>
-  <footer class="site-footer"><div class="shell footer-inner"><a class="wordmark" href="index.html">Sinwa Dtype</a><a href="https://github.com/codecoo/sinwa-dtype/issues" data-th="แจ้งปัญหา">Report an issue</a></div></footer>
+  <footer class="site-footer"><div class="shell footer-inner"><a class="wordmark" href="index.html">Sinwa DType</a><a href="https://github.com/codecoo/sinwa-dtype/issues" data-th="แจ้งปัญหา">Report an issue</a></div></footer>
 </body>
 </html>

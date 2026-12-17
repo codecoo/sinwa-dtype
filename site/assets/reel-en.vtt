@@ -1,49 +1,57 @@
 WEBVTT
 
 00:00:00.000 --> 00:00:04.000
-Speak your mind. See it take shape.
-Sinwa Dtype turns speech into text.
+Don’t Type. Just speak.
 
 00:00:04.000 --> 00:00:09.000
-Built for Thai speech. Capture ideas
-and transcribe meetings on your device.
+Speak to capture an idea or a meeting.
+Transcribe on your computer.
 
-00:00:09.000 --> 00:00:15.000
-In Hold to talk mode, press the mic,
-speak, then release to see your text.
+00:00:09.000 --> 00:00:12.600
+Hold the mic, speak, then release.
+
+00:00:12.600 --> 00:00:15.000
+“Send the team a summary on Friday.”
 
 00:00:15.000 --> 00:00:19.250
-Join Teams or Meet and confirm recording,
-or import audio or video.
+Start recording from a Teams or Meet
+prompt, or import an audio or video file.
 
 00:00:19.250 --> 00:00:23.500
 Add shared audio or Windows output
-to your mic. Screen video is optional.
+to your mic. Screen recording is optional.
 
 00:00:23.500 --> 00:00:27.750
-Review speaker labels and text.
-Jump back to the original audio.
+Edit speaker names and tap a timestamp
+to hear that part again.
 
 00:00:27.750 --> 00:00:32.000
-Find the note in history. Review decisions
-and tasks with a local Ollama model.
+Find notes in history. Set up Ollama
+for automatic meeting summaries.
 
-00:00:32.000 --> 00:00:35.500
-Optional Lomasub-open Q4 (103 MB) runs on CPU.
-Paxa is included for Thai and English.
+00:00:32.000 --> 00:00:35.000
+Translate your words with local Ollama.
 
-00:00:35.500 --> 00:00:39.000
-Other options include OpenThai, Gemma
-and Whisper Small for Mandarin.
+00:00:35.000 --> 00:00:38.000
+Or confirm before sending text
+to OpenAI or OpenRouter.
 
-00:00:39.000 --> 00:00:45.000
-Polish, translate and summarize locally
-or approve sending text to a cloud provider.
+00:00:38.000 --> 00:00:42.000
+PAXA PoopeyASR 50M int8 comes built in.
+Transcribe Thai and English offline.
 
-00:00:45.000 --> 00:00:50.000
-Review a class, follow up on a meeting
+00:00:42.000 --> 00:00:45.000
+For Thai files and meetings, install
+Lomasub-open or OpenThai separately.
+
+00:00:45.000 --> 00:00:48.000
+Whisper Small and Gemma 4 E2B LiteRT
+are also available as add-ons.
+
+00:00:48.000 --> 00:00:52.000
+Review a lecture, follow up on a meeting
 or dictate your next script.
 
-00:00:50.000 --> 00:00:56.000
-Free and open source for Windows and Mac.
-Visit codecoo.github.io/sinwa-dtype
+00:00:52.000 --> 00:00:56.000
+Free and open source.
+Find updates at codecoo.github.io/sinwa-dtype

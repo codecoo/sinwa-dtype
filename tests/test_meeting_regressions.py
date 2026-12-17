@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 from sinwa import server, worker
 from sinwa.meet_companion import MeetCompanion
 from sinwa.meeting_detection import MeetingWindows, app_window
-from sinwa.providers import ProviderError, remote_generate
+from sinwa.providers import ContextLimit, ProviderError, remote_generate
 from sinwa.windows_calls import leave_button
 
 
@@ -105,6 +105,11 @@ class MeetingRegressionTests(unittest.TestCase):
         self.assertNotEqual(first, companion.meetings())
 
     def test_long_thai_summary_retries_only_the_oversize_batch_with_same_model(self):
+        for fallback in (False, True):
+            with self.subTest(fallback=fallback):
+                self.check_split_summary(fallback)
+
+    def check_split_summary(self, fallback):
         handler = Mock()
         rows = [{"text": "ทบทวนสินค้าประจำสัปดาห์ " * 6, "start": i * 6} for i in range(100)]
         data = {"task": "summary", "rows": rows, "provider": "openrouter", "allowRemote": True,
@@ -117,6 +122,12 @@ class MeetingRegressionTests(unittest.TestCase):
             self.assertEqual(secret, "fixture-key")
             self.assertEqual(body["model"], "fixture/model")
             batch = json.loads(body["messages"][1]["content"])["transcript"]
+            if fallback and api.call_count == 1:
+                self.assertIn("response_format", body)
+                raise HTTPError(url, 400, "bad request", {}, io.BytesIO(b"JSON mode not supported"))
+            if fallback and api.call_count == 2:
+                self.assertNotIn("response_format", body)
+                raise HTTPError(url, 413, "too large", {}, io.BytesIO(b""))
             if not completed and api.call_count == 1:
                 raise HTTPError(url, 400, "bad request", {}, io.BytesIO(b"maximum context length"))
             completed.extend(item["row"] for item in batch)
@@ -127,8 +138,18 @@ class MeetingRegressionTests(unittest.TestCase):
         with patch("sinwa.providers.read_json", side_effect=generate) as api:
             result = server.Handler.text_task(handler, {"cancelled": False})
             self.assertEqual(completed, list(range(1, 101)))
-            self.assertEqual(len(result["items"]), api.call_count - 1)
+            self.assertEqual(len(result["items"]), api.call_count - (2 if fallback else 1))
             self.assertEqual(result["rejected"], 0)
+
+    def test_router_context_error_in_plain_retry_stops_at_two_calls(self):
+        with patch("sinwa.providers.read_json", side_effect=[
+            {"error": {"code": 422, "message": "response_format unsupported"}},
+            {"error": {"code": 400, "message": "context_length exceeded"}},
+        ]) as read:
+            with self.assertRaises(ContextLimit):
+                remote_generate("openrouter", "fixture-key", {
+                    "model": "openrouter/free", "format": {}, "system": "summary", "prompt": "test"})
+            self.assertEqual(read.call_count, 2)
 
     def test_free_router_json_mode_rejection_preserves_model_and_schema(self):
         payload = {"model": "openrouter/free", "format": {}, "system": "summary", "prompt": "test"}

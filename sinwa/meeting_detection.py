@@ -15,11 +15,20 @@ def meeting_app(title):
     return ""
 
 
+def teams_call_title(title):
+    """Only offer a manual prompt for explicit Teams call titles on macOS."""
+    return bool(re.match(r"^(?:(?:Microsoft Teams )?Meeting(?:$| +(?:with |in |[-–—|]))|Call with )",
+                         (title or "").strip(), re.I))
+
+
 def app_window(owner, title, *, check_controls=False):
     """Use an application identity before treating a visible window as a call hint."""
     process = owner.casefold()
-    if process in {"ms-teams.exe", "teams.exe", "msteams.exe", "microsoft teams", "microsoft teams (work or school)"}:
+    if process in {"ms-teams.exe", "teams.exe", "msteams.exe"}:
         return "Microsoft Teams"
+    if process in {"microsoft teams", "microsoft teams (work or school)"}:
+        # macOS provides the same owner for chat, calendar and call windows.
+        return "Microsoft Teams" if teams_call_title(title) else ""
     if process in {"zoom.exe", "zoom.us"}:
         return meeting_app(title) if title.strip().casefold() in {"zoom meeting", "zoom meetings"} else ""
     if process in {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe",
@@ -34,7 +43,10 @@ def app_window(owner, title, *, check_controls=False):
         if process == "google meet" or re.fullmatch(r"Google Meet|Meet\s*[-–—]\s*[a-z]{3}-[a-z]{4}-[a-z]{3}", tab, re.I):
             return "Google Meet"
         if re.search(r"(?:^|\s[-–—|]\s)(?:Google Meet|Microsoft Teams|MS Teams)$", tab, re.I):
-            return meeting_app(tab)
+            name = meeting_app(tab)
+            if name == "Microsoft Teams" and not check_controls and not teams_call_title(tab):
+                return ""
+            return name
         return ""
     return ""
 

@@ -1,4 +1,6 @@
-# Sinwa Dtype 0.1.22 · macOS Preview
+# Sinwa Dtype 0.1.23 · macOS Preview
+
+[Download the Mac installer ZIP](https://github.com/codecoo/sinwa-dtype/releases/download/v0.1.23-preview.1/SinwaDtype-0.1.23-macOS.zip). Extract it and open `macos/Install Sinwa.command`. Internet access is required during setup.
 
 The desktop preview supports macOS 14 Sonoma or later. Both Apple Silicon and Intel use Paxa PoopeyASR int8 for dictation and file transcription. Apple Silicon also includes pyannote Community-1 for automatic speaker identification.
 
@@ -16,7 +18,7 @@ For optional file transcription engines, open **Settings → Speech recognition*
 
 ## Microphone and meetings
 
-In Meetings, start a new note or import audio or video. Teams and Google Meet window hints can offer a recording prompt. macOS may require Screen Recording permission to read browser window titles. Ask participants before recording. With automatic history enabled, the note is saved at Stop. Use Notes and Transcript to edit the summary, speaker labels, and transcript. Windows output capture is specific to Windows. [Watch the demo](https://codecoo.github.io/sinwa-dtype/#video) · [Meeting guide](https://codecoo.github.io/sinwa-dtype/guide.html#meetings)
+In Meetings, start a new note or import audio or video. Teams and Google Meet window hints can offer a recording prompt. A Teams title alone requires a manual start, even when automatic recording is enabled. If the call title is unavailable or unrecognized, start from Meetings. macOS may require Screen Recording permission to read browser window titles. Ask participants before recording. With automatic history enabled, the note is saved at Stop. Use Notes and Transcript to edit the summary, speaker labels, and transcript. Windows output capture is specific to Windows. [Watch the demo](https://codecoo.github.io/sinwa-dtype/#video) · [Meeting guide](https://codecoo.github.io/sinwa-dtype/guide.html#meetings)
 
 Open **Sinwa Dtype** in Finder and allow microphone access when macOS asks. If access was denied, check **System Settings → Privacy & Security → Microphone** and reopen the app. Dictation and meetings can record from the selected microphone. The welcome screen in **Dictation** shows **Option + Shift + D**, instructions for **Hold to talk** or **Start / Stop**, and the word count for the current transcript. The shortcut works while Sinwa is focused.
 

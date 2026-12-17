@@ -16,13 +16,21 @@ class MacDesktopTests(unittest.TestCase):
         self.assertEqual(app_window("msedge.exe", "Meet - abc-defg-hij"), "Google Meet")
         self.assertEqual(app_window("notepad.exe", "Google Meet"), "")
         self.assertEqual(app_window("chrome.exe", "Google Meet - Google Search - Google Chrome"), "")
-        entries = [{"kCGWindowNumber": 42, "kCGWindowLayer": 0, "kCGWindowOwnerName": "Microsoft Teams"},
+        entries = [{"kCGWindowNumber": 42, "kCGWindowLayer": 0, "kCGWindowOwnerName": "Microsoft Teams",
+                    "kCGWindowName": "Meeting | Project review | Microsoft Teams"},
                    {"kCGWindowNumber": 50, "kCGWindowLayer": 0, "kCGWindowOwnerName": "Safari",
                     "kCGWindowName": "Meet - abc-defg-hij"},
                    {"kCGWindowNumber": 51, "kCGWindowLayer": 2, "kCGWindowOwnerName": "Microsoft Teams"},
                    {"kCGWindowNumber": 52, "kCGWindowLayer": 0, "kCGWindowOwnerName": "Notes",
                     "kCGWindowName": "Google Meet"}]
         self.assertEqual(mac_window_hints(entries), {"42": "Microsoft Teams", "50": "Google Meet"})
+
+    def test_mac_teams_owner_or_chat_is_not_a_call(self):
+        for owner in ("Microsoft Teams", "Microsoft Teams (work or school)", "Safari"):
+            for title in ("", "General | Microsoft Teams", "Chat | Project | Microsoft Teams", "Microsoft Teams"):
+                self.assertFalse(app_window(owner, title))
+        self.assertEqual(app_window("Microsoft Teams", "Call with Alex"), "Microsoft Teams")
+        self.assertEqual(app_window("ms-teams.exe", "Weekly sync", check_controls=True), "Microsoft Teams")
 
     def test_mac_session_uses_the_shared_worker_and_exposes_speaker_support(self):
         with SinwaServer(("127.0.0.1", 0), MacHandler) as app:

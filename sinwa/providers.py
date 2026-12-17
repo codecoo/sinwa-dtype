@@ -195,11 +195,11 @@ def completion(provider, key, body):
         status = error.get("code")
         status = status if type(status) is int else 502
         detail = str(error.get("message", "")).lower()
+    if provider == "openrouter" and (status == 413 or status in (400, 422) and any(term in detail for term in (
+        "context length", "context_length", "context window", "too many tokens", "input too long"
+    ))):
+        raise ContextLimit("The transcript exceeds the model context. Try a shorter selection.")
     if provider == "openrouter" and "response_format" in body:
-        if status == 413 or status in (400, 422) and any(term in detail for term in (
-            "context length", "context_length", "context window", "too many tokens", "input too long"
-        )):
-            raise ContextLimit("The transcript exceeds the model context. Try a shorter selection.")
         # The free router can have no endpoint supporting JSON mode. Retry only
         # rejected requests, keeping the same provider, model and schema prompt.
         if status in (400, 404, 422) and any(term in detail for term in (

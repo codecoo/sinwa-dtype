@@ -1,5 +1,9 @@
 # Release verification
 
+## 0.1.23 Preview
+
+Includes the dictation welcome, meeting detection and recording recovery fixes, re-transcription confirmation and OpenRouter context-limit handling. macOS uses the online installer ZIP for Intel and Apple Silicon.
+
 ## 0.1.22 Preview
 
 Optional Lomasub-open Q4 runs on CPU with pywhispercpp 1.5.1. A local Linux test with the pinned weights passed through the meeting endpoint using a 31.1-second Thai WebM, one expected speaker and cache disabled. Two segments retained one speaker label. This checks integration, not recognition accuracy or native Windows/Mac performance. See [installation and verification](LOMASUB.md). The offline installer continues to use Paxa by default.

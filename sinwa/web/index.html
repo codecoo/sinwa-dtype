@@ -34,7 +34,7 @@
   <a class="skip-link" href="#main-content" data-i18n="Skip to workspace">Skip to workspace</a>
   <div class="app-bar">
     <div class="app-identity">
-      <div class="brand"><img src="/brand.png" alt="" width="26" height="26"> <span>Sinwa Dtype</span></div>
+      <div class="brand"><img src="/brand.png" alt="" width="26" height="26"> <span>Sinwa DType</span></div>
       <p class="local"><span></span> <span data-i18n="Local transcription">Local transcription</span></p>
     </div>
     <nav aria-label="Main navigation" data-i18n-aria-label="Main navigation">
@@ -57,8 +57,8 @@
     <section id="dictation" class="panel">
       <header class="dictation-welcome">
         <h1 class="welcome-title">
-          <span data-i18n="Speak your mind.">Speak your mind.</span>
-          <span data-i18n="See it take shape.">See it take shape.</span>
+          <span lang="en">Don’t Type.</span>
+          <span data-i18n="Just speak.">Just speak.</span>
         </h1>
         <div class="welcome-details">
           <div>
@@ -583,6 +583,7 @@
             <label class="check"><input type="checkbox" id="auto-meeting"> <span data-i18n="Start and stop recording automatically">Start and stop recording automatically</span></label>
             <p class="muted" data-i18n="Automatic recording uses the microphone and Windows output if selected. Shared tabs need to be selected when you start recording manually.">Automatic recording uses the microphone and Windows output if selected. Shared tabs need to be selected when you start recording manually.</p>
             <label class="check"><input type="checkbox" id="auto-title-hints"> <span data-i18n="Allow automatic recording from unconfirmed window titles">Allow automatic recording from unconfirmed window titles</span></label>
+            <p id="mac-teams-hint" class="muted" data-i18n="Teams on Mac always requires you to start recording manually when only a window title is available." hidden>Teams on Mac always requires you to start recording manually when only a window title is available.</p>
             <button id="pair-meet" type="button" data-i18n="Pair Google Meet extension">Pair Google Meet extension</button>
             <textarea id="meet-pair-code" rows="3" readonly hidden aria-label="Meet pairing code" data-i18n-aria-label="Meet pairing code"></textarea>
             <p class="muted"><span data-i18n="Windows checks for a leave button. Pair the Meet extension to detect calls in background tabs.">Windows checks for a leave button. Pair the Meet extension to detect calls in background tabs.</span></p>
