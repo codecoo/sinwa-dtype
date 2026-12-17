@@ -26,7 +26,7 @@
 
 On Windows, Meetings warns when the system track is silent and lets you save the microphone and system tracks separately after a successful mix. The Intel Mac source installer provisions Python 3.12 and PyTorch 2.15.0. [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html) · [Preview test results](docs/RELEASE_VERIFICATION.md)
 
-**Windows downloads.** The 0.1.22 x64 installer is a test build in GitHub Actions. The latest public Windows Preview is 0.1.17. Match the installer and SHA-256 file from the same build before installing. [0.1.22 test installer](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.22-preview) · [0.1.22 build checksum](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.22-preview) · [0.1.17 public release](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
+**Windows downloads.** The 0.1.22 x64 installer is a test build in GitHub Actions. The latest public Windows Preview is 0.1.17. Match the installer and SHA-256 file from the same build before installing. [0.1.22 test installer](https://github.com/codecoo/sinwa-dtype/actions/runs/50016163844/artifacts/17099740958) · [0.1.22 build checksum](https://github.com/codecoo/sinwa-dtype/actions/runs/50016163844/artifacts/17097864833) · [0.1.17 public release](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
 
 ## Get started
 

@@ -2,7 +2,7 @@
 
 Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Windows 11 แบบ 64-bit รุ่นนี้ติดตั้งเฉพาะแอปเดสก์ท็อป
 
-**0.1.22 Preview สำหรับทดสอบ** ดาวน์โหลด ZIP ของตัวติดตั้งและไฟล์หลักฐานแยกกัน แตกไฟล์ แล้วตรวจ SHA-256 ของ `SinwaDtype-0.1.22-windows-x64-offline-setup.exe` เทียบกับ `SHA256SUMS.txt` จากบิวด์เดียวกัน รุ่นเผยแพร่สาธารณะล่าสุดคือ 0.1.17 [ตัวติดตั้งทดสอบ](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.22-preview) · [ไฟล์หลักฐานและ SHA-256](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.22-preview) · [รีลีสสาธารณะ](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
+**0.1.22 Preview สำหรับทดสอบ** ดาวน์โหลด ZIP ของตัวติดตั้งและไฟล์หลักฐานแยกกัน แตกไฟล์ แล้วตรวจ SHA-256 ของ `SinwaDtype-0.1.22-windows-x64-offline-setup.exe` เทียบกับ `SHA256SUMS.txt` จากบิวด์เดียวกัน รุ่นเผยแพร่สาธารณะล่าสุดคือ 0.1.17 [ตัวติดตั้งทดสอบ](https://github.com/codecoo/sinwa-dtype/actions/runs/50016163844/artifacts/17099740958) · [ไฟล์หลักฐานและ SHA-256](https://github.com/codecoo/sinwa-dtype/actions/runs/50016163844/artifacts/17097864833) · [รีลีสสาธารณะ](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1)
 
 **ถอดเสียงไทยด้วย Lomasub-open Q4** ติดตั้งส่วนเสริมแยกสำหรับไฟล์และการประชุม ใช้ CPU และไฟล์โมเดล 103 MB โดย Paxa ยังเป็นค่าเริ่มต้น [วิธีติดตั้งและตรวจไฟล์](../docs/LOMASUB.md#thai)
 
