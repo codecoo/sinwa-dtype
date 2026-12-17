@@ -29,14 +29,14 @@
   <main id="main">
     <section class="hero shell" aria-labelledby="hero-title">
       <div>
-        <h1 id="hero-title"><span lang="en">Don’t Type.</span> <em data-th="แค่พูดก็พอ">Just speak.</em></h1>
+        <h1 id="hero-title"><span data-th="จากเสียงพูด">From speech</span> <em data-th="สู่บันทึกประชุม">to meeting notes.</em></h1>
         <p class="lead" data-th="พิมพ์ด้วยเสียงไทยและอังกฤษ เกลาข้อความ แปลภาษา หรือถอดเสียงประชุมเป็นข้อความที่ย้อนฟังและแก้ไขได้">Dictate in Thai and English, polish or translate your words, and review timestamped meeting transcripts. Speech recognition runs on your device.</p>
         <div class="hero-actions">
           <a class="button" href="#download" data-th="เลือกตัวติดตั้ง">Choose your installer</a>
           <a class="button button-outline" href="#video" data-th="ดูคลิป 56 วินาที">Watch 56s demo</a>
           <a class="button button-outline" href="guide.html" data-th="อ่านคู่มือใช้งาน">Read the guide</a>
         </div>
-        <p class="hero-detail"><strong data-release-preview>0.1.22 Preview</strong> · <span data-th="รุ่นสำหรับทดสอบบน Windows x64 และ macOS 14+">Test version for Windows x64 and macOS 14+</span></p>
+        <p class="hero-detail"><strong data-release-preview>0.1.23 Preview</strong> · <span data-th="รุ่นสำหรับทดสอบบน Windows x64 และ macOS 14+">Test version for Windows x64 and macOS 14+</span></p>
       </div>
 
       <figure class="hero-visual" aria-label="Sinwa Dtype screens" data-th-aria="หน้าจอ Sinwa Dtype">
@@ -50,14 +50,14 @@
         <div class="demo-panel" id="demo-meeting" role="tabpanel" aria-labelledby="tab-meeting" hidden>
           <img src="assets/app-meetings.webp" alt="New note, import and searchable meeting history" data-th-alt="โน้ตใหม่ นำเข้าไฟล์ และค้นประวัติประชุม" width="1240" height="920" loading="lazy">
         </div>
-        <figcaption data-th="ตัวอย่างหน้าต้อนรับใหม่และคลังบันทึกประชุม ข้อความในตัวติดตั้ง 0.1.22 ยังเป็นแบบเดิม">Preview of the new welcome message and meeting library. The 0.1.22 installer still shows the previous greeting.</figcaption>
+        <figcaption data-th="สลับแท็บเพื่อดูหน้าพิมพ์ด้วยเสียงหรือคลังประชุม">Switch tabs to explore dictation or meeting history.</figcaption>
       </figure>
     </section>
 
     <section id="video" class="film" aria-labelledby="film-title">
       <div class="shell film-layout">
-        <video controls playsinline preload="none" width="1080" height="1920" poster="assets/reel-0.1.22.jpg" aria-label="Sinwa DType Thai walkthrough" data-th-aria="คลิปแนะนำ Sinwa DType ภาษาไทย">
-          <source src="assets/sinwa-0.1.22-th.mp4" type="video/mp4">
+        <video controls playsinline preload="none" width="1080" height="1920" poster="assets/reel-0.1.23.jpg" aria-label="Sinwa DType Thai walkthrough" data-th-aria="คลิปแนะนำ Sinwa DType ภาษาไทย">
+          <source src="assets/sinwa-0.1.23-th.mp4" type="video/mp4">
           <track kind="subtitles" label="English" srclang="en" src="assets/reel-en.vtt">
         </video>
         <div>
@@ -66,7 +66,7 @@
           <p data-th="ดูวิธีพิมพ์ด้วยเสียงและถอดเสียงประชุมภาษาไทยและอังกฤษบนเครื่องด้วย PAXA โดยไม่ต้องใช้ API Key ถ้าต้องการโมเดลอื่นสำหรับไฟล์และการประชุม เลือกติดตั้ง Lomasub-open, OpenThai, Whisper Small หรือ Gemma เพิ่มได้">See how to dictate and transcribe meetings offline in Thai and English with PAXA. No API key is needed for transcription. For files and meetings, you can also install Lomasub-open, OpenThai, Whisper Small or Gemma separately.</p>
           <div class="hero-actions">
             <a class="button" href="guide.html#speech-models" data-th="คู่มือโมเดลถอดเสียง">Speech model guide</a>
-            <a class="button button-outline" download href="assets/sinwa-0.1.22-th.mp4" data-th="ดาวน์โหลดคลิป MP4">Download MP4</a>
+            <a class="button button-outline" download href="assets/sinwa-0.1.23-th.mp4" data-th="ดาวน์โหลดคลิป MP4">Download MP4</a>
           </div>
         </div>
       </div>
@@ -106,18 +106,15 @@
         <article>
           <h3>Windows x64</h3>
           <p data-th="Windows 10 รุ่น 1809 ขึ้นไป หรือ Windows 11 ตัวติดตั้งออฟไลน์รวม Python, FFmpeg และโมเดลถอดเสียง">Windows 10 1809 or later, or Windows 11. The offline installer includes Python, FFmpeg, and speech models.</p>
-          <a class="button" href="https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.17-preview.1" data-th="ดาวน์โหลด 0.1.17 รุ่นเผยแพร่สาธารณะ">Download public Preview 0.1.17</a>
-          <p><a href="https://github.com/codecoo/sinwa-dtype/actions/runs/50016163844/artifacts/17099740958" data-th="ดาวน์โหลดชุดทดสอบล่าสุดผ่าน GitHub Actions">Download the latest test build on GitHub Actions</a></p>
-          <p data-th="ลงชื่อเข้า GitHub เพื่อดาวน์โหลดชุดทดสอบ ตรวจไฟล์ด้วย SHA-256 จากบิวด์เดียวกัน">Sign in to GitHub for the test download. Verify it with the SHA-256 from the same build.</p>
-          <a href="https://github.com/codecoo/sinwa-dtype/actions/runs/50016163844/artifacts/17097864833" data-th="ไฟล์หลักฐานและ SHA-256 ของชุดทดสอบ">Test build evidence and SHA-256</a>
+          <a class="button" href="https://github.com/codecoo/sinwa-dtype/actions/runs/50181021016" data-th="ชุดทดสอบ Windows และ SHA-256">Windows test build and SHA-256</a>
         </article>
         <article>
           <h3>macOS 14+</h3>
-          <p data-th="รองรับ Apple Silicon และ Intel ผ่านตัวติดตั้งจากซอร์ส Apple Silicon รองรับการแยกผู้พูดอัตโนมัติ">Install from source on Apple Silicon or Intel. Automatic speaker identification is available on Apple Silicon.</p>
-          <a class="button button-outline" href="guide.html#macos" data-th="ติดตั้งบน Mac">Install on Mac</a>
+          <p data-th="ตัวติดตั้ง ZIP รองรับ Apple Silicon และ Intel ต้องใช้อินเทอร์เน็ตระหว่างติดตั้ง Apple Silicon รองรับการแยกผู้พูดอัตโนมัติ">The installer ZIP sets up Sinwa on Apple Silicon or Intel. Internet access is required during setup. Automatic speaker identification is available on Apple Silicon.</p>
+          <a class="button button-outline" href="https://github.com/codecoo/sinwa-dtype/releases/download/v0.1.23-preview.1/SinwaDtype-0.1.23-macOS.zip" data-th="ดาวน์โหลดตัวติดตั้ง Mac (.zip)">Download Mac installer (.zip)</a>
         </article>
       </div>
-      <p class="version-note" data-th="รุ่นทดสอบ 0.1.22 เพิ่ม Lomasub-open ลดไฟล์ติดตั้งที่ไม่จำเป็น และปรับการตรวจจับสายประชุมบน Windows">Preview 0.1.22 adds optional Lomasub-open, removes redundant Windows runtime files and refines meeting detection.</p>
+      <p class="version-note"><a href="https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.23-preview.1" data-th="รายละเอียดรุ่นและไฟล์ติดตั้ง">Release notes and assets</a></p>
       <a href="guide.html#speech-models" data-th="วิธีตั้งค่า OpenThai 2.1">Set up OpenThai 2.1</a>
     </section>
   </main>
@@ -125,7 +122,7 @@
   <footer class="site-footer"><div class="shell footer-inner">
     <a class="wordmark" href="index.html">Sinwa DType</a>
     <nav aria-label="Project links" data-th-aria="ลิงก์โครงการ">
-      <a href="https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.22-preview" data-th="ซอร์สโค้ด">Source</a>
+      <a href="https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.23-preview" data-th="ซอร์สโค้ด">Source</a>
       <a href="https://github.com/codecoo/sinwa-dtype/issues" data-th="แจ้งปัญหา">Issues</a>
       <a href="about.html#licenses" data-th="เกี่ยวกับแอปและไลเซนส์">About and licenses</a>
       <a href="assets/LICENSE.txt" data-th="ไลเซนส์ MIT">MIT License</a>
