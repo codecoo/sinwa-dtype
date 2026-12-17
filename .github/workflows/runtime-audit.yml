@@ -1,0 +1,74 @@
+name: Windows runtime comparison
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/runtime-audit.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve existing 0.1.21 baseline
+        uses: actions/download-artifact@v4
+        with:
+          name: SinwaDtype-windows-x64
+          run-id: 49812764745
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: baseline
+      - name: Verify and unpack the existing offline installer on a disposable runner
+        shell: pwsh
+        run: |
+          $setup = Resolve-Path 'baseline/SinwaDtype-0.1.21-windows-x64-offline-setup.exe'
+          if ((Get-FileHash $setup).Hash -ne 'b519804b7e21352c2ac06a92fe6e4854794378e08fc8f1f45232edc828222ef4') {
+            throw 'Unexpected baseline SHA-256'
+          }
+          $app = Join-Path $env:RUNNER_TEMP 'Sinwa baseline'
+          $process = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$app`"") -Wait -PassThru
+          if ($process.ExitCode) { throw 'Baseline installation failed' }
+          $base = Join-Path $app 'windows/runtime-x64'
+          $target = Join-Path $env:RUNNER_TEMP 'Sinwa candidate'
+          python windows/stage_runtime.py $base "$base/Lib/site-packages" "$target/windows/runtime-x64"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item -Recurse "$app/models" "$target/models"
+          Copy-Item -Recurse "$app/windows/ffmpeg-x64" "$target/windows/ffmpeg-x64"
+          Copy-Item -Recurse sinwa "$target/sinwa"
+          Copy-Item windows/Launch.pyw "$target/windows"
+      - name: Compare startup, real offline transcription and renderer recovery
+        shell: pwsh
+        run: |
+          $tests = Resolve-Path tests
+          foreach ($label in 'baseline', 'candidate') {
+            Write-Host "Testing $label"
+            $app = Join-Path $env:RUNNER_TEMP "Sinwa $label"
+            $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "data-$label"
+            $env:PYTHONHOME = "$app/windows/runtime-x64"
+            $env:PYTHONNOUSERSITE = '1'
+            $env:HF_HUB_OFFLINE = '1'
+            $env:PYTHAINLP_DATA = "$env:LOCALAPPDATA/pythainlp"
+            $env:PYTHONUTF8 = '0'
+            if ($label -eq 'candidate') { $env:PYTHONPYCACHEPREFIX = "$app/windows/sinwa-bytecode" }
+            $prior = $env:PATH
+            $env:PATH = "$app/windows/ffmpeg-x64/bin;$prior"
+            Push-Location $app
+            try {
+              & "$env:PYTHONHOME/python.exe" -X utf8 "$tests/windows_launcher.py"
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              if ($label -eq 'candidate') {
+                & "$env:PYTHONHOME/python.exe" -X utf8 -m sinwa.check_setup
+                if ($LASTEXITCODE) { exit $LASTEXITCODE }
+                & "$env:PYTHONHOME/python.exe" -X utf8 "$tests/windows_webview_recovery.py"
+                if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              }
+            } finally {
+              Pop-Location
+              $env:PATH = $prior
+            }
+          }
