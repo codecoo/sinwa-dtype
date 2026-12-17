@@ -28,6 +28,12 @@ For a browser that supports screen sharing, quit Sinwa before starting this term
 "$HOME/Applications/Sinwa Dtype.app/Contents/MacOS/SinwaDtype" --browser
 ```
 
+## Startup and removal on the development branch
+
+The installer and `--check` still verify native speech libraries. Regular launches check required packages, bundled model files, FFmpeg and storage. The isolated transcription worker loads the speech libraries when needed.
+
+Before removing the app, export meeting history and save audio and video separately. Quit Sinwa and move `~/Applications/Sinwa Dtype.app` to the Trash. This removes the bundled application and its models. The private runtime and diagnostic log stay in `~/Library/Application Support/SinwaDtype`. The default private runtime folder is `python-3.12-arm64` on Apple Silicon or `python-3.12-x86_64-torch-2.15.0` on Intel. If no installed copy needs it, the private runtime can be removed separately. Keep the web profile, optional engines in `~/.local/share/sinwa-dtype/asr` and Keychain entries for reuse, or remove saved keys in Settings before uninstalling. Browser mode stores its data in the selected browser profile.
+
 ## Troubleshooting
 
 Run the application launcher with `--check` to check Python imports, FFmpeg and the installed model files. If the Finder launch fails, see `~/Library/Application Support/SinwaDtype/sinwa.log`. Sinwa uses port 8765 for a stable local origin, so close other Sinwa instances before opening another one.
