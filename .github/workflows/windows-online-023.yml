@@ -1,0 +1,44 @@
+name: Verify and publish Windows online installer
+on:
+  push:
+    branches: [automation/windows-online-0.1.23]
+    paths: [.github/workflows/windows-online-023.yml]
+permissions:
+  contents: write
+jobs:
+  package-and-test:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify setup from the extracted release asset
+        shell: pwsh
+        run: |
+          $Archive = 'SinwaDtype-0.1.23-Windows-x64-online.zip'
+          git archive --format=zip --prefix=SinwaDtype-0.1.23/ -o $Archive HEAD sinwa macos/fetch_models.py LICENSE THIRD_PARTY_NOTICES.md 'requirements*.txt' windows/Install.ps1 windows/Install-Online.ps1 windows/Install-Online.cmd windows/Start-Sinwa.cmd windows/Launch.pyw windows/qt-wheels.txt windows/ONLINE-INSTALL.md windows/licenses
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive $Archive -DestinationPath "$env:RUNNER_TEMP\install"
+          choco install ffmpeg --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PATH = "$env:ChocolateyInstall\bin;$env:PATH"
+          Push-Location "$env:RUNNER_TEMP\install\SinwaDtype-0.1.23"
+          try {
+            & ./windows/Install-Online.ps1 -SkipShortcuts
+            $Python = "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe"
+            $env:HF_HUB_OFFLINE = '1'
+            ffmpeg -loglevel error -f lavfi -i 'sine=frequency=440:duration=1' -ac 1 -ar 16000 smoke.wav
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $Python -c 'import sinwa.qt_view; from sinwa import __version__; from sinwa.models import bundled_model; from sinwa.worker import asr_model,speaker_model; assert __version__=="0.1.23"; assert all(bundled_model(x) for x in ("paxa","community-1")); assert "words" in asr_model().transcribe("smoke.wav"); assert speaker_model()'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+          }
+          $Hash = (Get-FileHash -Algorithm SHA256 $Archive).Hash.ToLowerInvariant()
+          "$Hash  $Archive" | Set-Content -Encoding ascii SHA256SUMS-Windows-online.txt
+          gh release upload v0.1.23-preview.1 $Archive SHA256SUMS-Windows-online.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

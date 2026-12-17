@@ -22,9 +22,11 @@ FILES = {
 }
 
 
-def checked_copy(source, destination, architecture):
+def checked_copy(source, destination, architecture, *, include_speakers=None):
+    if include_speakers is None:
+        include_speakers = architecture != "x86_64"
     for name, (digest, size) in FILES.items():
-        if architecture == "x86_64" and name.startswith("community-1/"):
+        if not include_speakers and name.startswith("community-1/"):
             continue
         target = destination / name
         target.parent.mkdir(parents=True, exist_ok=True)
