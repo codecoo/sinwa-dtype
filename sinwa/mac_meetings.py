@@ -2,7 +2,7 @@
 
 import threading
 
-from .meeting_detection import MeetingWindows, app_window, meeting_candidates
+from .meeting_detection import MeetingWindows, app_window
 
 
 def mac_window_hints(entries):
@@ -33,7 +33,7 @@ class MacMeetingObserver:
         import Quartz
         entries = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0) if enabled else []
         with self.lock:
-            self.current = meeting_candidates(self.windows.update(mac_window_hints(entries or [])), joined) if enabled else []
+            self.current = self.windows.candidates(self.windows.update(mac_window_hints(entries or [])), joined) if enabled else []
             if not enabled:
                 self.windows = MeetingWindows(session_ids=True)
             start, self.start = self.start, ""

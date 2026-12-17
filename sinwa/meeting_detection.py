@@ -15,7 +15,7 @@ def meeting_app(title):
     return ""
 
 
-def app_window(owner, title):
+def app_window(owner, title, *, check_controls=False):
     """Use an application identity before treating a visible window as a call hint."""
     process = owner.casefold()
     if process in {"ms-teams.exe", "teams.exe", "msteams.exe", "microsoft teams", "microsoft teams (work or school)"}:
@@ -27,6 +27,10 @@ def app_window(owner, title):
                    "google meet"}:
         tab = re.sub(r"\s+[-–—]\s+(?:Google Chrome|Microsoft Edge|Mozilla Firefox|Brave|Safari|Opera|Vivaldi).*$",
                      "", title, flags=re.I).strip()
+        # Named calls do not always put a room code in the browser title.
+        # Only use this broader hint where a call control must also be visible.
+        if check_controls and re.match(r"^Meet\s+[-–—]\s+\S", tab, re.I):
+            return "Google Meet"
         if process == "google meet" or re.fullmatch(r"Google Meet|Meet\s*[-–—]\s*[a-z]{3}-[a-z]{4}-[a-z]{3}", tab, re.I):
             return "Google Meet"
         if re.search(r"(?:^|\s[-–—|]\s)(?:Google Meet|Microsoft Teams|MS Teams)$", tab, re.I):
@@ -58,8 +62,24 @@ class MeetingWindows:
         self.observed = {}
         self.active = {}
         self.sessions = {}
+        self.handoffs = {}
 
-    def update(self, windows):
+    def candidates(self, windows, joined):
+        """Do not carry a dismissal over to another call on the same window."""
+        visible = {item["id"] for item in windows}
+        self.handoffs = {key: value for key, value in self.handoffs.items() if key in visible}
+        if not joined:
+            # Windows may still report the previous control for a few polls
+            # after the extension has reported leaving the call.
+            windows = [item for item in windows if item["id"] not in self.handoffs]
+        result = meeting_candidates(windows, joined)
+        if len(joined) == 1 and "replaces" in result[0]:
+            key = result[0]["replaces"]
+            if self.handoffs.setdefault(key, result[0]["id"]) != result[0]["id"]:
+                del result[0]["replaces"]
+        return result
+
+    def update(self, windows, *, ended=()):
         for key, name in windows.items():
             old_name, count, _ = self.observed.get(key, ("", 0, 0))
             count = count + 1 if name == old_name else 1
@@ -70,7 +90,7 @@ class MeetingWindows:
                 self.active[key] = name
         for key in self.observed.keys() - windows.keys():
             name, _, misses = self.observed[key]
-            if misses + 1 >= self.leave_after:
+            if key in ended or misses + 1 >= self.leave_after:
                 self.sessions.pop(key, None)
                 self.active.pop(key, None)
                 del self.observed[key]
@@ -120,7 +140,7 @@ def windows_meetings():
     @callback
     def visit(window, _):
         if user.IsWindowVisible(window) and user.GetWindowTextW(window, buffer, len(buffer)):
-            name = app_window(owner(window), buffer.value)
+            name = app_window(owner(window), buffer.value, check_controls=True)
             if name:
                 # Detect a room change in a reused browser HWND without exposing meeting codes.
                 code = re.search(r"\b[a-z]{3}-[a-z]{4}-[a-z]{3}\b", buffer.value, re.I)

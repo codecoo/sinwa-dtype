@@ -37,20 +37,32 @@ def automation():
     return IntPtr, AutomationElement, TreeScope.Descendants, buttons
 
 
-def in_call(handle, app):
+def call_state(handle, app):
+    """True for in-call, False for a lobby and None for a missing signal."""
     if app == "Zoom":
         return True
     try:
         pointer, element, scope, buttons = automation()
         window = element.FromHandle(pointer(int(handle)))
+        state = None
         for button in window.FindAll(scope, buttons):
-            info = button.Current
-            if info.IsEnabled and not info.IsOffscreen and leave_button(app, info.Name or "", info.AutomationId or ""):
-                return True
+            try:
+                info = button.Current
+                if not info.IsEnabled or info.IsOffscreen:
+                    continue
+                label = (info.Name or "").strip()
+                if leave_button(app, label, info.AutomationId or ""):
+                    return True
+                if label.casefold() in {"join now", "rejoin", "เข้าร่วมเลย", "เข้าร่วมอีกครั้ง",
+                                        "立即加入", "重新加入"}:
+                    state = False
+            except Exception:
+                # A transient control can disappear during enumeration.
+                continue
+        return state
     except Exception:
-        # A closed window or unavailable accessibility provider is not evidence of a call.
-        pass
-    return False
+        # Missing UI Automation data is not a positive leave signal.
+        return None
 
 
 class WindowsCallProbe:
@@ -60,17 +72,24 @@ class WindowsCallProbe:
         self.current = []
         self.updated = 0
 
-    def poll(self):
+    def poll(self, joined):
         if self.pending is None:
             def scan():
                 hints = windows_meetings()
-                self.result = {key: app for key, app in hints.items() if in_call(key.split(":")[0], app)}
+                for key, app in hints.items():
+                    state = call_state(key.split(":")[0], app)
+                    if state is True:
+                        self.result[key] = app
+                    elif state is False:
+                        self.ended.add(key)
 
+            self.ended = set()
             self.result = {}
             self.pending = threading.Thread(target=scan, daemon=True)
             self.pending.start()
         if not self.pending.is_alive():
-            self.current = self.tracker.update(self.result)
+            self.current = self.tracker.update(self.result, ended=self.ended)
             self.updated = time.monotonic()
             self.pending = None
-        return self.current if time.monotonic() - self.updated < 12 else []
+        hints = self.current if time.monotonic() - self.updated < 12 else []
+        return self.tracker.candidates(hints, joined)

@@ -18,7 +18,6 @@ from pathlib import Path
 
 from .desktop_view import WEBVIEW_INIT_FAILED
 from .dictation_audio import SilenceGate, speech_window
-from .meeting_detection import meeting_candidates
 from .windows_calls import WindowsCallProbe
 from .providers import NoRedirect, local_model, ollama_generate
 from .recording_overlay import RecordingOverlay, enable_native_dpi
@@ -1054,7 +1053,7 @@ def main():
     def detect_meeting():
         nonlocal prompt_id, meeting_windows
         if snapshot["detect_meetings"] == "on":
-            windows = meeting_candidates(meeting_windows.poll(), MEET_LINK.meetings())
+            windows = meeting_windows.poll(MEET_LINK.meetings())
         else:
             meeting_windows = WindowsCallProbe()
             windows = []

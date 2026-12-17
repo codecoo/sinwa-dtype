@@ -1,6 +1,7 @@
 """Exercise Windows hotkey and Unicode delivery using two real Win32 controls."""
 
 import ctypes
+import os
 import queue
 import sys
 import threading
@@ -63,6 +64,20 @@ def key(code, down):
     user.keybd_event(code, 0, 0 if down else 2, 0)
 
 
+def capture_test_card(card, filename):
+    directory = os.environ.get("SINWA_CARD_EVIDENCE")
+    if not directory:
+        return
+    from PIL import ImageGrab
+    path = Path(directory)
+    path.mkdir(exist_ok=True)
+    root.update()
+    # Capture only the synthetic Tk window in this test.
+    image = ImageGrab.grab(window=card.handle)
+    assert image.width > 150 and image.height > 40 and len(image.getcolors(100000)) > 8
+    image.save(path / filename)
+
+
 def click(widget, root):
     root.update_idletasks()
     origin = wintypes.POINT()
@@ -103,7 +118,10 @@ try:
         except queue.Empty:
             pass
     assert action == "toggle" and target == origin, (action, origin)
-    overlay.show("Recording", "Test dictation", actions=("stop", "cancel"), target=first)
+    overlay.language = "th"
+    overlay.show("Recording", "กด Ctrl+Alt+D เพื่อหยุด  ·  กด Ctrl+Alt+Esc เพื่อยกเลิก",
+                 actions=("stop", "cancel"), target=first, started=time.time() * 1000 - 16000)
+    capture_test_card(overlay, "dictation.png")
     root.update()
     assert foreground() == origin
     assert overlay.stop["image"] and overlay.cancel["image"]
@@ -119,6 +137,7 @@ try:
         prompt.language = language
         prompt.show("Meeting detected", app, actions=("start", "dismiss"), target=first)
         root.update()
+        capture_test_card(prompt, "meeting-" + language + ".png")
         assert prompt.start["image"] and prompt.dismiss["image"]
         click(prompt.start, root)
         click(prompt.dismiss, root)

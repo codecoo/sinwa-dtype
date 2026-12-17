@@ -4,9 +4,11 @@ from ctypes import wintypes
 from pathlib import Path
 import sys
 import subprocess
+import time
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path.cwd()))
-from sinwa.windows_calls import automation, in_call
+from sinwa.windows_calls import WindowsCallProbe, automation, call_state
 
 user = ctypes.windll.user32
 user.CreateWindowExW.argtypes = [
@@ -21,8 +23,19 @@ user.DestroyWindow.argtypes = [wintypes.HWND]
 
 def check(label, app, expected):
     user.SetWindowTextW(button, label)
-    actual = in_call(window, app)
-    assert actual == expected, (label, actual)
+    actual = call_state(window, app)
+    assert actual is expected, (label, actual)
+
+
+def observe(probe, label):
+    user.SetWindowTextW(button, label)
+    result = probe.poll([])
+    deadline = time.monotonic() + 8
+    while probe.pending is not None:
+        assert time.monotonic() < deadline, "UI Automation worker failed to return"
+        time.sleep(0.02)
+        result = probe.poll([])
+    return result
 
 
 if "--window" in sys.argv:
@@ -43,9 +56,21 @@ try:
     window, button = map(int, process.stdout.readline().split())
     for app, label in (("Google Meet", "Leave call"), ("Microsoft Teams", "Leave")):
         for _ in range(3):
+            check("Settings", app, None)
             check("Join now", app, False)
             check(label, app, True)
             check("Rejoin", app, False)
+        with patch("sinwa.windows_calls.windows_meetings", return_value={f"{window}:0": app}):
+            probe = WindowsCallProbe()
+            assert observe(probe, "Join now") == []
+            assert observe(probe, label) == []
+            first, = observe(probe, label)
+            assert observe(probe, "Settings") == [first]
+            assert observe(probe, label) == [first]
+            assert observe(probe, "Rejoin") == []
+            assert observe(probe, label) == []
+            second, = observe(probe, label)
+            assert first["id"] != second["id"]
     print("PASS Windows call controls: lobby, join, leave and reuse of the same HWND")
 finally:
     process.terminate()
