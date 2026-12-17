@@ -22,7 +22,7 @@ class MacHandler(Handler):
     asr_installation = {"python": sys.executable, "unavailable": [] if speaker_labels else ["gemma"]}
 
 
-def check_setup(support):
+def check_setup(support, *, deep=False):
     support.mkdir(parents=True, exist_ok=True)
     health = startup_health(support)
     ready = {entry["name"] for entry in health["checks"] if entry["ready"]}
@@ -37,9 +37,12 @@ def check_setup(support):
         raise SystemExit("Sinwa setup is incomplete. Run the installer again. Missing: " + ", ".join(sorted(missing)))
     import webview
 
-    import_module("poopeyasr")  # Check native imports before opening the app.
-    if MacHandler.speaker_labels:
-        import_module("pyannote.audio")
+    # Installation and --check validate the native imports. Normal launches
+    # leave the heavy inference libraries in the isolated worker process.
+    if deep:
+        import_module("poopeyasr")
+        if MacHandler.speaker_labels:
+            import_module("pyannote.audio")
 
     return webview
 
@@ -53,7 +56,7 @@ def main():
     modes.add_argument("--browser", action="store_true", help="Open the local app in the default browser.")
     args = parser.parse_args()
     support = Path(os.environ.get("SINWA_MAC_SUPPORT", Path.home() / "Library/Application Support/SinwaDtype"))
-    webview = check_setup(support)
+    webview = check_setup(support, deep=args.check)
     if args.check:
         print(f"Sinwa macOS setup is ready ({machine()}).")
         return

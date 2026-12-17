@@ -10,17 +10,9 @@ if (Test-Path -LiteralPath $Target) {
     }
     Remove-Item -LiteralPath $Target -Recurse -Force
 }
-New-Item -ItemType Directory -Path $Target -Force | Out-Null
-Get-ChildItem -LiteralPath $Base -Force | Where-Object Name -ne 'Lib' |
-    Copy-Item -Destination $Target -Recurse -Force
-# Use only the build virtual environment's distributions, not the base Python's tooling wheels.
-$Library = Join-Path $Target 'Lib'
-New-Item -ItemType Directory -Path $Library | Out-Null
-Get-ChildItem -LiteralPath (Join-Path $Base 'Lib') -Force | Where-Object Name -ne 'site-packages' |
-    Copy-Item -Destination $Library -Recurse -Force
-$Site = Join-Path $Library 'site-packages'
-New-Item -ItemType Directory -Path $Site -Force | Out-Null
-Copy-Item -Path (Join-Path $Packages '*') -Destination $Site -Recurse -Force
+python (Join-Path $PSScriptRoot 'stage_runtime.py') $Base $Packages $Target
+if ($LASTEXITCODE -ne 0) { throw 'Could not stage the private runtime.' }
+$Site = Join-Path $Target 'Lib\site-packages'
 if (-not (Test-Path (Join-Path $Target 'tcl'))) { throw 'Bundled Python has no Tcl/Tk runtime.' }
 python (Join-Path $PSScriptRoot 'license-inventory.py') $Site (Join-Path $Target 'THIRD-PARTY-INVENTORY.json')
 if ($LASTEXITCODE -ne 0) { throw 'Could not inventory the staged Python packages.' }

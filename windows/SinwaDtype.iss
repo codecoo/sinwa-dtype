@@ -11,8 +11,10 @@ AppVersion={#AppVersion}
 PrivilegesRequired=lowest
 MinVersion=10.0.17763
 OutputDir=..\dist
-Compression=lzma2/normal
+Compression=lzma2/max
 SolidCompression=yes
+CloseApplications=yes
+RestartApplications=no
 SetupIconFile=..\sinwa\web\sinwa.ico
 
 [Files]
@@ -36,13 +38,32 @@ Type: files; Name: "{userprograms}\Sinwa Dtype Preview\Start Browser Mode.lnk"
 Type: files; Name: "{app}\windows\Start-Browser.cmd"
 Type: files; Name: "{app}\sinwa\browser.py"
 
+[UninstallDelete]
+; Only the private interpreter's generated cache belongs to this installer.
+Type: filesandordirs; Name: "{app}\windows\sinwa-bytecode"
+Type: dirifempty; Name: "{localappdata}\SinwaDtype\temp"
+Type: dirifempty; Name: "{localappdata}\SinwaDtype"
+
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Icons]
-Name: "{userprograms}\Sinwa Dtype Preview\Start"; Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: "-X utf8 ""{app}\windows\Launch.pyw"""; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"
-Name: "{userdesktop}\Sinwa Dtype"; Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: "-X utf8 ""{app}\windows\Launch.pyw"""; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"; Tasks: desktopicon
+Name: "{userprograms}\Sinwa Dtype Preview\Start"; Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: "-X utf8 -X ""pycache_prefix={app}\windows\sinwa-bytecode"" ""{app}\windows\Launch.pyw"""; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"
+Name: "{userdesktop}\Sinwa Dtype"; Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: "-X utf8 -X ""pycache_prefix={app}\windows\sinwa-bytecode"" ""{app}\windows\Launch.pyw"""; WorkingDir: "{app}"; IconFilename: "{app}\sinwa\web\sinwa.ico"; Tasks: desktopicon
 Name: "{userprograms}\Sinwa Dtype Preview\Check Setup"; Filename: "{app}\windows\Check-Setup.cmd"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: "-X utf8 ""{app}\windows\Launch.pyw"""; Description: "Start Sinwa Dtype"; Flags: postinstall skipifsilent shellexec nowait
+Filename: "{app}\windows\runtime-x64\pythonw.exe"; Parameters: "-X utf8 -X ""pycache_prefix={app}\windows\sinwa-bytecode"" ""{app}\windows\Launch.pyw"""; Description: "Start Sinwa Dtype"; Flags: postinstall skipifsilent shellexec nowait
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Destination, DataRoot: String;
+begin
+  Result := '';
+  Destination := AddBackslash(ExpandFileName(ExpandConstant('{app}')));
+  DataRoot := AddBackslash(ExpandFileName(ExpandConstant('{localappdata}\SinwaDtype')));
+  if (Pos(Lowercase(DataRoot), Lowercase(Destination)) = 1) or
+     (Pos(Lowercase(Destination), Lowercase(DataRoot)) = 1) then
+    Result := 'Choose a separate program folder outside the SinwaDtype data directory.';
+end;

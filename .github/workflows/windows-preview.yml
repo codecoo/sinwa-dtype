@@ -130,6 +130,7 @@ jobs:
           name: SinwaDtype-windows-build-evidence
           path: |
             dist/SHA256SUMS.txt
+            windows/runtime-x64/STAGING-REPORT.json
             windows/runtime-x64/NATIVE-INVENTORY.json
             windows/runtime-x64/THIRD-PARTY-INVENTORY.json
             windows/runtime-x64/PYPI-ADVISORY-REPORT.json

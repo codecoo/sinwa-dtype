@@ -1,5 +1,6 @@
 """Loopback-only application server with cancellable local audio jobs."""
 
+from functools import lru_cache
 import hashlib
 import json
 import io
@@ -64,6 +65,13 @@ def media_input(path):
 
 class UploadCancelled(Exception):
     """An in-progress request body was closed by the cancel endpoint."""
+
+
+@lru_cache(maxsize=16)
+def static_asset(path, modified, size, file_id):
+    """Cache only public UI files. Stat identity invalidates replaced assets."""
+    data = path.read_bytes()
+    return data, '"' + hashlib.sha256(data).hexdigest() + '"'
 
 
 class SinwaServer(ThreadingHTTPServer):
@@ -155,8 +163,11 @@ class Handler(BaseHTTPRequestHandler):
         }
         if route in files:
             name, content_type = files[route]
-            data = (WEB / name).read_bytes()
-            etag = '"' + hashlib.sha256(data).hexdigest() + '"' if route != "/" else None
+            path = WEB / name
+            stat = path.stat()
+            data, etag = static_asset(path, stat.st_mtime_ns, stat.st_size, stat.st_ino)
+            if route == "/":
+                etag = None
             if etag and self.headers.get("If-None-Match") == etag:
                 return self.respond(304, b"", content_type, etag=etag)
             return self.respond(200, data, content_type, etag=etag)

@@ -66,6 +66,7 @@ let reviewVideo;
 let reviewDraftId;
 const finishingDrafts = new Map();
 let historyOpenRequest = 0;
+let historyDirty = true;
 let meetingId;
 let meetingPage = 'home';
 let busyMeetingId;
@@ -182,7 +183,10 @@ function openPanel(id) {
     void renderClips();
     if (native) void systemClips();
   }
-  if (id === 'meetings') void renderDrafts();
+  if (id === 'meetings') {
+    if (historyDirty) renderHistory();
+    void renderDrafts();
+  }
   if (id === 'settings' && changed) {
     updateAbout();
     void showAsrSettings();
@@ -2763,6 +2767,12 @@ function historyButton(label, click, text = tr(label)) {
 }
 
 function renderHistory() {
+  // A dictation-only launch should not deserialize any saved transcripts.
+  if ($('meetings').hidden) {
+    historyDirty = true;
+    return;
+  }
+  historyDirty = false;
   const saved = savedMeetings().sort((a, b) => (b.info?.created || 0) - (a.info?.created || 0));
   const query = $('meeting-search').value.trim().toLocaleLowerCase();
   const format = new Intl.DateTimeFormat(document.documentElement.lang, {dateStyle: 'medium', timeStyle: 'short'});
@@ -3091,7 +3101,9 @@ async function deleteSavedMeeting(id) {
 }
 
 meetingScreen('home');
-renderHistory();
+window.addEventListener('storage', event => {
+  if (event.storageArea === localStorage && (event.key === historyKey || event.key === null)) renderHistory();
+});
 
 async function desktopCommand(action, data) {
   try {

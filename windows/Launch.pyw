@@ -13,10 +13,11 @@ if __name__ == "__main__":
     log_path = storage / "desktop.log"
     try:
         storage.mkdir(parents=True, exist_ok=True)
-        if log_path.is_file() and log_path.stat().st_size > 2 * 1024 * 1024:
-            log_path.replace(log_path.with_suffix(".previous.log"))
-        sys.stdout = sys.stderr = open(log_path, "a", encoding="utf-8", buffering=1)
         sys.path.insert(0, str(root))
+        from sinwa.storage import configure_private_runtime, rotate_log
+        configure_private_runtime(root, storage)
+        rotate_log(log_path)
+        sys.stdout = sys.stderr = open(log_path, "a", encoding="utf-8", buffering=1)
         os.chdir(root)
         if not sys.flags.utf8_mode:
             raise RuntimeError("Start Sinwa from its Windows shortcut to enable UTF-8.")

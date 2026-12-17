@@ -16,6 +16,7 @@ from io import BytesIO
 from ctypes import wintypes
 from pathlib import Path
 
+from .storage import rotate_log
 from .desktop_view import WEBVIEW_INIT_FAILED
 from .dictation_audio import SilenceGate, speech_window
 from .windows_calls import WindowsCallProbe
@@ -144,11 +145,11 @@ def external_target(target, own_processes):
     return target if target and target[2] not in own_processes else None
 
 
-def show_existing(port):
+def show_existing(port, *, timeout=1):
     url = f"http://127.0.0.1:{port}/api/"
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
     try:
-        with client.open(url + "session", timeout=1) as response:
+        with client.open(url + "session", timeout=timeout) as response:
             session = json.load(response)
         if session.get("desktop") and session.get("token"):
             request = urllib.request.Request(url + "desktop/show", data=b"",
@@ -436,6 +437,11 @@ def capture_audio(emit, stop, cancel, boost, device, target, *, shortcut_mode="r
 def main():
     if os.name != "nt":
         raise SystemExit("The desktop launcher requires Windows.")
+    port = int(os.environ.get("SINWA_PORT", "8765"))
+    # Reopen the running app before importing desktop/audio libraries. The
+    # bind-conflict path below retries with the full timeout on a busy server.
+    if port and show_existing(port, timeout=0.15):
+        return
     enable_native_dpi()
     from .check_setup import check_dependencies
     from .health import startup_health
@@ -447,14 +453,19 @@ def main():
         raise SystemExit(str(error)) from None
     storage = Path(os.environ["LOCALAPPDATA"]) / "SinwaDtype"
     storage.mkdir(parents=True, exist_ok=True)
-    health = startup_health(storage, bundled=bundled, desktop=True)
+    # Overlap FFmpeg startup and disk probes with GUI imports, keeping Tk on
+    # the main thread. No server, hooks or profile are started before checks pass.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        probe = executor.submit(startup_health, storage, bundled=bundled, desktop=True)
+        import tkinter as tk
+        import sounddevice
+        import pystray
+        from PIL import Image
+        from .server import Handler, MEET_LINK, SinwaServer
+        health = probe.result()
     if not health["ready"]:
         raise SystemExit("Sinwa startup checks failed: " + str(health["checks"]))
-    import tkinter as tk
-    import sounddevice
-    import pystray
-    from PIL import Image
-    from .server import Handler, MEET_LINK, SinwaServer
 
     os.environ.setdefault("HF_HOME", str(storage / "huggingface"))
     os.environ.setdefault("PYTHAINLP_DATA", str(storage / "pythainlp"))
@@ -602,10 +613,6 @@ def main():
                 return self.respond(404, {"error": "Unknown desktop command"})
             return self.respond(200, {})
 
-    port = int(os.environ.get("SINWA_PORT", "8765"))
-    if port and show_existing(port):
-        database.close()
-        return
     try:
         server = SinwaServer(("127.0.0.1", port), DesktopHandler)
     except OSError as error:
@@ -633,7 +640,9 @@ def main():
         profile = storage / profiles[mode]
         module = "sinwa.qt_view" if mode == "qt" else "sinwa.desktop_view"
         update(renderer="qt" if mode == "qt" else "webview2")
-        with (storage / "webview.log").open("ab") as log:
+        log_path = storage / "webview.log"
+        rotate_log(log_path)
+        with log_path.open("ab") as log:
             log.write(f"\n[{time.strftime('%Y-%m-%d %H:%M:%S')}] Starting {profile.name}\n".encode("ascii"))
             log.flush()
             window = subprocess.Popen([sys.executable, "-X", "utf8", "-m", module, url, str(profile)],

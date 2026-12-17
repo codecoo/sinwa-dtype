@@ -28,6 +28,18 @@ async function deleteFirstMeeting(page) {
   ]});
   try {
     const context = await browser.newContext({permissions:['microphone', 'clipboard-read', 'clipboard-write']});
+    const library = await browser.newPage();
+    await library.goto(baseUrl);
+    await library.evaluate(() => localStorage.setItem('sinwa-meetings', JSON.stringify(
+      Array.from({length: 500}, (_, i) => ({id: String(i), name: 'Meeting ' + i, info: {created:i}, rows:[]})))));
+    await library.reload();
+    assert.equal(await library.locator('#history-rows li').count(), 0);
+    await library.locator('[data-panel=meetings]').click();
+    assert.equal(await library.locator('#history-rows li').count(), 500);
+    await library.locator('#meeting-search').fill('Meeting 499');
+    assert.equal(await library.locator('#history-rows li').count(), 1);
+    await library.close();
+    console.log('PASS defer 500 saved meetings until the library opens and retain search');
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));

@@ -26,6 +26,7 @@ previous_size = log_path.stat().st_size if log_path.is_file() else 0
 launcher = [str(install / "windows/runtime-x64/pythonw.exe"),
             "-X", "utf8", str(install / "windows/Launch.pyw")]
 env = {**os.environ, "SINWA_PORT": str(port)}
+started = time.monotonic()
 with subprocess.Popen(launcher, env=env) as app:
     def read_output():
         while app.poll() is None and not ui_started.is_set():
@@ -33,6 +34,7 @@ with subprocess.Popen(launcher, env=env) as app:
                 with log_path.open("rb") as log:
                     log.seek(previous_size)
                     if b'"POST /api/desktop/state HTTP/1.1" 200' in log.read():
+                        print(f"Time to authenticated desktop UI: {time.monotonic() - started:.3f}s")
                         ui_started.set()
             time.sleep(0.15)
 
@@ -101,7 +103,9 @@ with subprocess.Popen(launcher, env=env) as app:
             result = json.load(response)
         assert isinstance(result["text"], str) and isinstance(result["rows"], list)
         print("PASS installed real Paxa transcription with PYTHONUTF8=0 and original cp1252 failure reproduced")
+        reopened = time.monotonic()
         second = subprocess.run(launcher, env=env, timeout=15)
+        print(f"Repeat start: {time.monotonic() - reopened:.3f}s")
         assert second.returncode == 0 and app.poll() is None, "Second Start must reuse the desktop process"
         assert log_path.is_file()
         print("PASS installed pythonw startup, repeat Start and file logging")

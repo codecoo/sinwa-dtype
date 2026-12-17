@@ -95,6 +95,9 @@ def main():
     profile = QWebEngineProfile("SinwaDtype", app)
     profile.setPersistentStoragePath(directory)
     profile.setCachePath(str(Path(directory) / "cache"))
+    # Only bound the HTTP response cache. IndexedDB audio and preferences
+    # belong to the persistent profile and must remain available offline.
+    profile.setHttpCacheMaximumSize(32 * 1024 * 1024)
 
     class LocalPage(QWebEnginePage):
         def acceptNavigationRequest(self, destination, navigation_type, is_main_frame):
