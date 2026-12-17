@@ -1,6 +1,6 @@
 # Mandarin support
 
-This guide covers the 0.1.21 Preview.
+This guide covers the 0.1.22 Preview.
 
 1. Open **Settings → Speech recognition**, select **Whisper Small**, and follow the installation instructions. Check the files and use **Test transcription** on a short Mandarin clip.
 2. In **Meetings → New note** or **Meetings → Import file**, choose **Mandarin (Whisper Small)**, then record or import audio. **Detect automatically (Whisper Small)** detects the input language, but mixed-language recordings need careful review. Use **Dictation → In-app speech language** to dictate Mandarin with the mic button and receive text after Stop.

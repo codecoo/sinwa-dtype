@@ -62,7 +62,13 @@ async function deleteFirstMeeting(page) {
     await page.locator('#test-asr').click();
     await page.locator('#asr-test-result').waitFor();
     assert.match(await page.locator('#asr-test-result').inputValue(), /Hello/);
+    await page.locator('#asr-engine').selectOption('lomasub');
+    await page.waitForFunction(() => document.querySelector('#asr-readiness').textContent.includes('ggml-lomasub-open-q4_0.bin'));
+    assert.match(await page.locator('#asr-instructions code').first().textContent(), /pywhispercpp==1.5.1/);
+    assert.equal(await page.locator('#apply-asr').isDisabled(), true);
+    assert.equal(await page.locator('#lomasub-help').isVisible(), true);
     await page.locator('#asr-engine').selectOption('openthai');
+    assert.equal(await page.locator('#lomasub-help').isVisible(), false);
     await page.waitForFunction(() => document.querySelector('#asr-readiness').textContent.includes('encoder.int8.onnx'));
     assert.equal(await page.locator('#test-asr').isDisabled(), true);
     assert.equal(await page.locator('#apply-asr').isDisabled(), true);

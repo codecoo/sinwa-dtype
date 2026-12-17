@@ -1,8 +1,8 @@
 const languageButton = document.querySelector('#language-toggle');
 const localized = [...document.querySelectorAll('[data-th]')].map(node => [node, node.textContent]);
-const localizedAttributes = ['alt', 'aria-label'].flatMap(attribute =>
-  [...document.querySelectorAll(attribute === 'alt' ? '[data-th-alt]' : '[data-th-aria]')].map(node => ({
-    node, attribute, english: node.getAttribute(attribute), thai: node.dataset[attribute === 'alt' ? 'thAlt' : 'thAria'],
+const localizedAttributes = ['alt', 'src', 'aria-label'].flatMap(attribute =>
+  [...document.querySelectorAll(attribute === 'src' ? '[data-th-src]' : attribute === 'alt' ? '[data-th-alt]' : '[data-th-aria]')].map(node => ({
+    node, attribute, english: node.getAttribute(attribute), thai: node.dataset[attribute === 'src' ? 'thSrc' : attribute === 'alt' ? 'thAlt' : 'thAria'],
   })));
 let language = 'en';
 

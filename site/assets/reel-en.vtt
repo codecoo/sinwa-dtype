@@ -13,7 +13,7 @@ In Hold to talk mode, press the mic,
 speak, then release to see your text.
 
 00:00:15.000 --> 00:00:19.250
-Start from a Teams or Meet prompt,
+Join Teams or Meet and confirm recording,
 or import audio or video.
 
 00:00:19.250 --> 00:00:23.500
@@ -29,11 +29,11 @@ Find the note in history. Review decisions
 and tasks with a local Ollama model.
 
 00:00:32.000 --> 00:00:35.500
-Paxa int8 is included for Thai and English.
-OpenThai 2.0 and 2.1 are optional.
+Optional Lomasub-open Q4 (103 MB) runs on CPU.
+Paxa is included for Thai and English.
 
 00:00:35.500 --> 00:00:39.000
-Optional models include Gemma 4 LiteRT
+Other options include OpenThai, Gemma
 and Whisper Small for Mandarin.
 
 00:00:39.000 --> 00:00:45.000

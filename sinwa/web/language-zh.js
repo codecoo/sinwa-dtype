@@ -1,4 +1,7 @@
 export const simplifiedChinese = {
+  "Save ggml-lomasub-open-q4_0.bin (103 MB) in the model folder. Sinwa checks its SHA-256 before use.": "将 ggml-lomasub-open-q4_0.bin (103 MB) 保存到 model 文件夹。使用前会验证 SHA-256。",
+  "Thai files and meetings · Offline CPU · Segment times only": "泰语文件和会议 · CPU 离线运行 · 仅提供分段时间",
+  "Lomasub-open file verification failed. Download the Q4 model again.": "Lomasub-open 文件校验失败。请重新下载 Q4 模型。",
   "System and runtime": "系统与运行环境",
   "Last audio processing": "上次音频处理",
   "The provider is temporarily unavailable. Retry with the same model later.": "服务暂时不可用，请稍后用同一模型重试。",

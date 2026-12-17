@@ -19,7 +19,7 @@ from .server import Handler, SinwaServer
 class MacHandler(Handler):
     platform = "macos"
     speaker_labels = machine() == "arm64"
-    asr_installation = {"python": sys.executable, "unavailable": [] if speaker_labels else ["gemma"]}
+    asr_installation = {"python": sys.executable, "unavailable": [] if speaker_labels else ["gemma", "lomasub"]}
 
 
 def check_setup(support, *, deep=False):

@@ -1,6 +1,8 @@
 """Opt-in local file ASR engines. Runtime packages and weights are user-installed."""
 
 from contextlib import contextmanager
+from functools import lru_cache
+import hashlib
 from importlib import import_module
 import os
 from pathlib import Path
@@ -11,7 +13,11 @@ import tempfile
 from .models import MODEL_FILES, bundled_model
 from .transcript import token_separator
 
+LOMASUB_MODEL = "model/ggml-lomasub-open-q4_0.bin"
+LOMASUB_SHA256 = "1f49ca324ccb0cd37fbcee1d3a14f84e77c66bcea3199165d8bf8d8e8a95a4dc"
+
 ADDONS = {
+    "lomasub": ("pywhispercpp", (LOMASUB_MODEL,)),
     "whisper": ("faster_whisper", ("model/model.bin", "model/config.json", "model/tokenizer.json", "model/vocabulary.txt")),
     "openthai": ("onnxruntime", ("engine.py", "model/encoder.int8.onnx", "model/encoder.int8.onnx.data",
                                "model/decoder_joint.onnx", "model/tokens.txt")),
@@ -22,7 +28,7 @@ ADDONS = {
 }
 ENGINES = ("paxa", *ADDONS)
 WHISPER_LANGUAGES = ("th", "en", "zh", "ja", "ko", "vi", "id", "fr", "de", "es")
-ASR_LANGUAGES = {"whisper": WHISPER_LANGUAGES, "openthai21": ("th", "en")}
+ASR_LANGUAGES = {"lomasub": ("th",), "whisper": WHISPER_LANGUAGES, "openthai21": ("th", "en")}
 
 
 def addon_root():
@@ -33,6 +39,15 @@ def addon_root():
     return Path.home() / ".local" / "share" / "sinwa-dtype" / "asr"
 
 
+@lru_cache(maxsize=4)
+def _valid_lomasub(path, size, mtime_ns):
+    # Recheck replaced files without hashing 103 MB every time Settings opens.
+    if size != 102627514:
+        return False
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest() == LOMASUB_SHA256
+
+
 def status(engine):
     if engine not in ADDONS:
         raise ValueError("Unknown speech recognition engine.")
@@ -40,6 +55,15 @@ def status(engine):
     package, model_files = ADDONS[engine]
     files = [*model_files, f"packages/{package}/__init__.py"]
     missing = [name for name in files if not (root / name).is_file()]
+    if engine == "lomasub" and LOMASUB_MODEL not in missing:
+        path = root / LOMASUB_MODEL
+        try:
+            info = path.stat()
+            valid = _valid_lomasub(path, info.st_size, info.st_mtime_ns)
+        except OSError:
+            valid = False
+        if not valid:
+            return {"folder": str(root), "ready": False, "missing": missing, "invalid": True}
     return {"folder": str(root), "ready": not missing, "missing": missing}
 
 
@@ -58,7 +82,7 @@ def fingerprint(engine, speakers=False):
 @contextmanager
 def decoder(root, engine):
     packages = str(root / "packages")
-    if engine == "openthai21":
+    if engine in ("openthai21", "lomasub"):
         # Match the NumPy already used by the bundled SciPy and PyTorch.
         import_module("numpy")
     sys.path.insert(0, packages)
@@ -81,6 +105,14 @@ def decoder(root, engine):
                 model_dir, use_safetensors=True, **local,
             )
             yield model, processor
+        elif engine == "lomasub":
+            from pywhispercpp.model import Model
+
+            # The Thai checkpoint was trained without timestamp tokens or prompt carry-over.
+            yield Model(str(root / LOMASUB_MODEL), language="th", no_context=True,
+                        no_timestamps=True, n_max_text_ctx=0, n_threads=min(4, os.cpu_count() or 1),
+                        print_progress=False, print_realtime=False, context_params={"use_gpu": False},
+                        redirect_whispercpp_logs_to=None)
         elif engine == "gemma":
             import litert_lm
 
@@ -133,7 +165,9 @@ def segment_transcript(engine, model, source, turns, language=None):
             audio = read(start, end - start)
             if not audio.size or abs(audio).max() < 0.0001:
                 continue
-            if engine == "openthai":
+            if engine == "lomasub":
+                text = "".join(part.text for part in model.transcribe(audio))
+            elif engine == "openthai":
                 text = model.transcribe(audio, lang="th-mix")["text"]
             elif engine == "openthai21":
                 import torch
@@ -180,7 +214,7 @@ def transcribe_file(engine, source, turns, progress, language=None):
             words = [{"start": word.start, "end": word.end, "text": word.word.strip()}
                      for segment in segments for word in segment.words or [] if word.word.strip()]
         else:
-            if engine == "openthai21":
+            if engine in ("openthai21", "lomasub"):
                 detected_language = language or "th"
             words = list(segment_transcript(engine, model, source, turns, detected_language))
     tokens = [word["text"] for word in words]

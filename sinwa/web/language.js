@@ -1,6 +1,9 @@
 import { simplifiedChinese } from './language-zh.js';
 
 const thai = {
+  "Save ggml-lomasub-open-q4_0.bin (103 MB) in the model folder. Sinwa checks its SHA-256 before use.": "บันทึก ggml-lomasub-open-q4_0.bin (103 MB) ในโฟลเดอร์ model แอปจะตรวจ SHA-256 ก่อนใช้งาน",
+  "Thai files and meetings · Offline CPU · Segment times only": "ไฟล์และการประชุมภาษาไทย · ใช้ CPU แบบออฟไลน์ · เวลาแสดงเป็นช่วงเสียง",
+  "Lomasub-open file verification failed. Download the Q4 model again.": "ตรวจสอบไฟล์ Lomasub-open ไม่ผ่าน กรุณาดาวน์โหลดโมเดล Q4 อีกครั้ง",
   "System and runtime": "ระบบและเวอร์ชัน Python",
   "Last audio processing": "เวลาประมวลผลเสียงล่าสุด",
   "The provider is temporarily unavailable. Retry with the same model later.": "ผู้ให้บริการไม่พร้อมชั่วคราว ลองใช้โมเดลเดิมอีกครั้งภายหลัง",

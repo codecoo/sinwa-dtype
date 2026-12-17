@@ -1289,6 +1289,11 @@ $('use-asr-cache').onchange = () => {
 };
 $('clear-asr-cache').onclick = () => updateCacheStats(true);
 const asrInstall = {
+  lomasub: {
+    packages: 'pywhispercpp==1.5.1',
+    files: 'https://huggingface.co/lomasub/lomasub-open/resolve/a72b343410d960b3cc9698b517345ccd0eefc13c/ggml-lomasub-open-q4_0.bin',
+    detail: 'Save ggml-lomasub-open-q4_0.bin (103 MB) in the model folder. Sinwa checks its SHA-256 before use.',
+  },
   whisper: {
     packages: 'faster-whisper',
     files: 'https://huggingface.co/Systran/faster-whisper-small/tree/main',
@@ -1317,6 +1322,7 @@ async function showAsrSettings() {
   const request = ++asrSettingsRequest;
   const engine = asrEngine.value;
   $('asr-language-settings').hidden = engine !== 'whisper';
+  $('lomasub-help').hidden = engine !== 'lomasub';
   $('openthai21-language-settings').hidden = engine !== 'openthai21';
   const guide = $('asr-guide');
   guide.hidden = engine === 'paxa';
@@ -1334,7 +1340,7 @@ async function showAsrSettings() {
   try {
     const [{platform, asrInstallation}, addons] = await Promise.all([session, api('/api/asr/addons')]);
     if (request !== asrSettingsRequest) return;
-    const {folder, ready, missing} = addons[engine];
+    const {folder, ready, missing, invalid} = addons[engine];
     const steps = asrInstall[engine];
     const list = $('asr-instructions');
     const first = document.createElement('li');
@@ -1350,7 +1356,7 @@ async function showAsrSettings() {
       first.textContent = tr("With Python 3.12 x64 installed, run this in PowerShell.");
       const quoted = path => "'" + path.replaceAll("'", "''") + "'";
       command.textContent = "New-Item -ItemType Directory -Force " + quoted(folder + '/model') +
-        "\npy -3.12 -m pip install --target " + quoted(folder + '/packages') + " " + steps.packages;
+        "\npy -3.12 -m pip install " + (engine === 'lomasub' ? '--only-binary=:all: ' : '') + "--target " + quoted(folder + '/packages') + " " + steps.packages;
     }
     first.append(command);
     const files = document.createElement('li');
@@ -1378,7 +1384,8 @@ async function showAsrSettings() {
       list.append(runner);
     }
     guide.open = !ready;
-    setText('asr-readiness', ready ? tr("Files found. Test with a short audio file.") :
+    setText('asr-readiness', invalid ? tr('Lomasub-open file verification failed. Download the Q4 model again.') :
+      ready ? tr("Files found. Test with a short audio file.") :
       tr("Missing files") + ' — ' + missing.join(', '));
     $('test-asr').disabled = !ready;
     $('apply-asr').disabled = !ready || engine === activeAsrEngine;
