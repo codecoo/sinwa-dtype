@@ -1,0 +1,73 @@
+name: Stage verified Windows preview draft
+on:
+  push:
+    branches: [automation/stage-v0.1.22-preview.1]
+    paths: [.github/workflows/stage-windows-draft.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TESTED_RUN: '50016163844'
+      TESTED_SHA: 88e335451e01eada669e23e7a9322e81ea593cbc
+      RELEASE_TAG: v0.1.22-preview.1
+    steps:
+      - name: Confirm the successful build and exact source
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run view "$TESTED_RUN" --json conclusion,headSha,headBranch,workflowName |
+            jq -e --arg sha "$TESTED_SHA" '
+              .conclusion == "success" and .headSha == $sha
+              and .headBranch == "codex/0.1.22-preview" and .workflowName == "Windows preview"'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SinwaDtype-windows-x64
+          path: dist
+          github-token: ${{ github.token }}
+          run-id: '50016163844'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SinwaDtype-windows-build-evidence
+          path: evidence
+          github-token: ${{ github.token }}
+          run-id: '50016163844'
+      - name: Verify the installer and create the test draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          installer=SinwaDtype-0.1.22-windows-x64-offline-setup.exe
+          test -s "dist/$installer"
+          test "$(head -c 2 "dist/$installer")" = MZ
+          jq -e '.packages | length > 0 and all(.[]; has("advisories") and (.advisories | length == 0))' \
+            evidence/windows/runtime-x64/PYPI-ADVISORY-REPORT.json >/dev/null
+          tr -d '\r' < evidence/dist/SHA256SUMS.txt > dist/SHA256SUMS.txt
+          test "$(wc -l < dist/SHA256SUMS.txt)" -eq 1
+          read -r hash filename < dist/SHA256SUMS.txt
+          [[ "$hash" =~ ^[a-f0-9]{64}$ && "$filename" == "$installer" ]]
+          (cd dist && sha256sum --strict --check SHA256SUMS.txt)
+          cat > release-notes.md <<'NOTES'
+          ## Sinwa Dtype for Windows x64
+
+          **Offline Thai transcription with Lomasub-open Q4**
+
+          Choose the optional 103 MB CPU model for files and meetings in Settings → Speech recognition. Paxa remains the default. Segment times come from audio windows and speaker changes. This preview also reduces redundant runtime files and improves Windows meeting detection.
+
+          **ถอดเสียงไทยด้วย Lomasub-open Q4**
+
+          เพิ่มโมเดล 103 MB สำหรับไฟล์และเสียงประชุมได้ที่ตั้งค่า → การถอดเสียง โดย Paxa ยังเป็นค่าเริ่มต้น
+
+          [Thai walkthrough](https://codecoo.github.io/sinwa-dtype/#video) · [คู่มือ / Guide](https://codecoo.github.io/sinwa-dtype/guide.html#lomasub) · [Release checks](https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/docs/RELEASE_VERIFICATION.md)
+
+          The offline setup targets Windows 10 version 1809 or later and Windows 11 x64. It includes Python 3.12, FFmpeg, Paxa PoopeyASR int8, and pyannote Community-1. Check the installer with SHA256SUMS.txt before installing.
+
+          [Verified Windows build](https://github.com/codecoo/sinwa-dtype/actions/runs/50016163844)
+          NOTES
+          gh release create "$RELEASE_TAG" "dist/$installer#Windows x64 offline setup" dist/SHA256SUMS.txt \
+            --draft --prerelease --target "$TESTED_SHA" --title "Sinwa Dtype 0.1.22 Preview" --notes-file release-notes.md
+          gh release view "$RELEASE_TAG" --json url,isDraft,targetCommitish,assets
