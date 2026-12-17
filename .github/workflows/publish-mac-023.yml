@@ -13,7 +13,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: v0.1.23-preview.1
-      SOURCE: 347a84ca5189d1b8e26a0323ba6fe73625e25039
+      SOURCE: 1f93c6e25cba744ac379f959fc6421f503c764c1
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,10 +21,13 @@ jobs:
       - name: Confirm native builds and publish the online Mac installer
         run: |
           set -euo pipefail
-          for run in 50181020867 50181021016; do
-            test "$(gh run view "$run" --json headSha --jq .headSha)" = "$SOURCE"
-            gh run watch "$run" --interval 30 --exit-status
-          done
+          mac_run=50182709267
+          test "$(gh run view "$mac_run" --json headSha --jq .headSha)" = "$SOURCE"
+          gh run watch "$mac_run" --interval 30 --exit-status
+          gh run watch 50181021016 --interval 30 --exit-status
+          windows_source=$(gh run view 50181021016 --json headSha --jq .headSha)
+          git fetch --no-tags origin "$windows_source"
+          git diff --exit-code "$windows_source" "$SOURCE" -- sinwa windows requirements.txt requirements-meetings.txt requirements-windows.txt
           test "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)" = "$SOURCE"
           git archive --format=zip --prefix=SinwaDtype-0.1.23/ -o SinwaDtype-0.1.23-macOS.zip HEAD sinwa macos LICENSE THIRD_PARTY_NOTICES.md 'requirements*.txt'
           unzip -tq SinwaDtype-0.1.23-macOS.zip
