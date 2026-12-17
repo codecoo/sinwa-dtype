@@ -33,7 +33,7 @@ jobs:
             $env:HF_HUB_OFFLINE = '1'
             ffmpeg -loglevel error -f lavfi -i 'sine=frequency=440:duration=1' -ac 1 -ar 16000 smoke.wav
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            & $Python -c 'import sinwa.qt_view; from sinwa import __version__; from sinwa.models import bundled_model; from sinwa.worker import asr_model,speaker_model; assert __version__=="0.1.23"; assert all(bundled_model(x) for x in ("paxa","community-1")); assert "words" in asr_model().transcribe("smoke.wav"); assert speaker_model()'
+            & $Python -X utf8 -c 'import sinwa.qt_view; from sinwa import __version__; from sinwa.models import bundled_model; from sinwa.worker import asr_model,speaker_model; assert __version__=="0.1.23"; assert all(bundled_model(x) for x in ("paxa","community-1")); assert "words" in asr_model().transcribe("smoke.wav"); assert speaker_model()'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } finally {
             Pop-Location
