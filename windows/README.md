@@ -1,6 +1,6 @@
 # Sinwa Dtype 0.1.17 · Windows Preview
 
-[คู่มือรุ่นทดสอบ 0.1.21 และการบันทึกประชุม](https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.21-preview/windows/README.md) · [Video](https://codecoo.github.io/sinwa-dtype/#video)
+[คู่มือรุ่นทดสอบ 0.1.22 และโมเดล Lomasub-open](https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/windows/README.md) · [Video](https://codecoo.github.io/sinwa-dtype/#video)
 
 Windows 10 รุ่น 1809 (build 17763) ขึ้นไปหรือ Windows 11 แบบ 64-bit รุ่นนี้ติดตั้งเฉพาะแอปเดสก์ท็อป
 

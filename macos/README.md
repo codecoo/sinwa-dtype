@@ -1,6 +1,6 @@
 # Sinwa Dtype 0.1.17 · macOS Preview
 
-[0.1.21 testing guide and meeting notes](https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.21-preview/macos/README.md) · [Video](https://codecoo.github.io/sinwa-dtype/#video)
+[0.1.22 testing guide and Lomasub-open](https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/macos/README.md) · [Video](https://codecoo.github.io/sinwa-dtype/#video)
 
 The desktop preview supports macOS 14 Sonoma or later. Both Apple Silicon and Intel use Paxa PoopeyASR int8 for dictation and file transcription. Apple Silicon also includes pyannote Community-1 for automatic speaker identification.
 

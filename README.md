@@ -6,15 +6,15 @@
 
 [Product website](https://codecoo.github.io/sinwa-dtype/) · [Windows downloads](https://github.com/codecoo/sinwa-dtype/releases) · [macOS install](macos/README.md) · [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html) · [Report an issue](https://github.com/codecoo/sinwa-dtype/issues)
 
-## Try 0.1.21 Preview
+## Try 0.1.22 Preview
 
-**From a call to a searchable note.** Start from a Teams or Google Meet prompt, choose microphone and shared audio or Windows output, and add screen video if needed. With automatic history enabled, Sinwa creates a note as soon as you stop. Check speakers and source quotes, edit the summary, flag the note and find it again later.
+**Transcribe Thai meetings offline with Lomasub-open Q4.** Add the 103 MB model on Windows x64 or Apple Silicon. Paxa remains the default. Review speaker labels, jump to an audio segment and turn the transcript into notes.
 
-**จบประชุม เปิดโน้ตต่อได้ทันที** เลือกบันทึกเสียงหรือนำเข้าไฟล์ แก้ชื่อผู้พูด ค้นประวัติ และตรวจงานที่ต้องทำจากสรุปในโน้ตเดียวกัน
+**ถอดเสียงประชุมภาษาไทยบนเครื่อง** เลือก Lomasub-open ในการตั้งค่า ติดตั้งส่วนเสริมแล้วทดสอบไฟล์สั้น ๆ ก่อนเริ่มประชุม [วิธีติดตั้งภาษาไทย](https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/docs/LOMASUB.md#thai)
 
-[Watch the 56-second Thai demo](https://codecoo.github.io/sinwa-dtype/#video) · [Test installer and SHA-256](https://codecoo.github.io/sinwa-dtype/#download) · [0.1.21 source, models and setup](https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.21-preview) · [Guide](https://codecoo.github.io/sinwa-dtype/guide.html#meetings)
+[Watch the 56-second Thai demo](https://codecoo.github.io/sinwa-dtype/#video) · [Test installer and SHA-256](https://codecoo.github.io/sinwa-dtype/#download) · [0.1.22 source and model list](https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.22-preview) · [Guide](https://codecoo.github.io/sinwa-dtype/guide.html#lomasub)
 
-[![Sinwa 0.1.21 meeting library](https://codecoo.github.io/sinwa-dtype/assets/app-meetings.webp)](https://codecoo.github.io/sinwa-dtype/#video)
+[![Sinwa 0.1.22 active Thai transcription model](https://codecoo.github.io/sinwa-dtype/assets/lomasub-en.webp)](https://codecoo.github.io/sinwa-dtype/guide.html#lomasub)
 
 ## 0.1.17 Preview
 
@@ -45,6 +45,7 @@ Sinwa uses separate models for speech recognition, speaker identification, and t
 | **Paxa PoopeyASR 50M int8** | **Bundled default for Thai and English speech recognition.** Used by Dictation, live captions when enabled, and file and meeting transcription until you select an add-on. | CC BY-SA 4.0. [Model card](https://huggingface.co/paxalabs/paxa-poopeyasr-50m) |
 | **pyannote Community-1** | **Bundled speaker identification** for meetings on Windows x64 and Apple Silicon. It assigns speaker labels. Intel Macs support editing speaker labels manually. | CC BY 4.0. [Model card](https://huggingface.co/pyannote/speaker-diarization-community-1) |
 | **Whisper Small** | Optional multilingual file and meeting transcription through Faster-Whisper/CTranslate2. Detect the language automatically or select Thai, English, or another supported input language. | MIT for the converted checkpoint. [Model card](https://huggingface.co/Systran/faster-whisper-small) |
+| **[Lomasub-open Q4](https://lomasub.ai/open)** | Optional in [0.1.22 Preview](https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/docs/LOMASUB.md) on Windows x64 and Apple Silicon. Local Thai file and meeting transcription with segment times. | Apache-2.0 model, 103 MB plus runtime. |
 | **OpenThai 2.0 ASR Streaming ONNX int8** | Optional on-device Thai and mixed Thai–English file and meeting transcription. Requires the expected ONNX assets and a compatible `engine.py` runner that you have permission to use. | OpenMDW 1.1 for the weights. The runner has separate terms. [Model card](https://huggingface.co/iapp/OpenThai2.0-ASR-Streaming-ONNX) |
 | **OpenThai 2.1 ASR Offline** | Optional on-device file and meeting transcription from 0.1.17 Preview. Thai is the default input language. You can select English in Settings. Downloads about 3.24 GB of weights and runs through Transformers on CPU. | OpenThai Community License 1.1. The weights are installed separately. [Setup guide](docs/OPENTHAI_21.md) · [Model card](https://huggingface.co/iapp/OpenThai2.1-ASR-Offline-20261212) |
 | **Gemma 4 E2B LiteRT** | Optional file and meeting transcription through LiteRT-LM. Available on Windows x64 and Apple Silicon. | Apache-2.0 for this LiteRT artifact. [Model card](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm) |
