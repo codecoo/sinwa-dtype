@@ -30,11 +30,13 @@ On Windows, Meetings warns when the system track is silent and lets you save the
 
 **Downloads.** [Windows x64 installer ZIP](https://github.com/codecoo/sinwa-dtype/releases/download/v0.1.24-preview.1/SinwaDtype-0.1.24-Windows-x64-online.zip) · [Mac installer ZIP](https://github.com/codecoo/sinwa-dtype/releases/download/v0.1.24-preview.1/SinwaDtype-0.1.24-macOS.zip) · [Release notes and checksums](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.24-preview.1).
 
+Maintainers publish both platforms through the [desktop preview workflow](docs/DESKTOP_RELEASE.md). It verifies release notes, README links and website links before packaging and publishes the matching website after native checks.
+
 ## Get started
 
 | Platform | Installation | What to expect |
 |---|---|---|
-| Windows x64 | [Windows guide](windows/README.md) | Windows 10 1809 or later, or Windows 11. The offline setup includes Python, FFmpeg, Paxa int8, and pyannote. |
+| Windows x64 | [Windows guide](windows/README.md) | Windows 10 1809 or later, or Windows 11. The online ZIP uses installed Python 3.12 x64 and FFmpeg, then downloads Paxa int8 and pyannote. |
 | Mac | [macOS guide](macos/README.md) | macOS 14 or later. Install Python 3.12 first on Apple Silicon. The Intel source installer provisions its own Python. Automatic speaker identification is available on Apple Silicon. |
 
 ## Everyday workflows

@@ -1,6 +1,7 @@
 name: macOS desktop preview
 on:
   push:
+    branches-ignore: ['release/v*-preview.*']
     paths:
       - 'macos/**'
       - 'sinwa/**'

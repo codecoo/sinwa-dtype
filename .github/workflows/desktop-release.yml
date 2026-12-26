@@ -109,13 +109,19 @@ jobs:
         run: |
           set -euo pipefail
           (cd dist; sha256sum --strict -c SHA256SUMS-macOS.txt SHA256SUMS-Windows-online.txt)
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            test "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
-          else
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease \
-              --title "Sinwa DType $VERSION Preview" --notes-file docs/RELEASE_NOTES.md dist/*
+              --title "Sinwa DType $VERSION Preview" --notes-file docs/RELEASE_NOTES.md
+          fi
+          test "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]; then
+            gh release upload "$TAG" dist/* --clobber
             gh release edit "$TAG" --draft=false --prerelease
           fi
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[] | select(.state == "uploaded") | .name')
+          for file in dist/*; do
+            grep -Fxq "${file##*/}" <<< "$assets"
+          done
       - name: Publish the matching website
         shell: bash
         run: |
