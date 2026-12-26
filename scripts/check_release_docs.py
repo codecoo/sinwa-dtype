@@ -1,11 +1,12 @@
 """Check that the release documentation matches the installer version."""
 
+import argparse
 import plistlib
 import re
 from pathlib import Path
 
 
-def release_errors(root):
+def release_errors(root, tag=None):
     installer = (root / "windows/SinwaDtype.iss").read_text(encoding="utf-8-sig")
     match = re.search(r'^#define\s+AppVersion\s+"(\d+\.\d+\.\d+)"\s*$', installer, re.M)
     if not match:
@@ -45,10 +46,10 @@ def release_errors(root):
 
     site = root / "site"
     home = (site / "index.html").read_text(encoding="utf-8") if (site / "index.html").is_file() else ""
-    demo = f"assets/sinwa-{version}-th.mp4"
+    demo = "assets/sinwa-demo-th.mp4"
     if f'src="{demo}"' not in home or f'href="{demo}"' not in home:
         errors.append(f"Use {demo} for both playback and download on the home page.")
-    if f'poster="assets/reel-{version}.jpg"' not in home:
+    if 'poster="assets/reel.jpg"' not in home:
         errors.append(f"Update the demo poster for {version}.")
     for name in ("index.html", "guide.html", "about.html"):
         path = site / name
@@ -64,11 +65,26 @@ def release_errors(root):
     readme = root / "README.md"
     if readme.is_file() and demo not in readme.read_text(encoding="utf-8"):
         errors.append(f"Update the README video link to {demo}.")
+    if tag is not None:
+        if not re.fullmatch(rf"v{re.escape(version)}-preview[.][1-9][0-9]*", tag):
+            errors.append(f"Preview tag {tag} does not match installer version {version}.")
+        base = f"https://github.com/codecoo/sinwa-dtype/releases/download/{tag}/"
+        for path in ("README.md", "site/index.html"):
+            content = (root / path).read_text(encoding="utf-8")
+            for asset in (f"SinwaDtype-{version}-macOS.zip", f"SinwaDtype-{version}-Windows-x64-online.zip"):
+                if base + asset not in content:
+                    errors.append(f"{path} must link to {asset} for {tag}.")
+        notes = root / "docs/RELEASE_NOTES.md"
+        if not notes.is_file() or notes.read_text(encoding="utf-8").splitlines()[0:1] != [f"## {version} Preview"]:
+            errors.append(f"docs/RELEASE_NOTES.md must describe {version} Preview.")
     return errors
 
 
 if __name__ == "__main__":
-    problems = release_errors(Path(__file__).resolve().parents[1])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tag")
+    args = parser.parse_args()
+    problems = release_errors(Path(__file__).resolve().parents[1], args.tag)
     if problems:
         raise SystemExit("\n".join(problems))
     print("Installer, README, platform guides, release notes, website versions, and demo assets match.")

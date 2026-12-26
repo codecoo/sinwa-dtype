@@ -8,7 +8,9 @@
 
 ![Sinwa Dtype Dictation welcome screen showing the shortcut and word count](site/assets/app-welcome.webp)
 
-## 0.1.23 Preview
+## 0.1.24 Preview
+
+The app can stop recording when the tracked call is confirmed to have ended. Meeting history clears the New badge when a note is opened or marked read. Cancelling a transcription keeps the recorded audio available for retry.
 
 **A smaller Thai speech model for local transcription.** [Lomasub-open Q4](docs/LOMASUB.md) runs on CPU for files and meetings. Download its 103 MB weights separately on Windows x64 or Apple Silicon. Paxa remains the bundled default.
 
@@ -18,7 +20,7 @@
 
 **From meeting to searchable notes.** Start from a Teams or Google Meet prompt, record a new note, or import audio and video. Choose a recording source, check who said what, and edit a summary alongside your own notes. With automatic history on, a note appears when recording stops, even if transcription later needs a retry.
 
-[Watch the 56-second Thai demo](https://codecoo.github.io/sinwa-dtype/#video) · [Meeting guide](https://codecoo.github.io/sinwa-dtype/guide.html#meetings) · [Download the Reel](https://codecoo.github.io/sinwa-dtype/assets/sinwa-0.1.23-th.mp4)
+[Watch the 56-second Thai demo](https://codecoo.github.io/sinwa-dtype/#video) · [Meeting guide](https://codecoo.github.io/sinwa-dtype/guide.html#meetings) · [Download the Reel](https://codecoo.github.io/sinwa-dtype/assets/sinwa-demo-th.mp4)
 
 ![Sinwa meeting library with New note, Import file and searchable history](site/assets/app-meetings.webp)
 
@@ -26,7 +28,7 @@
 
 On Windows, Meetings warns when the system track is silent and lets you save the microphone and system tracks separately after a successful mix. The Intel Mac source installer provisions Python 3.12 and PyTorch 2.15.0. [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html) · [Preview test results](docs/RELEASE_VERIFICATION.md)
 
-**Downloads.** [Mac installer ZIP](https://github.com/codecoo/sinwa-dtype/releases/download/v0.1.23-preview.1/SinwaDtype-0.1.23-macOS.zip) · [Windows build and SHA-256](https://github.com/codecoo/sinwa-dtype/actions/workflows/windows-preview.yml?query=branch%3Acodex%2F0.1.23-preview) · [Release notes](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.23-preview.1).
+**Downloads.** [Windows x64 installer ZIP](https://github.com/codecoo/sinwa-dtype/releases/download/v0.1.24-preview.1/SinwaDtype-0.1.24-Windows-x64-online.zip) · [Mac installer ZIP](https://github.com/codecoo/sinwa-dtype/releases/download/v0.1.24-preview.1/SinwaDtype-0.1.24-macOS.zip) · [Release notes and checksums](https://github.com/codecoo/sinwa-dtype/releases/tag/v0.1.24-preview.1).
 
 ## Get started
 
@@ -52,9 +54,11 @@ Meeting translation and summaries support **简体中文 (Simplified)** and **�
 
 Open **Meetings → New note** to record and write, or **Import file** to transcribe audio or video. With automatic history enabled, stopping a recording creates its note before transcription starts. A failed recording job can be retried from history when its recovery audio is available. Open a note to edit the transcript, rename speakers or revise the summary. Search and flag notes from the library.
 
+**Stop recording when the meeting ends** is on by default under **Settings → Meeting recording** and works independently of automatic start. It follows the call associated with the recording. Windows can confirm an end when the call returns to a lobby or its window closes. The paired Google Meet extension confirms a return to the lobby or a closed tab. A missing signal, an ambiguous call, or a macOS window title alone leaves the recording running. The recording limit and manual stop still apply.
+
 In **New note → Recording sources**, select one additional audio source at a time. Shared audio captures the chosen tab or screen when the picker supplies audio. Windows output captures **all apps** on the default output device. Screen video is independent. If the picker has no audio, choose Windows output explicitly or clear shared audio to use just the microphone. Screen sharing requires a manual start and a selection in the app window.
 
-**Other changes in 0.1.23 Preview**
+**Other changes in 0.1.24 Preview**
 
 - Windows staging omits the CPython installer, debug copies of Qt WebEngine resources and selected upstream test scripts. Offline Paxa, speaker identification, WebView2 and the Qt fallback remain bundled or available as before. [Windows storage and uninstall guide](windows/README.md) · [Read-only storage report](windows/Measure-Storage.ps1)
 - The home screen defers meeting history until Meetings opens. A second Windows launch checks for a running app before initializing audio. macOS keeps deep native import checks in the installer and the `--check` command.

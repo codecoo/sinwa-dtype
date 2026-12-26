@@ -102,10 +102,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def allowed_command(self):
         origin = self.headers.get("Origin")
+        token = self.headers.get("X-Sinwa-Token", "")
         return (
             self.allowed_host()
             and origin in (None, f"http://127.0.0.1:{self.server.server_port}")
-            and secrets.compare_digest(self.headers.get("X-Sinwa-Token", ""), TOKEN)
+            and token.isascii()
+            and secrets.compare_digest(token, TOKEN)
         )
 
     def respond(self, status, data, content_type="application/json", *, etag=None, cors_origin=None):
@@ -334,7 +336,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(data, dict):
                     raise ValueError("Invalid meeting request.")
                 if path.endswith("/observe"):
-                    return self.respond(200, observer.state(data.get("enabled") is True, MEET_LINK.meetings()))
+                    state = observer.state(data.get("enabled") is True, MEET_LINK.meetings())
+                    return self.respond(200, {**state, "endedMeetings": MEET_LINK.ended_ids()})
                 key = data.get("id")
                 if not isinstance(key, str) or len(key) > 160:
                     raise ValueError("Invalid meeting window.")
@@ -344,7 +347,7 @@ class Handler(BaseHTTPRequestHandler):
                 observer.prompt(key, language)
                 return self.respond(200, {})
             if path == "/api/meet/status":
-                return self.respond(200, {"meetings": MEET_LINK.meetings()})
+                return self.respond(200, {"meetings": MEET_LINK.meetings(), "endedMeetings": MEET_LINK.ended_ids()})
             if path == "/api/meet/pair":
                 return self.respond(200, {"url": f"http://127.0.0.1:{self.server.server_port}",
                                           "token": MEET_LINK.pair()})

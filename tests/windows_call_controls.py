@@ -66,8 +66,11 @@ try:
             assert observe(probe, label) == []
             first, = observe(probe, label)
             assert observe(probe, "Settings") == [first]
+            assert observe(probe, "Settings") == []
+            assert not probe.recent_ends.ids()
             assert observe(probe, label) == [first]
             assert observe(probe, "Rejoin") == []
+            assert probe.recent_ends.ids() == [first["id"]]
             assert observe(probe, label) == []
             second, = observe(probe, label)
             assert first["id"] != second["id"]

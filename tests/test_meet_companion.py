@@ -29,6 +29,26 @@ class MeetCompanionTests(unittest.TestCase):
         companion.pair()
         self.assertFalse(companion.accept(EXTENSION, token, {"tab": 2, "joined": True}))
 
+    def test_only_explicit_end_signals_survive_polling(self):
+        companion = MeetCompanion()
+        token = companion.pair()
+        with patch("time.monotonic", return_value=1) as clock:
+            for tab in (1, 2, 3):
+                companion.accept(EXTENSION, token, {"tab": tab, "joined": True})
+            first, second, third = [item["id"] for item in companion.meetings()]
+            companion.accept(EXTENSION, token, {"tab": 1, "joined": False, "ended": True})
+            companion.accept(EXTENSION, token, {"tab": 2, "joined": False})
+            self.assertEqual(companion.ended_ids(), [first])
+            companion.accept(EXTENSION, token, {"tab": 1, "joined": True})
+            self.assertNotIn(first, [item["id"] for item in companion.meetings()])
+            clock.return_value = 90
+            self.assertFalse(companion.meetings())
+            self.assertEqual(companion.ended_ids(), [first])
+            self.assertNotIn(second, companion.ended_ids())
+            self.assertNotIn(third, companion.ended_ids())
+            clock.return_value = 125
+            self.assertFalse(companion.ended_ids())
+
     def test_http_link_cannot_access_main_api_or_be_paired_by_other_origins(self):
         with ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) as http:
             thread = threading.Thread(target=http.serve_forever)
@@ -40,6 +60,11 @@ class MeetCompanionTests(unittest.TestCase):
                 return urlopen(request, timeout=3)
 
             try:
+                for endpoint in ("/api/progress/test", "/api/cancel/test", "/api/asr/cache/clear"):
+                    with self.assertRaises(HTTPError) as invalid_token:
+                        post(endpoint, {"X-Sinwa-Token": "é"})
+                    self.assertEqual(invalid_token.exception.code, 403)
+                    self.assertEqual(invalid_token.exception.headers["Cache-Control"], "no-store")
                 with post("/api/meet/pair", {"X-Sinwa-Token": server.TOKEN}) as response:
                     pairing = json.load(response)
                 with post("/api/meet/heartbeat", {"Origin": EXTENSION, "Access-Control-Request-Method": "POST"},

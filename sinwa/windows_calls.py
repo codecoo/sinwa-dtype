@@ -6,7 +6,7 @@ import re
 import threading
 import time
 
-from .meeting_detection import MeetingWindows, windows_meetings
+from .meeting_detection import MeetingWindows, RecentMeetingEnds, windows_meetings
 
 
 def leave_button(app, name, identifier):
@@ -65,9 +65,18 @@ def call_state(handle, app):
         return None
 
 
+def window_exists(key):
+    from ctypes import windll, wintypes
+    check = windll.user32.IsWindow
+    check.argtypes = [wintypes.HWND]
+    check.restype = wintypes.BOOL
+    return bool(check(int(key.split(":")[0])))
+
+
 class WindowsCallProbe:
     def __init__(self):
         self.tracker = MeetingWindows(session_ids=True, leave_after=2)
+        self.recent_ends = RecentMeetingEnds()
         self.pending = None
         self.current = []
         self.updated = 0
@@ -82,14 +91,22 @@ class WindowsCallProbe:
                         self.result[key] = app
                     elif state is False:
                         self.ended.add(key)
+                # A hidden/minimized window or a failed probe may recover. A
+                # destroyed HWND or an explicit lobby is evidence of an end.
+                for key in self.tracker.sessions.keys() - hints.keys():
+                    if not window_exists(key):
+                        self.ended.add(key)
 
             self.ended = set()
             self.result = {}
             self.pending = threading.Thread(target=scan, daemon=True)
             self.pending.start()
         if not self.pending.is_alive():
-            self.current = self.tracker.update(self.result, ended=self.ended)
+            for key in self.ended:
+                if key in self.tracker.sessions:
+                    self.recent_ends.add(self.tracker.sessions[key])
+            self.current = self.tracker.update(self.result, ended=self.ended, retain_missing=True)
             self.updated = time.monotonic()
             self.pending = None
         hints = self.current if time.monotonic() - self.updated < 12 else []
-        return self.tracker.candidates(hints, joined)
+        return self.tracker.candidates([{**hint, "endTrackable": True} for hint in hints], joined)

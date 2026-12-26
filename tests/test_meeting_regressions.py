@@ -10,7 +10,7 @@ from sinwa import server, worker
 from sinwa.meet_companion import MeetCompanion
 from sinwa.meeting_detection import MeetingWindows, app_window
 from sinwa.providers import ContextLimit, ProviderError, remote_generate
-from sinwa.windows_calls import leave_button
+from sinwa.windows_calls import WindowsCallProbe, leave_button
 
 
 class MeetingRegressionTests(unittest.TestCase):
@@ -75,6 +75,45 @@ class MeetingRegressionTests(unittest.TestCase):
         self.assertEqual(tracker.update({}, ended={"11:0"}), [])
         tracker.update(window)
         self.assertNotEqual(tracker.update(window)[0]["id"], original[0]["id"])
+
+    def test_windows_end_requires_lobby_or_closed_window(self):
+        # Run the real probe/tracker logic with scripted UI Automation results.
+        class ImmediateThread:
+            def __init__(self, target, daemon):
+                self.target = target
+
+            def start(self):
+                self.target()
+
+            def is_alive(self):
+                return False
+
+        with (patch("sinwa.windows_calls.threading.Thread", ImmediateThread),
+              patch("sinwa.windows_calls.windows_meetings", return_value={"11:0": "Microsoft Teams"}) as hints,
+              patch("sinwa.windows_calls.call_state", return_value=True) as state,
+              patch("sinwa.windows_calls.window_exists", return_value=True) as exists):
+            probe = WindowsCallProbe()
+            self.assertEqual(probe.poll([]), [])
+            original, = probe.poll([])
+            state.return_value = None
+            probe.poll([])
+            self.assertFalse(probe.poll([]))
+            self.assertFalse(probe.recent_ends.ids())
+            state.return_value = True
+            self.assertEqual(probe.poll([]), [original])
+            state.return_value = False
+            self.assertEqual(probe.poll([]), [])
+            self.assertEqual(probe.recent_ends.ids(), [original["id"]])
+            state.return_value = True
+            probe.poll([])
+            newer, = probe.poll([])
+            self.assertNotEqual(newer["id"], original["id"])
+            hints.return_value = {}
+            probe.poll([])
+            self.assertEqual(probe.recent_ends.ids(), [original["id"]])
+            exists.return_value = False
+            self.assertEqual(probe.poll([]), [])
+            self.assertEqual(probe.recent_ends.ids(), [original["id"], newer["id"]])
 
     def test_companion_rejoin_does_not_inherit_dismissal_from_previous_call(self):
         tracker = MeetingWindows(session_ids=True)

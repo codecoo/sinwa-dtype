@@ -52,20 +52,37 @@ async function main() {
       const button = document.createElement('button');
       button.id = 'leave';
       button.setAttribute('aria-label', 'Leave call');
-      document.body.append(button);
+      const lobby = document.createElement('button');
+      lobby.id = 'lobby';
+      lobby.textContent = 'Rejoin';
+      lobby.hidden = true;
+      document.body.append(button, lobby);
     });
     const ids = new Set();
     for (const label of ['Leave call', 'ออกจากการโทร', '离开通话']) {
       await meet.evaluate(text => {
         const button = document.querySelector('#leave');
         button.setAttribute('aria-label', text);
+        document.querySelector('#lobby').hidden = true;
         button.hidden = false;
       }, label);
       const [call] = await waitForTabs(1);
       ids.add(call.id);
       await meet.evaluate(() => { document.querySelector('#leave').hidden = true; });
+      assert.equal((await waitForTabs(1))[0].id, call.id);
+      assert.ok(!(await post('/api/meet/status')).endedMeetings.includes(call.id));
+      await meet.evaluate(() => { document.querySelector('#lobby').hidden = false; });
       await waitForTabs(0);
+      assert.ok((await post('/api/meet/status')).endedMeetings.includes(call.id));
     }
+    await meet.evaluate(() => {
+      document.querySelector('#lobby').hidden = true;
+      document.querySelector('#leave').hidden = false;
+    });
+    const [closing] = await waitForTabs(1);
+    await meet.close();
+    await waitForTabs(0);
+    assert.ok((await post('/api/meet/status')).endedMeetings.includes(closing.id));
     assert.equal(ids.size, 3);
     console.log('PASS Chromium extension pairs, ignores the lobby, signals joining and leaving from a background Meet tab');
   } finally {

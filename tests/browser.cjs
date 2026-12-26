@@ -516,6 +516,7 @@ async function deleteFirstMeeting(page) {
     assert.equal(result.status(), 403);
     let detected = 'Google Meet';
     let meetingWindows = [];
+    let endedMeetings = [];
     let windowsOutput = null;
     let fallback = '';
     let nativeRecording = {};
@@ -541,7 +542,7 @@ async function deleteFirstMeeting(page) {
     }}));
     await desktopPage.route('**/api/desktop/state', route => route.fulfill({json:{
       hotkey:'D', active:false, devices:[['System default', null]], device:'System default',
-      text:'', fallback, revision:0, vocabulary:'', message:'Ready', meetingApp:detected, meetingWindows, loopbackAvailable: true,
+      text:'', fallback, revision:0, vocabulary:'', message:'Ready', meetingApp:detected, meetingWindows, endedMeetings, loopbackAvailable: true,
       ...nativeRecording,
     }}));
     await desktopPage.route('**/api/desktop/settings', route => {
@@ -664,7 +665,7 @@ async function deleteFirstMeeting(page) {
     await desktopPage.locator('#auto-meeting').check();
     await desktopPage.waitForFunction(() => document.querySelector('#meeting-detected-label').textContent.includes('พบหลายหน้าต่าง'));
     assert.equal(await desktopPage.locator('#recording-bar').isVisible(), false);
-    meetingWindows = [{id:'meet-1', app:'Google Meet', confirmed:false}];
+    meetingWindows = [{id:'meet-1', app:'Google Meet', confirmed:false, endTrackable:true}];
     await desktopPage.waitForFunction(() => document.querySelector('#meeting-detected-label').textContent.includes('พบหน้าต่าง Google Meet'));
     assert.equal(await desktopPage.locator('#recording-bar').isVisible(), false);
     await desktopPage.locator('#auto-title-hints').check();
@@ -681,7 +682,16 @@ async function deleteFirstMeeting(page) {
     meetingWindows = [{id:'meet:confirmed:1', app:'Google Meet', confirmed:true}, {id:'zoom-1', app:'Zoom'}];
     await desktopPage.waitForFunction(() => document.querySelector('#meeting-detected-label').textContent.includes('พบหลายหน้าต่าง'));
     assert.equal(await desktopPage.locator('#recording-bar').isVisible(), true);
+    meetingWindows = [];
+    await desktopPage.waitForFunction(() => document.querySelector('#meeting-capture-warning').textContent.includes('อาจจบ'));
+    assert.equal(await desktopPage.locator('#recording-bar').isVisible(), true);
+    meetingWindows = [{id:'meet-1', app:'Google Meet', confirmed:false, endTrackable:true}, {id:'zoom-1', app:'Zoom'}];
+    await desktopPage.waitForFunction(() => !document.querySelector('#meeting-capture-warning').textContent);
+    endedMeetings = ['zoom-1', 'meet:confirmed:1'];
+    await desktopPage.waitForResponse('**/api/desktop/state');
+    assert.equal(await desktopPage.locator('#recording-bar').isVisible(), true);
     meetingWindows = [{id:'zoom-1', app:'Zoom'}];
+    endedMeetings = ['meet-1'];
     await desktopPage.locator('#save-recording').waitFor();
     assert.equal(await desktopPage.locator('#recording-bar').isVisible(),false);
     detected = 'Zoom';
@@ -719,6 +729,7 @@ async function deleteFirstMeeting(page) {
     await desktopPage.locator('#stop').waitFor();
     await desktopPage.waitForTimeout(600);
     meetingWindows = [];
+    endedMeetings = ['meet-2'];
     await desktopPage.locator('#notes-tab').click();
     await desktopPage.locator('#summary').waitFor();
     assert.equal(mixingRequest.headers()['x-loopback-id'], 'windows-test-clip');
@@ -1157,8 +1168,10 @@ async function deleteFirstMeeting(page) {
       whisper:{folder:"/Users/Test User/O'Brian/asr/whisper", ready:false, missing:['model/model.bin']},
     }}));
     let macPrompts = 0;
+    let macWindows = [{id:'teams-title', app:'Microsoft Teams', confirmed:false}];
+    let macEnded = [];
     await macPage.route('**/api/meet/observe', route => route.fulfill({json:{
-      meetingWindows:[{id:'teams-title', app:'Microsoft Teams', confirmed:false}],
+      meetingWindows:macWindows, endedMeetings:macEnded,
     }}));
     await macPage.route('**/api/meet/prompt', route => {
       if (route.request().postDataJSON().id === 'teams-title') macPrompts++;
@@ -1178,12 +1191,26 @@ async function deleteFirstMeeting(page) {
     await installCommand.waitFor();
     assert.match(await installCommand.textContent(), /'\/Users\/Test User\/Sinwa\/bin\/python' -m pip/);
     assert.ok((await installCommand.textContent()).includes(`O'"'"'Brian`));
+    await macPage.locator('#auto-meeting').uncheck();
+    assert.equal(await macPage.locator('#auto-stop-meeting').isChecked(), true);
+    macWindows = [{id:'mac-meet-1', app:'Google Meet', confirmed:true}];
+    await macPage.waitForFunction(() => document.querySelector('#meeting-detected-label').textContent.includes('Joined'));
     await macPage.locator('[data-panel=meetings]').click();
     await meetingPage(macPage, 'record');
     await macPage.locator('#record-meeting').click();
     await macPage.locator('#stop').waitFor();
     await macPage.waitForTimeout(600);
-    await macPage.locator('#stop').click();
+    await macPage.locator('#pause-meeting').click();
+    await macPage.locator('[data-panel=settings]').click();
+    await macPage.locator('#auto-stop-meeting').uncheck();
+    macWindows = [];
+    macEnded = ['mac-meet-1'];
+    await macPage.waitForResponse('**/api/meet/observe');
+    assert.equal(await macPage.locator('#recording-bar').isVisible(), true);
+    await macPage.locator('#auto-stop-meeting').check();
+    await macPage.locator('[data-panel=meetings]').click();
+    await macPage.locator('#save-recording').waitFor();
+    assert.equal(await macPage.locator('#recording-bar').isVisible(), false);
     await meetingPage(macPage, 'record');
     const [mp4Audio] = await Promise.all([
       macPage.waitForEvent('download'), macPage.locator('#save-recording').click(),
@@ -1194,7 +1221,7 @@ async function deleteFirstMeeting(page) {
     assert.equal(draft.name, mp4Audio.suggestedFilename());
     assert.match(draft.type, /^audio\/mp4/);
     await macContext.close();
-    console.log('PASS macOS add-on commands, unsupported engine fallback and MP4 download and recovery naming');
+    console.log('PASS manual meeting auto-stop while paused, opt-out, and macOS MP4 download and recovery');
 
     const chineseContext = await browser.newContext({permissions:['microphone', 'clipboard-read', 'clipboard-write'],
       viewport:{width:1170,height:850}});
@@ -1437,6 +1464,31 @@ async function deleteFirstMeeting(page) {
     await retry.waitFor();
     assert.equal(await queuePage.locator('#history-rows li').count(), 2);
     console.log('PASS dropped batch, valid files survive failures, empty input skipped and retry isolated');
+    await meetingPage(queuePage, 'home');
+    assert.equal(await queuePage.locator('#history-rows .unread-note').count(), 2);
+    await queuePage.locator('#history-rows .note-link').first().click();
+    await queuePage.locator('#review').waitFor();
+    await meetingPage(queuePage, 'home');
+    assert.equal(await queuePage.locator('#history-rows .unread-note').count(), 1);
+    await queuePage.locator('#library-options summary').click();
+    await queuePage.locator('#mark-meetings-read').click();
+    assert.equal(await queuePage.locator('#history-rows .unread-note').count(), 0);
+    assert.equal(await queuePage.locator('#history-rows li').count(), 2);
+    await queuePage.evaluate(() => {
+      const key = 'sinwa-meetings';
+      const items = JSON.parse(localStorage.getItem(key));
+      items[0].state = 'working'; // Old or interrupted persistent marker.
+      items[1].info.created = Number.MAX_SAFE_INTEGER; // Out of the Date range.
+      localStorage.setItem(key, JSON.stringify([...items, null]));
+    });
+    await queuePage.reload();
+    await queuePage.locator('[data-panel=meetings]').click();
+    await queuePage.locator('#history-rows li').first().waitFor();
+    assert.equal(await queuePage.locator('#history-rows li[data-state=ready]').count(), 2);
+    assert.equal(await queuePage.locator('#history-rows [data-state=working]').count(), 0);
+    assert.equal(await queuePage.locator('#history-rows').getAttribute('aria-busy'), 'false');
+    console.log('PASS meeting New clears on open or mark all, survives reload, and stale Processing renders ready');
+
 
     await meetingPage(queuePage, 'record');
     await queuePage.locator('#meeting-settings-link').click();
@@ -1460,8 +1512,31 @@ async function deleteFirstMeeting(page) {
       queuePage.waitForEvent('download'), queuePage.locator('#save-recording').click(),
     ]);
     assert.ok((await fs.stat(await pausedRecording.path())).size > 0);
+    let releaseCancelledResponse;
+    const cancelledResponse = new Promise(resolve => { releaseCancelledResponse = resolve; });
+    await queuePage.route('**/api/transcribe', async route => {
+      await cancelledResponse;
+      await route.abort().catch(() => {});
+    });
+    await queuePage.route('**/api/progress/*', route => route.fulfill({json:{stage:'transcribing', seconds:2}}));
+    await queuePage.route('**/api/cancel/*', route => route.fulfill({json:{}}));
+    await queuePage.locator('#transcribe-recording').click();
+    await queuePage.waitForFunction(() => document.querySelector('#job-time').textContent === '2s');
+    await queuePage.locator('#cancel-job').click();
+    await queuePage.locator('#cancel-job').waitFor({state:'hidden'});
+    releaseCancelledResponse();
+    await queuePage.unroute('**/api/transcribe');
+    await queuePage.unroute('**/api/progress/*');
+    await queuePage.unroute('**/api/cancel/*');
+    assert.equal(await queuePage.locator('#job-detail').textContent(), '');
+    assert.equal(await queuePage.locator('#job-time').textContent(), '');
+    await meetingPage(queuePage, 'home');
+    assert.equal(await queuePage.locator('#history-rows [data-state=working], #history-rows [data-state=failed]').count(), 0);
+    assert.equal(await queuePage.locator('#history-rows [data-state=recorded]').count(), 1);
+    await meetingPage(queuePage, 'record');
     await queuePage.locator('#transcribe-recording').click();
     await queuePage.waitForFunction(() => document.querySelector('#status').textContent.includes('Transcription complete'));
+    console.log('PASS cancelling a saved recording clears Processing and timing, retains the draft and permits retry');
     await queueContext.close();
     console.log('PASS microphone pause freezes the clock, resumes, exports and decodes through FFmpeg');
 

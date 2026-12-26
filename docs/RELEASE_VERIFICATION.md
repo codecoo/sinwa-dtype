@@ -1,5 +1,9 @@
 # Release verification
 
+## 0.1.24 Preview
+
+This version adds confirmed call-end auto-stop and fixes meeting history and progress cleanup. The desktop preview workflow tests the Windows online package and macOS on Intel and Apple Silicon before publishing the downloads and website.
+
 ## 0.1.23 Preview
 
 Includes the dictation welcome, meeting detection and recording recovery fixes, re-transcription confirmation and OpenRouter context-limit handling. macOS uses the online installer ZIP for Intel and Apple Silicon.

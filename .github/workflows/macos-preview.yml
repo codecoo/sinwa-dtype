@@ -8,6 +8,7 @@ on:
       - 'tests/native_credentials.py'
       - '.github/workflows/macos-preview.yml'
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:

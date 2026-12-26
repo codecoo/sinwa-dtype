@@ -34,10 +34,16 @@ let textJob;
 let discardLiveCaption;
 let completed = false;
 let feedbackTimer;
-let detectedMeeting = '';
 let detectedMeetingId = '';
 let meetingCandidates = [];
-let autoAttempted = false;
+const attemptedMeetings = new Set();
+let endedMeetings = new Set();
+
+function rememberMeetingAttempt(id) {
+  if (!id) return;
+  attemptedMeetings.add(id);
+  if (attemptedMeetings.size > 128) attemptedMeetings.delete(attemptedMeetings.values().next().value);
+}
 let nativeRevision = -1;
 let dictationRevision = 0;
 let translationRevision = 0;
@@ -167,13 +173,17 @@ function meetingScreen(page) {
   window.scrollTo(0, 0);
 }
 
-$('resume-note').onclick = () => meetingScreen('review');
+$('resume-note').onclick = () => {
+  markMeetingRead(meetingId);
+  meetingScreen('review');
+};
 $('meeting-back').onclick = () => meetingScreen('home');
 $('new-meeting').onclick = () => meetingScreen('record');
 $('import-meeting').onclick = () => meetingScreen('import');
 
 function openPanel(id) {
   const changed = $(id).hidden;
+  if (changed && id !== 'meetings' && !$('meetings').hidden) historyOpenRequest++;
   for (const panel of document.querySelectorAll('.panel')) panel.hidden = panel.id !== id;
   if (changed) {
     status('');
@@ -240,22 +250,24 @@ function renderJobProgress() {
 }
 
 function observeProgress(current) {
-  let stopped = false;
+  const controller = new AbortController();
   let timer;
   const poll = async () => {
     try {
-      const info = await api('/api/progress/' + current.id, undefined, {}, AbortSignal.timeout(4000));
-      if (stopped) return;
+      const timeout = AbortSignal.timeout(4000);
+      const signal = AbortSignal.any?.([controller.signal, timeout]) ?? timeout;
+      const info = await api('/api/progress/' + current.id, undefined, {}, signal);
+      if (controller.signal.aborted) return;
       current.progress = info;
       renderJobProgress();
     } catch {
       // The original task reports transport or worker failures.
     }
-    if (!stopped) timer = setTimeout(poll, 1500);
+    if (!controller.signal.aborted) timer = setTimeout(poll, 1500);
   };
   timer = setTimeout(poll, 600);
   return () => {
-    stopped = true;
+    controller.abort();
     clearTimeout(timer);
   };
 }
@@ -273,11 +285,12 @@ function configuredAsrLanguage(engine) {
 }
 
 async function transcribe(file, meeting, onResult, {engine = 'paxa', test = false, loopback,
-  language = configuredAsrLanguage(engine)} = {}) {
+  language = configuredAsrLanguage(engine), onCancelled} = {}) {
   if (job) return status(tr("A transcription is already running."), true);
   const id = crypto.randomUUID();
   const current = {id, cancelled: false, dictation: !meeting && !test, controller: new AbortController()};
   job = current;
+  completed = false;
   renderActivity();
   $('cancel-job').hidden = false;
   $('cancel-job').disabled = false;
@@ -310,6 +323,7 @@ async function transcribe(file, meeting, onResult, {engine = 'paxa', test = fals
     if (!current.cancelled) status(error.message, true);
   } finally {
     stopProgress();
+    if (current.cancelled) onCancelled?.();
     job = null;
     renderActivity();
     $('cancel-job').hidden = true;
@@ -649,20 +663,25 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
   if (meeting) {
     setText('meeting-capture-warning', '');
     $('recording-protection').hidden = true;
-    if (detectedMeeting) autoAttempted = true;
+    rememberMeetingAttempt(detectedMeetingId);
   }
   requestingMic = true;
   renderActivity();
   let stream, shared, mixer, outputSession, outputTimer;
   let outputWarning = '';
-  const automaticTarget = automatic ? {id: detectedMeetingId} : undefined;
-  startingMeeting = automaticTarget;
+  const automaticId = automatic ? detectedMeetingId : '';
   const recordVideo = meeting && !automatic && $('include-video').checked;
   const nativeOutput = meeting && native && !$('native-audio-setting').hidden &&
     $('include-native-audio').checked;
   const shareAudio = meeting && !automatic && !nativeOutput && !$('include-system').disabled && $('include-system').checked;
-  const candidate = automatic ? meetingCandidates.find(item => item.id === automaticTarget.id) :
+  const candidate = !meeting ? undefined : automatic ? meetingCandidates.find(item => item.id === automaticId) :
     meetingCandidates.length === 1 && $('detect-meetings').checked ? meetingCandidates[0] : undefined;
+  const meetingTarget = automatic || candidate?.confirmed || candidate?.endTrackable ? candidate?.id : undefined;
+  if (candidate) rememberMeetingAttempt(candidate.id);
+  startingMeeting = meetingTarget;
+  const canStartAutomatically = () => meetingTarget && $('detect-meetings').checked &&
+    $('auto-meeting').checked && !endedMeetings.has(meetingTarget) &&
+    meetingCandidates.some(item => item.id === meetingTarget);
   try {
     if (mandarin && !(await api('/api/asr/addons')).whisper?.ready) {
       throw new Error(tr("Install Whisper Small under Settings → Speech recognition first."));
@@ -695,7 +714,7 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
       stream.getTracks().forEach(track => track.stop());
       return;
     }
-    if (automatic && (!automaticTarget.id || !$('auto-meeting').checked)) {
+    if (automatic && !canStartAutomatically()) {
       throw new Error(tr("Automatic recording was cancelled."));
     }
     let input = stream;
@@ -738,12 +757,15 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
         outputWarning = error.message;
       }
     }
-    if (automatic && (!automaticTarget.id || !$('auto-meeting').checked)) {
+    if (automatic && !canStartAutomatically()) {
       throw new Error(tr("Automatic recording was cancelled."));
     }
-    const entry = {recorder, stream, shared, mixer, input, chunks: [], tracks, automatic, meeting, automaticTarget, hold,
-      manualTarget: !automatic && candidate?.confirmed ? candidate.id : undefined,
-      started: Date.now(), app: candidate?.app, discard: false, outputSession, outputTimer};
+    if (meetingTarget && endedMeetings.has(meetingTarget) &&
+        $('detect-meetings').checked && $('auto-stop-meeting').checked) {
+      throw new Error(tr("The meeting ended before recording could start."));
+    }
+    const entry = {recorder, stream, shared, mixer, input, chunks: [], tracks, meeting, meetingTarget, hold,
+      started: Date.now(), app: candidate?.app, discard: false, outputSession, outputTimer, outputWarning};
     const name = `meeting-${new Date(entry.started).toISOString().replaceAll(':', '-')}`;
     if (meeting) {
       entry.draftId = crypto.randomUUID();
@@ -866,13 +888,13 @@ async function toggleMic(meeting = false, automatic = false, replaceRecording = 
           $('save-recording').disabled = Boolean(entry.outputSession);
           finished();
           status(tr(entry.interrupted ? "Recording interrupted. Save or transcribe the audio captured so far." :
-            entry.outputSession ? "Combining meeting audio…" : "Recording complete. Transcribe it or save the audio."), Boolean(entry.interrupted));
+            entry.outputSession ? "Combining meeting audio…" : entry.meetingEnded ? "Meeting ended. Review or save the recording." : "Recording complete. Transcribe it or save the audio."), Boolean(entry.interrupted));
           $('capture-title').value = $('capture-notes').value = '';
           if (finishingMedia || $('auto-transcribe').checked) await supplements;
           if (recordingFile === captured) {
             $('save-recording').disabled = $('transcribe-recording').disabled = false;
             if (entry.outputSession && !$('auto-transcribe').checked && !entry.interrupted) {
-              status(tr("Recording complete. Transcribe it or save the audio."));
+              status(tr(entry.meetingEnded ? "Meeting ended. Review or save the recording." : "Recording complete. Transcribe it or save the audio."));
             }
           }
           if ($('auto-transcribe').checked && !entry.interrupted) {
@@ -1631,12 +1653,12 @@ function renderAutomaticSummaryModel() {
 }
 renderAutomaticSummaryModel();
 
-for (const id of ['detect-meetings', 'auto-meeting', 'auto-transcribe', 'auto-summary', 'auto-save-meeting',
+for (const id of ['detect-meetings', 'auto-meeting', 'auto-stop-meeting', 'auto-transcribe', 'auto-summary', 'auto-save-meeting',
     'include-live-caption', 'include-live-speakers', 'include-native-audio', 'auto-title-hints']) {
   // Older releases allowed any live option to start the caption stream.
   const key = id === 'include-live-caption' ? 'sinwa-meeting-live-enabled' : 'sinwa-' + id;
   const saved = localStorage.getItem(key);
-  $(id).checked = saved === '1' || (saved === null && ['detect-meetings', 'auto-transcribe', 'auto-summary', 'auto-save-meeting'].includes(id));
+  $(id).checked = saved === '1' || (saved === null && ['detect-meetings', 'auto-stop-meeting', 'auto-transcribe', 'auto-summary', 'auto-save-meeting'].includes(id));
   $(id).onchange = () => {
     localStorage.setItem(key, $(id).checked ? '1' : '0');
     if (id === 'include-live-caption') syncLiveMeetingSettings();
@@ -1659,8 +1681,7 @@ for (const id of ['detect-meetings', 'auto-meeting', 'auto-transcribe', 'auto-su
       $('auto-summary').checked = false;
       localStorage.setItem('sinwa-auto-summary', '0');
     }
-    if ((id === 'detect-meetings' || id === 'auto-meeting') && !$(id).checked && capture?.automatic) finishMic(false);
-    if (['auto-title-hints', 'detect-meetings', 'auto-meeting'].includes(id)) meetingSignal(meetingCandidates);
+    if (['auto-title-hints', 'detect-meetings', 'auto-meeting', 'auto-stop-meeting'].includes(id)) meetingSignal(meetingCandidates);
   };
 }
 $('auto-summary').checked &&= $('auto-transcribe').checked;
@@ -1767,7 +1788,8 @@ defaultTemplate.onchange = () => {
   if (!meetingId) $('summary-template').value = defaultTemplate.value;
 };
 
-function meetingSignal(windows) {
+function meetingSignal(windows, ended) {
+  if (ended !== undefined) endedMeetings = new Set(ended);
   meetingCandidates = typeof windows === 'string' ? (windows ? [{id: windows, app: windows}] : []) : windows;
   const candidates = $('detect-meetings').checked ? meetingCandidates.filter(item =>
     !macos || item.confirmed || item.app === 'Zoom' || $('auto-title-hints').checked) : [];
@@ -1776,35 +1798,36 @@ function meetingSignal(windows) {
     if (macos && candidate.app === 'Microsoft Teams') return candidate.confirmed === true;
     return candidate.confirmed !== false || $('auto-title-hints').checked;
   });
-  if (capture?.manualTarget && !capture.stopping && $('detect-meetings').checked) {
-    if (!eligible.some(candidate => candidate.id === capture.manualTarget)) {
-      capture.manualTarget = undefined;
-      setText('meeting-capture-warning', tr("The meeting may have ended. Recording continues until you stop it."));
+  const target = capture?.meetingTarget || startingMeeting;
+  // A window-to-tab match can suppress a duplicate prompt. It does not prove
+  // that an end from the browser tab belongs to the recording's original call.
+  const alias = target && candidates.find(candidate => candidate.replaces === target);
+  if (alias) rememberMeetingAttempt(alias.id);
+  if (capture?.meetingTarget && !capture.stopping && $('detect-meetings').checked) {
+    if (endedMeetings.has(target) && $('auto-stop-meeting').checked) {
+      capture.meetingEnded = true;
+      finishMic(false);
+    } else {
+      const missing = endedMeetings.has(target) || !candidates.some(candidate => candidate.id === target);
+      if (missing && !capture.signalMissing) {
+        setText('meeting-capture-warning', tr("The meeting may have ended. Recording continues until you stop it."));
+      } else if (!missing && capture.signalMissing &&
+          $('meeting-capture-warning').textContent === tr("The meeting may have ended. Recording continues until you stop it.")) {
+        setText('meeting-capture-warning', capture.outputWarning);
+      }
+      capture.signalMissing = missing;
     }
-  }
-  const target = capture?.automaticTarget || startingMeeting;
-  const confirmation = target?.id && eligible.find(candidate => candidate.confirmed && candidate.replaces === target.id);
-  if (confirmation) target.id = confirmation.id;
-  if (target?.id && !eligible.some(candidate => candidate.id === target.id)) {
-    target.id = undefined;
-    if (capture?.automatic) finishMic(false);
   }
   const selected = eligible.length === 1 ? eligible[0] : undefined;
   const display = selected || (candidates.length === 1 ? candidates[0] : undefined);
-  const name = selected?.app || '';
-  const id = selected?.id || '';
-  if (id !== detectedMeetingId) {
-    detectedMeetingId = id;
-    detectedMeeting = name;
-    autoAttempted = Boolean(confirmation && confirmation.id === id);
-  }
+  detectedMeetingId = selected?.id || '';
   // A title hint may prompt the user even when it cannot authorize automatic recording.
   const candidate = candidates.length === 1 ? candidates[0] : undefined;
   const previousPrompts = popupSeen;
   popupSeen = new Set([...popupSeen].filter(id => candidates.some(item => item.id === id || item.replaces === id)));
   if (candidate?.replaces && popupSeen.has(candidate.replaces)) popupSeen.add(candidate.id);
   const busy = capture || requestingMic || job || textJob || nativeActive || importing || finishingMeetingAudio;
-  const canAutoRecord = selected && $('auto-meeting').checked && !autoAttempted && !busy;
+  const canAutoRecord = selected && $('auto-meeting').checked && !attemptedMeetings.has(selected.id) && !endedMeetings.has(selected.id) && !busy;
   const needsSharedTab = canAutoRecord && (!$('include-system').disabled && $('include-system').checked ||
     !$('include-video').disabled && $('include-video').checked);
   const blocked = canAutoRecord && !needsSharedTab && hasUnsavedRecording();
@@ -1828,7 +1851,7 @@ function meetingSignal(windows) {
   if (blocked) {
     $('recording-protection').hidden = false;
   } else if (canAutoRecord && !needsSharedTab) {
-    autoAttempted = true;
+    rememberMeetingAttempt(selected.id);
     openPanel('meetings');
     void toggleMic(true, true);
   }
@@ -1839,6 +1862,7 @@ async function runTextJob(button, report, execute) {
   button.disabled = true;
   const current = {id: crypto.randomUUID(), cancelled: false, sent: false};
   textJob = current;
+  completed = false;
   $('cancel-text').hidden = false;
   $('cancel-text').disabled = false;
   const stopProgress = observeProgress(current);
@@ -2289,7 +2313,7 @@ $('save-recording').onclick = () => {
   if (!hasUnsavedRecording()) $('recording-protection').hidden = true;
   status(tr("Audio download requested. Check your downloads."));
   // Saving must never start the microphone in the same detected call.
-  if (detectedMeeting) autoAttempted = true;
+  rememberMeetingAttempt(detectedMeetingId);
 };
 $('save-native-audio').onclick = async () => {
   const output = recordingLoopback;
@@ -2313,7 +2337,7 @@ $('save-video').onclick = () => {
   downloadFile(recordingVideo, recordingVideo.name);
   videoDownloadRequested = true;
   if (!hasUnsavedRecording()) $('recording-protection').hidden = true;
-  if (detectedMeeting) autoAttempted = true;
+  rememberMeetingAttempt(detectedMeetingId);
 };
 $('save-tracks').onchange = () => {
   const index = Number($('save-tracks').value) - 1;
@@ -2356,7 +2380,7 @@ function meetingRecognition() {
 
 async function processMeeting(file, automaticSummary = false, recognition = meetingRecognition(), importedId) {
   if (!file) return status(tr("Choose a meeting file."), true);
-  if (job || busyMeetingId) return status(tr("A transcription is already running."), true);
+  if (job || busyMeetingId || deletingMeetingId) return status(tr("A transcription is already running."), true);
   const recorded = file === recordingFile;
   const queued = meetingImports.find(entry => entry.id === importedId);
   const batch = importing && meetingImports.length > 1;
@@ -2368,75 +2392,83 @@ async function processMeeting(file, automaticSummary = false, recognition = meet
       tr("This replaces the transcript and speaker edits in “{name}” and clears its summary and translation. Your personal notes will stay.", {name: existing.name}),
       {accept: "Replace transcript", danger: true});
     if (!replace) return null;
-    if (job || busyMeetingId || capture || requestingMic || finishingMeetingAudio || (recorded && file !== recordingFile)) return false;
+    if (job || busyMeetingId || deletingMeetingId || capture || requestingMic || finishingMeetingAudio || (recorded && file !== recordingFile)) return false;
   }
   const id = existing?.id || (recorded ? recordingInfo?.id : importedId) || crypto.randomUUID();
   const originPage = meetingPage;
+  const originRequest = ++historyOpenRequest;
   busyMeetingId = id;
-  renderHistory();
-  const loopback = recorded && recordingLoopback && !recordingLoopback.mixed ? recordingLoopback : undefined;
-  const media = {primary: file, video: recorded ? recordingVideo : undefined,
-    draftId: existing?.draftId || (recorded ? recordingDraftId : undefined),
-    info: {...(recorded ? recordingInfo : {}), ...existing?.info, id, name: existing?.name || (recorded ? recordingInfo?.name : undefined),
-      personal: existing?.notes?.personal ?? (recorded ? recordingInfo?.personal : '')}};
-  let lowSpeech = false;
-  let receivedSpeech = false;
-  const done = await transcribe(file, true, data => {
-    lowSpeech = data.lowSpeech;
-    if (!data.rows?.some(row => row.text.trim())) return;
-    receivedSpeech = true;
-    if (media.info.autoTitle) {
-      const firstLine = data.rows.find(row => row.text.trim()).text.trim().split(/\r?\n/u)[0];
-      const letters = Array.from(firstLine);
-      media.info.name = letters.length > 80 ? letters.slice(0, 79).join('') + '…' : firstLine;
-      media.info.autoTitle = false;
+  try {
+    renderHistory();
+    const loopback = recorded && recordingLoopback && !recordingLoopback.mixed ? recordingLoopback : undefined;
+    const media = {primary: file, video: recorded ? recordingVideo : undefined,
+      draftId: existing?.draftId || (recorded ? recordingDraftId : undefined),
+      info: {...(recorded ? recordingInfo : {}), ...existing?.info, id, name: existing?.name || (recorded ? recordingInfo?.name : undefined),
+        personal: existing?.notes?.personal ?? (recorded ? recordingInfo?.personal : '')}};
+    let lowSpeech = false;
+    let receivedSpeech = false;
+    let viewed = false;
+    let cancelled = false;
+    const done = await transcribe(file, true, data => {
+      lowSpeech = data.lowSpeech;
+      if (!data.rows?.some(row => row.text.trim())) return;
+      receivedSpeech = true;
+      if (media.info.autoTitle) {
+        const firstLine = data.rows.find(row => row.text.trim()).text.trim().split(/\r?\n/u)[0];
+        const letters = Array.from(firstLine);
+        media.info.name = letters.length > 80 ? letters.slice(0, 79).join('') + '…' : firstLine;
+        media.info.autoTitle = false;
+      }
+      media.info.duration ??= data.audioSeconds || data.rows.at(-1).end;
+      media.info.created ??= Date.now();
+      if (queued) queued.result = {data, media};
+      if (batch) return;
+      viewed = !$('meetings').hidden && originPage === meetingPage && originRequest === historyOpenRequest;
+      showMeeting(data, media, undefined, viewed);
+      if (recorded && recordedTranslationLanguage) $('meeting-language').value = recordedTranslationLanguage;
+    },
+      {...recognition, loopback, onCancelled: () => { cancelled = true; }});
+    if (!done || (!batch && meetingId !== id) || !receivedSpeech) {
+      const latest = existing && savedMeetings().find(item => item.id === id);
+      if (!cancelled && latest && !latest.rows.length) {
+        try {
+          writeMeetingHistory({...latest, state: 'failed', detail: $('status').textContent.slice(0, 240)});
+        } catch { status(tr("Could not save meeting history. Export the transcript to keep a copy."), true); }
+      }
+      return false;
     }
-    media.info.duration ??= data.audioSeconds || data.rows.at(-1).end;
-    media.info.created ??= Date.now();
-    if (queued) queued.result = {data, media};
-    if (batch) return;
-    showMeeting(data, media, undefined, originPage === meetingPage);
-    if (recorded && recordedTranslationLanguage) $('meeting-language').value = recordedTranslationLanguage;
-  },
-    {...recognition, loopback});
-  busyMeetingId = undefined;
-  renderHistory();
-  if (!done || (!batch && meetingId !== id) || !receivedSpeech) {
-    if (existing && !existing.rows.length && savedMeetings().some(item => item.id === id)) {
+    const saveAutomatically = $('auto-save-meeting').checked || Boolean(existing);
+    if (saveAutomatically) {
       try {
-        writeMeetingHistory({...existing, state: 'failed', detail: $('status').textContent.slice(0, 240)});
-      } catch { status(tr("Could not save meeting history. Export the transcript to keep a copy."), true); }
+        const record = batch ? {id, unread:true, name: file.name.replace(/\.[^.]+$/, ''), rows: queued.result.data.rows,
+          info: {...media.info, language: queued.result.data.language}} : {...currentMeetingRecord(), unread: !viewed};
+        writeMeetingHistory(record);
+      } catch {
+        status(tr("Could not save meeting history. Export the transcript to keep a copy."), true);
+        if (importedId) return false;
+      }
     }
-    return false;
-  }
-  const saveAutomatically = $('auto-save-meeting').checked || Boolean(existing);
-  if (saveAutomatically) {
-    try {
-      const record = batch ? {id, unread:true, name: file.name.replace(/\.[^.]+$/, ''), rows: queued.result.data.rows,
-        info: {...media.info, language: queued.result.data.language}} : currentMeetingRecord();
-      writeMeetingHistory(record);
-    } catch {
-      status(tr("Could not save meeting history. Export the transcript to keep a copy."), true);
-      if (importedId) return false;
+    if (!automaticSummary || lowSpeech) return true;
+    const model = savedModel('local');
+    if (!model) {
+      status(tr("Transcript ready. Set up local Ollama for automatic summaries or choose a provider for this meeting."));
+      return true;
     }
-  }
-  if (!automaticSummary || lowSpeech) return true;
-  const model = savedModel('local');
-  if (!model) {
-    status(tr("Transcript ready. Set up local Ollama for automatic summaries or choose a provider for this meeting."));
+    const summarized = await summarizeMeeting({localModel: model, language: summaryDefault.value,
+      template: $('summary-template-default').value});
+    if (summarized && id === meetingId && meetingPage === 'review') chooseMeetingView('notes');
+    if (summarized && saveAutomatically && id === meetingId && savedMeetings().some(item => item.id === id)) {
+      try {
+        writeMeetingHistory(currentMeetingRecord());
+      } catch {
+        status(tr("Could not save meeting history. Export the transcript to keep a copy."), true);
+      }
+    }
     return true;
+  } finally {
+    busyMeetingId = undefined;
+    renderHistory();
   }
-  const summarized = await summarizeMeeting({localModel: model, language: summaryDefault.value,
-    template: $('summary-template-default').value});
-  if (summarized && id === meetingId && meetingPage === 'review') chooseMeetingView('notes');
-  if (summarized && saveAutomatically && id === meetingId && savedMeetings().some(item => item.id === id)) {
-    try {
-      writeMeetingHistory(currentMeetingRecord());
-    } catch {
-      status(tr("Could not save meeting history. Export the transcript to keep a copy."), true);
-    }
-  }
-  return true;
 }
 
 let maxMeetingBytes = 256 * 1024 * 1024;
@@ -2462,10 +2494,7 @@ function renderMeetingImports() {
     item.append(name, state);
     if (entry.state === 'done' && entry.result) {
       const view = historyButton('Open', () => {
-        const saved = savedMeetings().find(note => note.id === entry.id);
-        if (saved?.unread) {
-          try { writeMeetingHistory({...saved, unread:false}); } catch (error) { status(error.message, true); }
-        }
+        const saved = markMeetingRead(entry.id);
         showMeeting(saved ? {...entry.result.data, rows: saved.rows} : entry.result.data, entry.result.media, saved);
       });
       view.disabled = importing;
@@ -2508,8 +2537,13 @@ async function runMeetingImports(entries) {
       const previousState = entry.state;
       entry.state = 'working';
       renderMeetingImports();
-      const done = await processMeeting(entry.file, false, recognition, entry.id);
-      entry.state = stopImports ? 'cancelled' : done === null ? previousState : done ? 'done' : 'failed';
+      try {
+        const done = await processMeeting(entry.file, false, recognition, entry.id);
+        entry.state = done ? 'done' : stopImports ? 'cancelled' : done === null ? previousState : 'failed';
+      } catch (error) {
+        entry.state = 'failed';
+        status(error.message, true);
+      }
       if (stopImports) break;
     }
   } finally {
@@ -2774,7 +2808,10 @@ const historyKey = 'sinwa-meetings';
 function savedMeetings() {
   try {
     const saved = JSON.parse(localStorage.getItem(historyKey) || '[]');
-    return Array.isArray(saved) ? saved : [];
+    return Array.isArray(saved) ? saved.filter(item =>
+      typeof item?.id === 'string' && typeof item.name === 'string' && Array.isArray(item.rows) &&
+      item.rows.every(row => typeof row?.text === 'string' && typeof row.speaker === 'string' &&
+        Number.isFinite(row.start) && Number.isFinite(row.end))) : [];
   } catch {
     return [];
   }
@@ -2789,6 +2826,12 @@ function historyButton(label, click, text = tr(label)) {
   return button;
 }
 
+function meetingHistoryState(item) {
+  if (busyMeetingId === item.id) return 'working';
+  if (item.rows.length) return 'ready';
+  return item.state === 'failed' ? 'failed' : 'recorded';
+}
+
 function renderHistory() {
   // A dictation-only launch should not deserialize any saved transcripts.
   if ($('meetings').hidden) {
@@ -2801,10 +2844,10 @@ function renderHistory() {
   const format = new Intl.DateTimeFormat(document.documentElement.lang, {dateStyle: 'medium', timeStyle: 'short'});
   const list = document.createDocumentFragment();
   for (const item of saved) {
-    const date = Number.isFinite(item.info?.created) ? format.format(item.info.created) : '';
+    const date = Number.isFinite(item.info?.created) && Math.abs(item.info.created) <= 8.64e15 ? format.format(item.info.created) : '';
     if (![item.name, item.info?.app, date].join(' ').toLocaleLowerCase().includes(query)) continue;
     const line = document.createElement('li');
-    const state = busyMeetingId === item.id ? 'working' : item.state || 'ready';
+    const state = meetingHistoryState(item);
     line.dataset.state = state;
     const open = historyButton('Open', () => openSavedMeeting(item.id), '');
     open.className = 'note-link';
@@ -2861,7 +2904,34 @@ function renderHistory() {
   $('saved-card').hidden = !saved.length;
   $('history-empty').hidden = Boolean(saved.length);
   $('export-history').disabled = !saved.length;
+  $('mark-meetings-read').disabled = !saved.some(item => item.unread === true);
+  $('history-rows').setAttribute('aria-busy', String(Boolean(busyMeetingId || importing)));
 }
+
+function markMeetingRead(id) {
+  const current = savedMeetings().find(item => item.id === id);
+  if (!current?.unread) return current;
+  const read = {...current, unread: false};
+  try {
+    writeMeetingHistory(read);
+  } catch (error) {
+    status(error.message, true);
+  }
+  return read;
+}
+
+$('mark-meetings-read').onclick = () => {
+  try {
+    const items = savedMeetings().map(item => item.unread ? {...item, unread: false} : item);
+    localStorage.setItem(historyKey, JSON.stringify(items));
+    renderHistory();
+  } catch (error) {
+    status(error.message, true);
+  }
+};
+window.addEventListener('storage', event => {
+  if (event.key === historyKey || event.key === null) renderHistory();
+});
 
 $('meeting-search').oninput = renderHistory;
 $('meeting-title').onchange = event => {
@@ -2912,7 +2982,8 @@ function writeMeetingHistory(record) {
   const items = savedMeetings();
   const previous = items.find(item => item.id === record.id);
   if (previous?.flagged && record.flagged === undefined) record.flagged = true;
-  if (!record.rows.length && !record.state) record.state = previous?.state || 'recorded';
+  if (previous?.unread && record.unread === undefined) record.unread = true;
+  if (!record.rows.length && !record.state) record.state = previous?.state === 'failed' ? 'failed' : 'recorded';
   const saved = items.filter(item => item.id !== record.id);
   localStorage.setItem(historyKey, JSON.stringify([record, ...saved]));
   renderHistory();
@@ -3049,11 +3120,9 @@ async function openSavedMeeting(id) {
   } catch {
     // The transcript may still be read when this OS profile cannot open the media store.
   }
-  if (request !== historyOpenRequest) return;
-  if (saved.unread) {
-    try { writeMeetingHistory({...saved, unread:false}); } catch (error) { status(error.message, true); }
-  }
-  showMeeting(saved, media instanceof Blob ? {primary: media} : media || {}, saved);
+  if (request !== historyOpenRequest || busyMeetingId || deletingMeetingId || importing) return;
+  const current = markMeetingRead(id);
+  if (current) showMeeting(current, media instanceof Blob ? {primary: media} : media || {}, current);
 }
 
 async function retrySavedMeeting(id) {
@@ -3196,7 +3265,7 @@ async function pollDesktop() {
     renderActivity();
     nativePopup = state.meetingPopup === true;
     if (state.startMeeting) { popupSeen.add(state.startMeeting); rememberPrompt(); }
-    meetingSignal(state.meetingWindows ?? state.meetingApp ?? '');
+    meetingSignal(state.meetingWindows ?? state.meetingApp ?? '', state.endedMeetings ?? []);
     if (state.startMeeting) startDetected(state.startMeeting);
     setText('shortcut', 'Ctrl + Alt + ' + state.hotkey);
     if (!nativeConfigured) {
@@ -3266,7 +3335,7 @@ async function pollDesktop() {
 async function pollMacMeetings() {
   try {
     const state = await api('/api/meet/observe', JSON.stringify({enabled: $('detect-meetings').checked}));
-    meetingSignal(state.meetingWindows);
+    meetingSignal(state.meetingWindows, state.endedMeetings ?? []);
     if (state.startMeeting) startDetected(state.startMeeting);
   } catch (error) { status(error.message, true); }
   setTimeout(pollMacMeetings, 1600);

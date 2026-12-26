@@ -1,10 +1,10 @@
 import {readPairing} from './pair.mjs';
 
-async function heartbeat(pairing, tab, joined) {
+async function heartbeat(pairing, tab, joined, ended = false) {
   const response = await fetch(pairing.url + '/api/meet/heartbeat', {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-Sinwa-Meet-Token': pairing.token},
-    body: JSON.stringify({tab, joined}),
+    body: JSON.stringify({tab, joined, ended}),
   });
   if (!response.ok) throw new Error('Sinwa rejected the Meet signal.');
 }
@@ -20,7 +20,7 @@ async function refresh(disconnect = false) {
   await Promise.all(tabs.map(async tab => {
     try {
       const result = disconnect ? null : await chrome.tabs.sendMessage(tab.id, {action: 'check'});
-      await heartbeat(pairing, tab.id, Boolean(result?.joined));
+      if (disconnect || result?.joined === true) await heartbeat(pairing, tab.id, !disconnect);
     } catch {
       // Tabs may be navigating. Sinwa expires signals when heartbeats stop.
     }
@@ -40,7 +40,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     } else if (message.action === 'signal' && sender.frameId === 0 && sender.tab?.id !== undefined &&
                sender.url?.startsWith('https://meet.google.com/') && typeof message.joined === 'boolean') {
       const pairing = await currentPairing();
-      if (pairing) await heartbeat(pairing, sender.tab.id, message.joined);
+      if (pairing) await heartbeat(pairing, sender.tab.id, message.joined, message.ended === true);
     }
   }
   handle().then(() => reply({ok:true}), () => reply({ok:false}));
@@ -48,7 +48,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 });
 chrome.tabs.onRemoved.addListener(async tab => {
   const pairing = await currentPairing();
-  if (pairing) void heartbeat(pairing, tab, false).catch(() => {});
+  if (pairing) void heartbeat(pairing, tab, false, true).catch(() => {});
 });
 chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === 'meet-signal') void refresh();

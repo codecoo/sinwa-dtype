@@ -723,7 +723,7 @@ def main():
     active = False
     hotkey_thread = None
     hotkey_stop = threading.Event()
-    with Image.open(Path(__file__).with_name("web") / "sinwa.ico") as icon_file:
+    with Image.open(Path(__file__).with_name("web") / "sinwa.ico", formats=["ICO"]) as icon_file:
         icon = icon_file.convert("RGBA")
     tray = pystray.Icon("SinwaDtype", icon, "Sinwa Dtype", pystray.Menu(
         pystray.MenuItem("Open Sinwa Dtype", lambda: events.put(("show", None)), default=True),
@@ -1066,7 +1066,8 @@ def main():
         else:
             meeting_windows = WindowsCallProbe()
             windows = []
-        update(meetingWindows=windows, meetingApp=windows[0]["app"] if windows else "")
+        update(meetingWindows=windows, meetingApp=windows[0]["app"] if windows else "",
+               endedMeetings=meeting_windows.recent_ends.ids() + MEET_LINK.ended_ids())
         observed = {item["id"] for item in windows}
         for item in windows:
             if item.get("replaces") in notified_windows:

@@ -1,6 +1,6 @@
-# Sinwa Dtype 0.1.23 · macOS Preview
+# Sinwa Dtype 0.1.24 · macOS Preview
 
-[Download the Mac installer ZIP](https://github.com/codecoo/sinwa-dtype/releases/download/v0.1.23-preview.1/SinwaDtype-0.1.23-macOS.zip). Extract it and open `macos/Install Sinwa.command`. Internet access is required during setup.
+[Download the Mac installer ZIP](https://github.com/codecoo/sinwa-dtype/releases/download/v0.1.24-preview.1/SinwaDtype-0.1.24-macOS.zip). Extract it and open `macos/Install Sinwa.command`. Internet access is required during setup.
 
 The desktop preview supports macOS 14 Sonoma or later. Both Apple Silicon and Intel use Paxa PoopeyASR int8 for dictation and file transcription. Apple Silicon also includes pyannote Community-1 for automatic speaker identification.
 

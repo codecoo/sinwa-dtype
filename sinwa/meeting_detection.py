@@ -2,6 +2,7 @@
 
 import re
 import secrets
+import time
 from pathlib import PureWindowsPath
 
 
@@ -65,6 +66,23 @@ def meeting_candidates(windows, joined):
     return joined + hints
 
 
+class RecentMeetingEnds:
+    """Keep recent explicit end signals available across renderer polls."""
+
+    def __init__(self):
+        self.events = {}
+
+    def add(self, session):
+        self.events[session] = time.monotonic()
+        if len(self.events) > 64:
+            self.events.pop(next(iter(self.events)))
+
+    def ids(self):
+        now = time.monotonic()
+        self.events = {key: ended for key, ended in self.events.items() if now - ended < 120}
+        return list(self.events)
+
+
 class MeetingWindows:
     """Debounce raw window observations and optionally issue opaque IDs per call."""
 
@@ -91,7 +109,7 @@ class MeetingWindows:
                 del result[0]["replaces"]
         return result
 
-    def update(self, windows, *, ended=()):
+    def update(self, windows, *, ended=(), retain_missing=False):
         for key, name in windows.items():
             old_name, count, _ = self.observed.get(key, ("", 0, 0))
             count = count + 1 if name == old_name else 1
@@ -102,14 +120,15 @@ class MeetingWindows:
                 self.active[key] = name
         for key in self.observed.keys() - windows.keys():
             name, _, misses = self.observed[key]
-            if key in ended or misses + 1 >= self.leave_after:
+            if key in ended or (not retain_missing and misses + 1 >= self.leave_after):
                 self.sessions.pop(key, None)
                 self.active.pop(key, None)
                 del self.observed[key]
             else:
                 self.observed[key] = (name, 0, misses + 1)
         return [{"id": self.sessions[key], "app": name}
-                for key, name in sorted(self.active.items())]
+                for key, name in sorted(self.active.items())
+                if self.observed[key][2] < self.leave_after]
 
 
 def windows_meetings():

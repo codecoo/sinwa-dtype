@@ -1,0 +1,124 @@
+name: Publish desktop preview
+on:
+  push:
+    branches: ['release/v*-preview.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-preview-release
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: release
+        name: Verify version, links and release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#release/}"
+          [[ "$GITHUB_REF_NAME" == "release/$tag" && "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-preview\.[1-9][0-9]*$ ]]
+          version="${BASH_REMATCH[1]}"
+          python scripts/check_release_docs.py --tag "$tag"
+          printf 'tag=%s\nversion=%s\n' "$tag" "$version" >> "$GITHUB_OUTPUT"
+      - name: Package online installers and checksum files
+        shell: bash
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir dist
+          mac="SinwaDtype-$VERSION-macOS.zip"
+          win="SinwaDtype-$VERSION-Windows-x64-online.zip"
+          git archive --format=zip --prefix="SinwaDtype-$VERSION/" -o "dist/$mac" HEAD \
+            sinwa macos LICENSE THIRD_PARTY_NOTICES.md 'requirements*.txt'
+          git archive --format=zip --prefix="SinwaDtype-$VERSION/" -o "dist/$win" HEAD \
+            sinwa macos/fetch_models.py LICENSE THIRD_PARTY_NOTICES.md 'requirements*.txt' \
+            windows/Install.ps1 windows/Install-Online.ps1 windows/Install-Online.cmd \
+            windows/Start-Sinwa.cmd windows/Launch.pyw windows/qt-wheels.txt windows/ONLINE-INSTALL.md windows/licenses
+          cd dist
+          unzip -tq "$mac"
+          unzip -tq "$win"
+          sha256sum "$mac" > SHA256SUMS-macOS.txt
+          sha256sum "$win" > SHA256SUMS-Windows-online.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-installers
+          path: dist/
+          if-no-files-found: error
+  macos:
+    uses: ./.github/workflows/macos-preview.yml
+  windows:
+    needs: packages
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      SINWA_RELEASE_VERSION: ${{ needs.packages.outputs.version }}
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-installers
+      - name: Install the Windows ZIP and test the local models
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive "SinwaDtype-$env:SINWA_RELEASE_VERSION-Windows-x64-online.zip" -DestinationPath "$env:RUNNER_TEMP\install"
+          choco install ffmpeg --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $env:PATH = "$env:ChocolateyInstall\bin;$env:PATH"
+          Push-Location "$env:RUNNER_TEMP\install\SinwaDtype-$env:SINWA_RELEASE_VERSION"
+          try {
+            ./windows/Install-Online.ps1 -SkipShortcuts
+            $Python = "$env:LOCALAPPDATA\SinwaDtype\venv\Scripts\python.exe"
+            $env:HF_HUB_OFFLINE = '1'
+            ffmpeg -loglevel error -f lavfi -i 'sine=frequency=440:duration=1' -ac 1 -ar 16000 smoke.wav
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & $Python -X utf8 -c 'import os; import sinwa.qt_view; from sinwa import __version__; from sinwa.models import bundled_model; from sinwa.worker import asr_model,speaker_model; assert __version__==os.environ["SINWA_RELEASE_VERSION"]; assert all(bundled_model(x) for x in ("paxa","community-1")); assert "words" in asr_model().transcribe("smoke.wav"); assert speaker_model()'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Pop-Location
+          }
+  release:
+    needs: [packages, macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.packages.outputs.tag }}
+      VERSION: ${{ needs.packages.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-installers
+          path: dist
+      - name: Publish both verified installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist; sha256sum --strict -c SHA256SUMS-macOS.txt SHA256SUMS-Windows-online.txt)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            test "$(gh release view "$TAG" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --draft --prerelease \
+              --title "Sinwa DType $VERSION Preview" --notes-file docs/RELEASE_NOTES.md dist/*
+            gh release edit "$TAG" --draft=false --prerelease
+          fi
+      - name: Publish the matching website
+        shell: bash
+        run: |
+          bash scripts/publish_release_site.sh
+          # A push with GITHUB_TOKEN does not automatically build legacy Pages.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent

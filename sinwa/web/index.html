@@ -259,6 +259,7 @@
       <div class="history-heading">
       <h2 data-i18n="Meeting history">Meeting history</h2>
       <details id="library-options"><summary data-i18n="Library options">Library options</summary><div class="actions">
+        <button id="mark-meetings-read" type="button" data-i18n="Mark all meetings as read" disabled>Mark all meetings as read</button>
         <button id="export-history" type="button" disabled><svg aria-hidden="true"><use href="#i-download"/></svg> <span data-i18n="Export history">Export history</span></button>
         <button id="import-history" type="button"><svg aria-hidden="true"><use href="#i-upload"/></svg> <span data-i18n="Import history">Import history</span></button>
         <input id="history-file" type="file" accept=".json,application/json" hidden>
@@ -580,7 +581,9 @@
           <label class="check"><input type="checkbox" id="auto-save-meeting"> <span data-i18n="Save processed recordings to meeting history">Save processed recordings to meeting history</span></label>
           <div id="meeting-automation" hidden>
             <label class="check"><input type="checkbox" id="detect-meetings"> <span data-i18n="Detect Zoom, Teams and Google Meet windows">Detect Zoom, Teams and Google Meet windows</span></label>
-            <label class="check"><input type="checkbox" id="auto-meeting"> <span data-i18n="Start and stop recording automatically">Start and stop recording automatically</span></label>
+            <label class="check"><input type="checkbox" id="auto-meeting"> <span data-i18n="Start recording automatically">Start recording automatically</span></label>
+            <label class="check"><input type="checkbox" id="auto-stop-meeting"> <span data-i18n="Stop recording when the meeting ends">Stop recording when the meeting ends</span></label>
+            <p class="muted" data-i18n="Auto-stop needs a confirmed end from Windows or the paired Meet extension. If the signal is lost, recording continues.">Auto-stop needs a confirmed end from Windows or the paired Meet extension. If the signal is lost, recording continues.</p>
             <p class="muted" data-i18n="Automatic recording uses the microphone and Windows output if selected. Shared tabs need to be selected when you start recording manually.">Automatic recording uses the microphone and Windows output if selected. Shared tabs need to be selected when you start recording manually.</p>
             <label class="check"><input type="checkbox" id="auto-title-hints"> <span data-i18n="Allow automatic recording from unconfirmed window titles">Allow automatic recording from unconfirmed window titles</span></label>
             <p id="mac-teams-hint" class="muted" data-i18n="Teams on Mac always requires you to start recording manually when only a window title is available." hidden>Teams on Mac always requires you to start recording manually when only a window title is available.</p>
