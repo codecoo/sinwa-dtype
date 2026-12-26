@@ -3,6 +3,9 @@
 import hashlib
 import shutil
 import sys
+import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -22,20 +25,17 @@ FILES = {
 }
 
 
-def checked_copy(source, destination, architecture, *, include_speakers=None):
-    if include_speakers is None:
-        include_speakers = architecture != "x86_64"
-    for name, (digest, size) in FILES.items():
-        if not include_speakers and name.startswith("community-1/"):
-            continue
-        target = destination / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        local = source / name
-        if local.is_file():
-            shutil.copyfile(local, target)
-        else:
-            print(f"Downloading {name}", flush=True)
-            # The HTTPS origin, revision, asset names, sizes, and hashes are fixed above.
+def verified(path, digest, size):
+    if not path.is_file() or path.stat().st_size != size:
+        return False
+    with path.open("rb") as handle:
+        return hashlib.file_digest(handle, "sha256").hexdigest() == digest
+
+
+def download(name, target, size):
+    for attempt in range(5):
+        try:
+            # Only fixed release assets are downloaded and verified before use.
             with urllib.request.urlopen(BASE + name, timeout=60) as remote, target.open("wb") as handle:  # nosec B310
                 remaining = size + 1
                 while remaining:
@@ -44,9 +44,40 @@ def checked_copy(source, destination, architecture, *, include_speakers=None):
                         break
                     handle.write(block)
                     remaining -= len(block)
-        with target.open("rb") as handle:
-            if target.stat().st_size != size or hashlib.file_digest(handle, "sha256").hexdigest() != digest:
+            return
+        except urllib.error.HTTPError as error:
+            if attempt == 4 or error.code not in {408, 429, 500, 502, 503, 504}:
+                raise
+            error.close()
+        except (TimeoutError, urllib.error.URLError):
+            if attempt == 4:
+                raise
+        delay = 2 ** (attempt + 1)
+        print(f"Model host unavailable for {name}. Retrying in {delay}s.", flush=True)
+        time.sleep(delay)
+
+
+def checked_copy(source, destination, architecture, *, include_speakers=None):
+    if include_speakers is None:
+        include_speakers = architecture != "x86_64"
+    for name, (digest, size) in FILES.items():
+        if not include_speakers and name.startswith("community-1/"):
+            continue
+        target = destination / name
+        if verified(target, digest, size):
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target.parent) as folder:
+            pending = Path(folder) / target.name
+            local = source / name
+            if local.is_file():
+                shutil.copyfile(local, pending)
+            else:
+                print(f"Downloading {name}", flush=True)
+                download(name, pending, size)
+            if not verified(pending, digest, size):
                 raise SystemExit(f"Unexpected size or SHA-256 for {name}")
+            pending.replace(target)
 
 
 if __name__ == "__main__":
