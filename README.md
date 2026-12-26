@@ -6,19 +6,15 @@
 
 [Product website](https://codecoo.github.io/sinwa-dtype/) · [Windows downloads](https://github.com/codecoo/sinwa-dtype/releases) · [macOS install](macos/README.md) · [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html) · [Report an issue](https://github.com/codecoo/sinwa-dtype/issues)
 
-## Try 0.1.22 Preview
+## Download the current preview
 
-**Transcribe Thai meetings offline with Lomasub-open Q4.** Add the 103 MB model on Windows x64 or Apple Silicon. Paxa remains the default. Review speaker labels, jump to an audio segment and turn the transcript into notes.
+Find the current Windows x64 and macOS downloads, SHA-256 checksums and release notes on GitHub Releases. The website tracks the published desktop preview and links to the bilingual setup guide.
 
-**ถอดเสียงประชุมภาษาไทยบนเครื่อง** เลือก Lomasub-open ในการตั้งค่า ติดตั้งส่วนเสริมแล้วทดสอบไฟล์สั้น ๆ ก่อนเริ่มประชุม [วิธีติดตั้งภาษาไทย](https://github.com/codecoo/sinwa-dtype/blob/codex/0.1.22-preview/docs/LOMASUB.md#thai)
-
-[Watch the 56-second Thai demo](https://codecoo.github.io/sinwa-dtype/#video) · [Test installer and SHA-256](https://codecoo.github.io/sinwa-dtype/#download) · [0.1.22 source and model list](https://github.com/codecoo/sinwa-dtype/tree/codex/0.1.22-preview) · [Guide](https://codecoo.github.io/sinwa-dtype/guide.html#lomasub)
-
-[![Sinwa 0.1.22 active Thai transcription model](https://codecoo.github.io/sinwa-dtype/assets/lomasub-en.webp)](https://codecoo.github.io/sinwa-dtype/guide.html#lomasub)
+[All releases](https://github.com/codecoo/sinwa-dtype/releases) · [Windows and Mac downloads](https://codecoo.github.io/sinwa-dtype/#download) · [English and Thai guide](https://codecoo.github.io/sinwa-dtype/guide.html) · [Watch the demo](https://codecoo.github.io/sinwa-dtype/#video)
 
 ## 0.1.17 Preview
 
-The current public Windows release adds optional OpenThai 2.1 Offline transcription for files and meetings. Find the Windows x64 installer and SHA-256 checksum under [GitHub Releases](https://github.com/codecoo/sinwa-dtype/releases). macOS installation uses the source installer.
+Version 0.1.17 added optional OpenThai 2.1 Offline transcription for files and meetings. Find the Windows x64 installer and SHA-256 checksum under [GitHub Releases](https://github.com/codecoo/sinwa-dtype/releases). macOS installation uses the source installer.
 
 ## Get started
 
